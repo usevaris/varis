@@ -99,9 +99,9 @@ select
 
 select
   throws_ok(
-    $ $
+    $$
     select
-      private.generate_id('owner') $ $,
+      private.generate_id('owner') $$,
       null,
       null,
       'an entity code longer than 4 characters is rejected'
@@ -109,9 +109,9 @@ select
 
 select
   throws_ok(
-    $ $
+    $$
     select
-      private.generate_id('OWNR') $ $,
+      private.generate_id('OWNR') $$,
       null,
       null,
       'an uppercase entity code is rejected'
@@ -337,13 +337,13 @@ select
 -- Constraints ------------------------------------------------------------------------------
 select
   throws_ok(
-    $ $
+    $$
     update
       public.members
     set
       role = 'owner'
     where
-      user_id = '11111111-1111-1111-1111-111111111111' $ $,
+      user_id = '11111111-1111-1111-1111-111111111111' $$,
       '23514',
       null,
       'an unrecognised role is rejected by the check constraint'
@@ -351,19 +351,19 @@ select
 
 select
   lives_ok(
-    $ $
+    $$
     update
       public.members
     set
       role = 'member'
     where
-      user_id = '11111111-1111-1111-1111-111111111111' $ $,
+      user_id = '11111111-1111-1111-1111-111111111111' $$,
       'member is an accepted role'
   );
 
 select
   throws_ok(
-    $ $
+    $$
     insert into
       public.members (user_id, owner_id, role)
     select
@@ -373,7 +373,7 @@ select
     from
       public.owners
     where
-      name = 'My workspace' $ $,
+      name = 'My workspace' $$,
       '23505',
       null,
       'a second membership for one user is rejected while the MVP index stands'
@@ -381,11 +381,11 @@ select
 
 select
   throws_ok(
-    $ $
+    $$
     insert into
       public.owners (id, name)
     values
-      ('ownr_bad', 'Bad ID') $ $,
+      ('ownr_bad', 'Bad ID') $$,
       '23514',
       null,
       'an owner ID with the wrong prefix is rejected'
