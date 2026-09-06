@@ -8,40 +8,44 @@
 -- behavior you want. A user with no owner is a broken account with no repair
 -- path, and it would be invisible until they tried to publish something.
 --
+-- The owner name is fixed rather than derived. Deriving from an email local
+-- part produces 'G Okafor99s workspace' often enough to be embarrassing, and
+-- the dashboard lets them rename it in one field.
+--
+-- Name metadata is best effort. An email signup carries none, an OAuth signup
+-- carries whatever the provider sends under varying keys. Both nulls are a
+-- valid outcome.
+--
 -- If this function is wrong, every account created afterward is broken. That is
 -- why the test ships alongside it.
-create function public.handle_new_user() returns trigger language plpgsql security definer
-set
-  search_path = public,
-  auth as $fn$ declare let_owner_id text;
 
-let_workspace_name text;
+create function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  let_owner_id text;
+begin
+  insert into public.owners (name)
+  values ('Untitled Workspace')
+  returning id into let_owner_id;
 
-begin let_workspace_name := 'Untitled Workspace';
+  insert into public.users (id, email, first_name, last_name)
+  values (
+    new.id,
+    new.email,
+    nullif(trim(new.raw_user_meta_data ->> 'first_name'), ''),
+    nullif(trim(new.raw_user_meta_data ->> 'last_name'), '')
+  );
 
-insert into
-  public.owners (name)
-values
-  (let_workspace_name) returning id into let_owner_id;
+  insert into public.members (user_id, owner_id, role)
+  values (new.id, let_owner_id, 'admin');
 
-insert into
-  public.users (id, email)
-values
-  (new.id, new.email);
-
-insert into
-  public.members (user_id, owner_id, role)
-values
-  (new.id, let_owner_id, 'admin');
-
-return new;
-
+  return new;
 end;
-$fn$;
+$$;
 
--- Fires handle_new_user on every signup. Split from the function file because
--- pg-delta mis-parses a dollar-quoted body when another statement follows it.
-create trigger on_auth_user_created
-after
-insert
-  on auth.users for each row execute function public.handle_new_user();
+comment on function public.handle_new_user() is
+  'Signup provisioning. Creates user, owner, and admin membership atomically.';
