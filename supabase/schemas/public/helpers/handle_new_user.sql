@@ -13,7 +13,7 @@
 create function public.handle_new_user() returns trigger language plpgsql security definer
 set
   search_path = public,
-  auth as $ $ declare let_owner_id text;
+  auth as $fn$ declare let_owner_id text;
 
 let_workspace_name text;
 
@@ -37,5 +37,11 @@ values
 return new;
 
 end;
+$fn$;
 
-$ $;
+-- Fires handle_new_user on every signup. Split from the function file because
+-- pg-delta mis-parses a dollar-quoted body when another statement follows it.
+create trigger on_auth_user_created
+after
+insert
+  on auth.users for each row execute function public.handle_new_user();
