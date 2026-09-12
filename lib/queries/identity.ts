@@ -1,4 +1,5 @@
 import { browserClient } from "@/lib/supabase/client";
+import { useQuery } from "@tanstack/react-query";
 
 export const workspaceQueryKey = ["workspace"] as const;
 export const profileQueryKey = ["profile"] as const;
@@ -14,7 +15,7 @@ export interface Profile {
   photo: string | null;
 }
 
-export async function fetchWorkspace(): Promise<Workspace> {
+async function fetchWorkspace(): Promise<Workspace> {
   const supabase = browserClient();
   const { data, error } = await supabase
     .from("owners")
@@ -25,7 +26,7 @@ export async function fetchWorkspace(): Promise<Workspace> {
   return data;
 }
 
-export async function fetchProfile(): Promise<Profile> {
+async function fetchProfile(): Promise<Profile> {
   const supabase = browserClient();
   const { data, error } = await supabase
     .from("users")
@@ -34,4 +35,18 @@ export async function fetchProfile(): Promise<Profile> {
 
   if (error) throw error;
   return data;
+}
+
+export function workspaceQuery() {
+  return useQuery({
+    queryKey: workspaceQueryKey,
+    queryFn: fetchWorkspace,
+  });
+}
+
+export function profileQuery() {
+  return useQuery({
+    queryKey: profileQueryKey,
+    queryFn: fetchProfile,
+  });
 }

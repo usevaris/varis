@@ -32,3 +32,20 @@ as $fn$
 $fn$;
 
 comment on function public.is_member(text) is 'Does the calling user belong to this owner? Called by every RLS policy.';
+
+create function public.is_member(arg_owner_id text, arg_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.members m
+    where m.owner_id = arg_owner_id
+      and m.user_id = arg_user_id
+  );
+$$;
+
+comment on function public.is_member(text, uuid) is 'Does the calling user belong to this owner? Called by service_role.';

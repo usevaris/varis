@@ -19,7 +19,7 @@
 create function public.create_agent(
   arg_owner_id text,
   arg_name text,
-  arg_created_by_user_id uuid default null,
+  arg_created_by_user_id uuid,
   arg_daily_credit_limit integer default null,
   arg_per_call_credit_limit integer default null,
   arg_category_slugs text[] default null
@@ -40,7 +40,20 @@ declare
   let_secret text;
   let_display_prefix text;
   let_scope text;
+  let_name text;
 begin
+  -- Elevated rights, so authorization happens here rather than in the caller.
+  if not public.is_member(arg_owner_id) then
+    raise exception 'user % is not a member of owner %',
+      arg_created_by_user_id, arg_owner_id
+      using errcode = '42501';
+  end if;
+
+  let_name := trim(arg_name);
+  if let_name = '' then
+    raise exception 'agent name cannot be empty' using errcode = '22023';
+  end if;
+
   -- A null or empty category list means unrestricted. An explicit list
   -- restricts, and the scope column is what makes an empty agent_categories
   -- table unambiguous later.
@@ -55,14 +68,12 @@ begin
     daily_credit_limit, per_call_credit_limit, category_scope
   )
   values (
-    arg_owner_id, trim(arg_name), arg_created_by_user_id,
+    arg_owner_id, let_name, arg_created_by_user_id,
     arg_daily_credit_limit, arg_per_call_credit_limit, let_scope
   )
   returning id into let_agent_id;
 
   if let_scope = 'listed' then
-    -- The foreign key rejects any slug that is not a real category, which is
-    -- what stops a caller inventing scopes.
     insert into public.agent_categories (agent_id, category_slug)
     select let_agent_id, unnest(arg_category_slugs)
     on conflict do nothing;

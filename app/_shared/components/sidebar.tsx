@@ -1,19 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { browserClient } from "@/lib/supabase/client";
 import {
-  fetchProfile,
-  fetchWorkspace,
   type Profile,
-  profileQueryKey,
+  profileQuery,
   type Workspace,
+  workspaceQuery,
   workspaceQueryKey,
 } from "@/lib/queries/identity";
 import { ProfileModal } from "./profile-modal";
 import Image from "next/image";
 import {
+  BotIcon,
   Box,
   CreditCardIcon,
   KeyRound,
@@ -25,14 +25,8 @@ import { usePathname } from "next/navigation";
 const RENAME_DEBOUNCE_MS = 500;
 
 export function Sidebar() {
-  const { data: workspace } = useQuery({
-    queryKey: workspaceQueryKey,
-    queryFn: fetchWorkspace,
-  });
-  const { data: profile } = useQuery({
-    queryKey: profileQueryKey,
-    queryFn: fetchProfile,
-  });
+  const { data: workspace } = workspaceQuery();
+  const { data: profile } = profileQuery();
   const [profileOpen, setProfileOpen] = useState(false);
 
   return (
@@ -68,6 +62,11 @@ const items = [
     title: "Finances",
     href: "/finance",
     icon: <CreditCardIcon size={16} />,
+  },
+  {
+    title: "Agents",
+    href: "/agents",
+    icon: <BotIcon size={16} />,
   },
   {
     title: "API Keys",

@@ -1,13 +1,13 @@
 "use client";
 
 import { type SubmitEvent, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Camera } from "lucide-react";
 import { browserClient } from "@/lib/supabase/client";
 import {
-  fetchProfile,
   type Profile,
+  profileQuery,
   profileQueryKey,
 } from "@/lib/queries/identity";
 import { deleteAccountAction } from "@/app/(protected)/dashboard/actions";
@@ -25,10 +25,7 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
   const queryClient = useQueryClient();
   // Sidebar already keeps this query warm for the user card, so this reads
   // straight from cache rather than firing its own fetch.
-  const { data: profile } = useQuery({
-    queryKey: profileQueryKey,
-    queryFn: fetchProfile,
-  });
+  const { data: profile } = profileQuery();
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -123,7 +120,10 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
     <Modal open={open} onClose={onClose}>
       <div className="max-w-128 w-full shrink-0 flex flex-col rounded-3xl border border-fg/5 bg-bg p-6 shadow-xl">
         <h2 className="text-lg font-medium text-fg">Profile</h2>
-        <form onSubmit={handleSubmit} className="mt-6 flex flex-col sm:flex-row gap-6">
+        <form
+          onSubmit={handleSubmit}
+          className="mt-6 flex flex-col sm:flex-row gap-6"
+        >
           <div className="relative h-32 w-32">
             <div className="flex h-32 w-32 items-center justify-center rounded-full bg-fg/5 text-4xl font-semibold text-fg/50">
               {initials}
