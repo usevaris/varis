@@ -83,7 +83,7 @@ function FlowIllustration() {
   }
 
   return (
-    <div className="hidden w-full max-w-md shrink-0 lg:block lg:mr-16">
+    <div className="w-full max-w-md shrink-0 lg:mr-16">
       <ol className="relative flex flex-col gap-12">
         <div
           aria-hidden
@@ -129,7 +129,7 @@ function FlowIllustration() {
         : (
           <form
             onSubmit={handleSubmit}
-            className="mt-10 flex max-w-xl rounded-full border border-fg/10 bg-transparent px-2 py-2 flex-col gap-3 transition-colors focus-within:border-fg/20 sm:flex-row"
+            className="waitlist-arc mt-10 flex max-w-xl flex-col gap-3 rounded-3xl sm:rounded-full bg-transparent px-2 py-2 sm:flex-row"
           >
             <input
               type="email"
@@ -137,7 +137,7 @@ function FlowIllustration() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="a.lovelace@turing.com"
-              className="w-full ml-5 placeholder:opacity-50 text-base text-fg outline-none"
+              className="w-full ml-5 placeholder:opacity-50 my-2 sm:my-0 text-base text-fg outline-none"
             />
             <button
               type="submit"

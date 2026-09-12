@@ -6,12 +6,11 @@ import type { ButtonHTMLAttributes, MouseEventHandler, ReactNode } from "react";
 export type ButtonVariant = "primary" | "secondary" | "ghost";
 
 const BASE_STYLES =
-  "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-50";
 
 const VARIANT_STYLES: Record<ButtonVariant, string> = {
   primary: "bg-fg text-bg hover:opacity-90",
-  secondary:
-    "border border-black/[.08] text-fg hover:bg-fg/5 dark:border-white/[.145]",
+  secondary: "border border-fg/8 text-fg hover:bg-fg/5",
   ghost: "text-fg hover:bg-fg/5",
 };
 
@@ -43,7 +42,12 @@ export function Button({
 
   if (href) {
     return (
-      <Link href={href} onClick={onClick} aria-disabled={disabled} className={classes}>
+      <Link
+        href={href}
+        onClick={onClick}
+        aria-disabled={disabled}
+        className={classes}
+      >
         {children}
       </Link>
     );

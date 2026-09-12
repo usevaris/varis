@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/lib/web/components/button";
+import { TextField } from "@/lib/web/components/inputs";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { SubmitEvent } from "react";
@@ -18,38 +20,24 @@ export default function SignUp() {
         Create an account
       </h1>
       <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-4">
-        <div className="flex items-center gap-4">
-          <input
-            type="text"
-            required
-            placeholder="First Name"
-            className="w-full rounded-lg border border-black/[.08] bg-transparent px-4 py-2.5 text-sm outline-none focus:border-fg dark:border-white/[.145]"
-          />
-          <input
-            type="text"
-            required
-            placeholder="Last Name"
-            className="w-full rounded-lg border border-black/[.08] bg-transparent px-4 py-2.5 text-sm outline-none focus:border-fg dark:border-white/[.145]"
-          />
+        <div className="flex items-center gap-2">
+          <TextField label="First name" placeholder="Ada" />
+          <TextField label="Last name" placeholder="Lovelace" />
         </div>
-        <input
+        <TextField
+          label="Email"
           type="email"
-          required
-          placeholder="Email"
-          className="w-full rounded-lg border border-black/[.08] bg-transparent px-4 py-2.5 text-sm outline-none focus:border-fg dark:border-white/[.145]"
+          placeholder="a.lovelace@turing.com"
         />
-        <input
+        <TextField
+          label="Password"
           type="password"
-          required
-          placeholder="Password"
-          className="w-full rounded-lg border border-black/[.08] bg-transparent px-4 py-2.5 text-sm outline-none focus:border-fg dark:border-white/[.145]"
+          placeholder="xRttgsf_3627&-ttzm$1vg0"
         />
-        <button
-          type="submit"
-          className="mt-2 w-full rounded-full bg-fg px-5 py-2.5 text-sm font-medium text-bg transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc]"
-        >
+
+        <Button type="submit">
           Sign up
-        </button>
+        </Button>
       </form>
       <p className="mt-16 text-sm text-fg/70 text-center">
         Already have an account?{" "}

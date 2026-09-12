@@ -25,3 +25,68 @@ body {
   font-family:
     var(--font-sans), Arial, Helvetica, sans-serif;
 }
+
+@property --arc-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --arc-hue {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@keyframes arc-spin {
+  to {
+    --arc-angle: 360deg;
+  }
+}
+
+@keyframes arc-hue-cycle {
+  to {
+    --arc-hue: 360;
+  }
+}
+
+/* A colored comet travels around the element's border, using the border
+   itself as its track (via mask-composite ring), and pauses on focus. */
+.waitlist-arc {
+  position: relative;
+}
+
+.waitlist-arc::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  transition: padding 0.2s ease;
+  background:
+    conic-gradient(
+      from var(--arc-angle),
+      transparent 0deg,
+      transparent 300deg,
+      hsl(var(--arc-hue) 85% 60% / 0) 300deg,
+      hsl(var(--arc-hue) 85% 60%) 345deg,
+      hsl(var(--arc-hue) 85% 60% / 0) 360deg
+    ),
+    color-mix(in srgb, var(--fg) 10%, transparent);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation:
+    arc-spin 4s linear infinite,
+    arc-hue-cycle 24s steps(6, jump-none) infinite;
+}
+
+.waitlist-arc:focus-within::before {
+  animation-play-state: paused;
+  padding: 1px;
+  background: color-mix(in srgb, var(--fg) 20%, transparent);
+}
