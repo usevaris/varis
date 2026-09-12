@@ -4,6 +4,10 @@ import { type NextRequest, NextResponse } from "next/server";
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 
+// Routes reachable without a session. Everything else (including any new
+// route added under app/(protected)) requires one.
+const PUBLIC_ROUTES = ["/", "/sign-in", "/sign-up"];
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -29,7 +33,11 @@ export async function updateSession(request: NextRequest) {
   );
 
   // Do not remove this call. It refreshes the session token.
-  await supabase.auth.getUser();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user && !PUBLIC_ROUTES.includes(request.nextUrl.pathname)) {
+    return NextResponse.redirect(new URL("/sign-in", request.url));
+  }
 
   return supabaseResponse;
 }
