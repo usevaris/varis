@@ -1,5 +1,5 @@
 import { browserClient } from "@/lib/supabase/client";
-import { Validator } from "@/lib/web/components/inputs";
+import { Validator } from "@/app/_shared/components/inputs";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 

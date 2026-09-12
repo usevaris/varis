@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@/lib/web/components/button";
-import { TextField } from "@/lib/web/components/inputs";
+import { Button } from "@/app/_shared/components/button";
+import { TextField } from "@/app/_shared/components/inputs";
 import Link from "next/link";
 import type { SubmitEvent } from "react";
 import SignInController from "./controller";
