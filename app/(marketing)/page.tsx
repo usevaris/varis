@@ -6,12 +6,12 @@ import { type SubmitEvent, useState } from "react";
 export default function Home() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-16 px-6 py-12 text-center sm:px-16 lg:flex-row lg:justify-between lg:text-start">
-      <div className="max-w-xl">
-        <h1 className="text-4xl font-semibold tracking-tight text-fg sm:text-8xl">
+      <div className="max-w-lg">
+        <h1 className="text-4xl font-semibold tracking-tight text-fg sm:text-7xl">
           Sell to agents, everywhere.
         </h1>
         <div className="mt-10 overflow-hidden w-full">
-          <table className="w-full text-left text-base">
+          <table className="w-full text-left text-sm">
             <tbody>
               <tr className="bg-fg/5">
                 <td className="px-4 py-3 font-medium text-fg">Services</td>
@@ -68,7 +68,7 @@ const steps = [
   },
   {
     title: "Settle",
-    description: "You gets paid, and the transaction stays auditable.",
+    description: "You gets paid and the transaction stays auditable.",
   },
 ];
 
@@ -83,7 +83,7 @@ function FlowIllustration() {
   }
 
   return (
-    <div className="w-full max-w-md shrink-0 lg:mr-16">
+    <div className="w-full max-w-md shrink-0 lg:mr-14">
       <ol className="relative flex flex-col gap-12">
         <div
           aria-hidden
@@ -129,7 +129,7 @@ function FlowIllustration() {
         : (
           <form
             onSubmit={handleSubmit}
-            className="waitlist-arc mt-10 flex max-w-xl flex-col gap-3 rounded-3xl sm:rounded-full bg-transparent px-2 py-2 sm:flex-row"
+            className="waitlist-arc mt-16 flex max-w-xl flex-col gap-3 rounded-3xl sm:rounded-full bg-bg px-2 py-2 sm:flex-row"
           >
             <input
               type="email"
