@@ -14,7 +14,7 @@ export type TextFieldType =
   | "search";
 
 const FIELD_STYLES =
-  "w-full rounded-lg border border-black/[.08] bg-transparent px-4 py-2.5 text-sm text-fg outline-none placeholder:text-fg/40 focus:border-fg disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[.145]";
+  "w-full rounded-full border border-fg/8 bg-transparent px-5 py-2.5 text-sm text-fg outline-none placeholder:text-fg/40 focus:ring-1 focus:ring-blue-500/50 disabled:cursor-not-allowed disabled:opacity-50";
 
 const ERROR_FIELD_STYLES = "border-red-500 focus:border-red-500";
 
@@ -28,9 +28,9 @@ function FieldLabel({
   required?: boolean;
 }) {
   return (
-    <label htmlFor={id} className="text-sm font-medium text-fg">
+    <label htmlFor={id} className="text-sm font-medium text-fg/70 ml-2">
       {label}
-      {required && <span className="text-red-500"> *</span>}
+      {required && <span className="text-red-500">*</span>}
     </label>
   );
 }
@@ -58,8 +58,7 @@ interface BaseFieldProps {
 }
 
 export interface TextFieldProps
-  extends BaseFieldProps,
-    Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
+  extends BaseFieldProps, Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
   type?: TextFieldType;
   ref?: Ref<HTMLInputElement>;
 }
@@ -88,7 +87,9 @@ export function TextField({
         type={type}
         ref={ref}
         aria-invalid={!!error}
-        className={`${FIELD_STYLES} ${error ? ERROR_FIELD_STYLES : ""} ${className ?? ""}`}
+        className={`${FIELD_STYLES} ${error ? ERROR_FIELD_STYLES : ""} ${
+          className ?? ""
+        }`}
         {...props}
       />
       <FieldMessage error={error} helperText={helperText} />
@@ -97,8 +98,7 @@ export function TextField({
 }
 
 export interface TextareaFieldProps
-  extends BaseFieldProps,
-    TextareaHTMLAttributes<HTMLTextAreaElement> {
+  extends BaseFieldProps, TextareaHTMLAttributes<HTMLTextAreaElement> {
   ref?: Ref<HTMLTextAreaElement>;
 }
 
@@ -126,7 +126,9 @@ export function TextareaField({
         ref={ref}
         rows={rows}
         aria-invalid={!!error}
-        className={`${FIELD_STYLES} resize-y ${error ? ERROR_FIELD_STYLES : ""} ${className ?? ""}`}
+        className={`${FIELD_STYLES} resize-y ${
+          error ? ERROR_FIELD_STYLES : ""
+        } ${className ?? ""}`}
         {...props}
       />
       <FieldMessage error={error} helperText={helperText} />
@@ -157,7 +159,7 @@ export class Validator {
 
   email(message = "Enter a valid email address"): this {
     this.rules.push((value) =>
-      value.length === 0 || EMAIL_PATTERN.test(value) ? null : message,
+      value.length === 0 || EMAIL_PATTERN.test(value) ? null : message
     );
     return this;
   }
@@ -166,23 +168,21 @@ export class Validator {
     this.rules.push((value) =>
       value.length > 0 && value.length < min
         ? message ?? `Must be at least ${min} characters`
-        : null,
+        : null
     );
     return this;
   }
 
   maxLength(max: number, message?: string): this {
     this.rules.push((value) =>
-      value.length > max
-        ? message ?? `Must be at most ${max} characters`
-        : null,
+      value.length > max ? message ?? `Must be at most ${max} characters` : null
     );
     return this;
   }
 
   pattern(regex: RegExp, message = "Invalid format"): this {
     this.rules.push((value) =>
-      value.length === 0 || regex.test(value) ? null : message,
+      value.length === 0 || regex.test(value) ? null : message
     );
     return this;
   }
