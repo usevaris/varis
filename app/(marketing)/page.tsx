@@ -1,17 +1,9 @@
 "use client";
 
+import { Copy } from "lucide-react";
 import { type SubmitEvent, useState } from "react";
 
 export default function Home() {
-  const [email, setEmail] = useState("");
-  const [joined, setJoined] = useState(false);
-
-  function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!email) return;
-    setJoined(true);
-  }
-
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-16 px-6 py-12 text-center sm:px-16 lg:flex-row lg:justify-between lg:text-start">
       <div className="max-w-xl">
@@ -48,33 +40,6 @@ export default function Home() {
             </tbody>
           </table>
         </div>
-        {joined
-          ? (
-            <p className="mt-10 text-base font-medium text-fg">
-              You&apos;re on the list — we&apos;ll be in touch.
-            </p>
-          )
-          : (
-            <form
-              onSubmit={handleSubmit}
-              className="mt-10 flex max-w-xl rounded-full border border-fg/10 bg-transparent px-2 py-2 flex-col gap-3 transition-colors focus-within:border-fg/20 sm:flex-row"
-            >
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="a.lovelace@turing.com"
-                className="w-full ml-5 placeholder:opacity-40 text-base text-fg outline-none"
-              />
-              <button
-                type="submit"
-                className="shrink-0 rounded-full bg-blue-500 px-6 py-3 text-sm font-medium text-white transition-colors hover:opacity-90"
-              >
-                Join the waitlist
-              </button>
-            </form>
-          )}
       </div>
 
       <FlowIllustration />
@@ -90,8 +55,7 @@ const steps = [
   },
   {
     title: "Publish",
-    description:
-      "Use the CLI and SDK to publish services as part of your normal dev flow — or do it from the dashboard.",
+    description: "Deploy services from your IDE, or use the dashboard.",
   },
   {
     title: "Discover",
@@ -100,22 +64,30 @@ const steps = [
   {
     title: "Invoke",
     description:
-      "Varis authorizes the call, meters usage, and invokes the provider.",
+      "Varis authorises the request, charge the agent, and invokes your services.",
   },
   {
     title: "Settle",
-    description:
-      "Money moves, the provider gets paid, and the transaction stays auditable.",
+    description: "You gets paid, and the transaction stays auditable.",
   },
 ];
 
 function FlowIllustration() {
+  const [email, setEmail] = useState("");
+  const [joined, setJoined] = useState(false);
+
+  function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!email) return;
+    setJoined(true);
+  }
+
   return (
-    <div className="hidden w-full max-w-sm shrink-0 lg:block">
-      <ol className="relative flex flex-col gap-10">
+    <div className="hidden w-full max-w-md shrink-0 lg:block lg:mr-16">
+      <ol className="relative flex flex-col gap-12">
         <div
           aria-hidden
-          className="absolute top-2 bottom-2 left-[15px] w-px bg-fg/10"
+          className="absolute top-2 bottom-2 left-[16px] w-px bg-fg/10"
         />
         {steps.map((step, i) => (
           <li key={step.title} className="relative flex gap-5 text-left">
@@ -127,17 +99,19 @@ function FlowIllustration() {
               <p className="mt-1 text-sm text-fg/60">{step.description}</p>
               {step.code && (
                 <>
-                  <div className="mt-3 w-full overflow-hidden bg-fg/8">
-                    <pre className="overflow-x-auto px-3 py-2 font-mono text-xs text-fg">
+                  <div className="mt-3 w-full flex  items-center overflow-hidden bg-fg/8">
+                    <pre className="overflow-x-auto px-3 py-2.5 font-mono text-xs text-fg">
                       <span className="select-none text-fg/50">$ </span>
                       <span className="text-red-400">brew </span>
                       <span className="text-amber-400">install </span>
                       <span className="text-blue-400">varis </span>
-
                     </pre>
+                    <button className="ml-auto mr-3 cursor-pointer text-fg/60 hover:text-fg">
+                      <Copy size={16} className="" />
+                    </button>
                   </div>
                   <p className="mt-1.5 text-[10px] text-fg/40">
-                    CLI and SDK are not yet available.
+                    CLI and SDK coming soon.
                   </p>
                 </>
               )}
@@ -145,6 +119,34 @@ function FlowIllustration() {
           </li>
         ))}
       </ol>
+
+      {joined
+        ? (
+          <p className="mt-10 text-base font-medium text-fg">
+            You&apos;re on the list — we&apos;ll be in touch.
+          </p>
+        )
+        : (
+          <form
+            onSubmit={handleSubmit}
+            className="mt-10 flex max-w-xl rounded-full border border-fg/10 bg-transparent px-2 py-2 flex-col gap-3 transition-colors focus-within:border-fg/20 sm:flex-row"
+          >
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="a.lovelace@turing.com"
+              className="w-full ml-5 placeholder:opacity-50 text-base text-fg outline-none"
+            />
+            <button
+              type="submit"
+              className="shrink-0 rounded-full bg-blue-500 px-6 py-3 text-sm font-medium text-white transition-colors hover:opacity-90"
+            >
+              Join the waitlist
+            </button>
+          </form>
+        )}
     </div>
   );
 }
