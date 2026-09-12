@@ -86,7 +86,7 @@ const steps = [
   {
     title: "Setup",
     description: "Install the CLI to get started.",
-    code: ["npm install -g varis", "brew install varis"],
+    code: true,
   },
   {
     title: "Publish",
@@ -122,14 +122,20 @@ function FlowIllustration() {
             <span className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-fg/15 bg-bg text-xs font-medium text-fg">
               {i + 1}
             </span>
-            <div className="min-w-0">
+            <div className="min-w-0 w-full">
               <p className="font-medium text-fg">{step.title}</p>
               <p className="mt-1 text-sm text-fg/60">{step.description}</p>
               {step.code && (
                 <>
-                  <pre className="mt-3 overflow-x-auto rounded-lg border border-fg/10 bg-fg/5 px-3 py-2 font-mono text-xs text-fg/80">
-                    {step.code.join("\n")}
-                  </pre>
+                  <div className="mt-3 w-full overflow-hidden bg-fg/8">
+                    <pre className="overflow-x-auto px-3 py-2 font-mono text-xs text-fg">
+                      <span className="select-none text-fg/50">$ </span>
+                      <span className="text-red-400">brew </span>
+                      <span className="text-amber-400">install </span>
+                      <span className="text-blue-400">varis </span>
+
+                    </pre>
+                  </div>
                   <p className="mt-1.5 text-[11px] text-fg/40">
                     CLI and SDK are not yet available.
                   </p>
