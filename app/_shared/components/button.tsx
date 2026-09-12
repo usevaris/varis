@@ -6,7 +6,7 @@ import type { ButtonHTMLAttributes, MouseEventHandler, ReactNode } from "react";
 export type ButtonVariant = "primary" | "secondary" | "ghost";
 
 const BASE_STYLES =
-  "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap disabled:pointer-events-none disabled:opacity-50";
 
 const VARIANT_STYLES: Record<ButtonVariant, string> = {
   primary: "bg-fg text-bg hover:opacity-90",

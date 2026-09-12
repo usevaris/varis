@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 const TRANSITION_MS = 200;
@@ -63,18 +63,18 @@ export function Modal({ open, onClose, children }: ModalProps) {
   if (!mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex w-full h-full items-center justify-center">
       <div
         aria-hidden="true"
         onClick={onClose}
-        className={`absolute inset-0 bg-black/40 transition-opacity duration-200 ${
+        className={`absolute inset-0 bg-black/60 h-full w-full transition-opacity duration-200 ${
           visible ? "opacity-100" : "opacity-0"
         }`}
       />
       <div
         role="dialog"
         aria-modal="true"
-        className={`relative transition-all duration-200 ${
+        className={`relative max-w-md w-full m-8 transition-all duration-200 ${
           visible ? "scale-100 opacity-100" : "scale-95 opacity-0"
         }`}
       >
