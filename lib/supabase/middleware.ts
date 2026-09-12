@@ -8,6 +8,9 @@ const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 // route added under app/(protected)) requires one.
 const PUBLIC_ROUTES = ["/", "/sign-in", "/sign-up"];
 
+// Auth routes an already-signed-in user shouldn't see.
+const AUTH_ROUTES = ["/sign-in", "/sign-up"];
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -35,8 +38,14 @@ export async function updateSession(request: NextRequest) {
   // Do not remove this call. It refreshes the session token.
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user && !PUBLIC_ROUTES.includes(request.nextUrl.pathname)) {
+  const pathname = request.nextUrl.pathname;
+
+  if (!user && !PUBLIC_ROUTES.includes(pathname)) {
     return NextResponse.redirect(new URL("/sign-in", request.url));
+  }
+
+  if (user && AUTH_ROUTES.includes(pathname)) {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   return supabaseResponse;
