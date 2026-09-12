@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 
-export async function createClient() {
+export async function serverClient() {
   const cookieStore = await cookies();
 
   return createServerClient(

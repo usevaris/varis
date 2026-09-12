@@ -136,7 +136,7 @@ function FlowIllustration() {
 
                     </pre>
                   </div>
-                  <p className="mt-1.5 text-[11px] text-fg/40">
+                  <p className="mt-1.5 text-[10px] text-fg/40">
                     CLI and SDK are not yet available.
                   </p>
                 </>
