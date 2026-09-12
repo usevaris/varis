@@ -32,6 +32,7 @@ returns table (
 )
 language plpgsql
 volatile
+security definer
 set search_path = public, private
 as $$
 declare
@@ -43,7 +44,7 @@ declare
   let_name text;
 begin
   -- Elevated rights, so authorization happens here rather than in the caller.
-  if not public.is_member(arg_owner_id) then
+  if not public.is_member(arg_owner_id, arg_created_by_user_id) then
     raise exception 'user % is not a member of owner %',
       arg_created_by_user_id, arg_owner_id
       using errcode = '42501';

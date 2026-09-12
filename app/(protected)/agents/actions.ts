@@ -56,6 +56,8 @@ export async function createAgentAction(input: {
   if (error || !data) {
     console.error("create_agent failed", error);
     return { ok: false, error: "Could not create the agent. Try again." };
+    // return { ok: false, error: error.message };
+
   }
 
   revalidatePath("/api-keys");

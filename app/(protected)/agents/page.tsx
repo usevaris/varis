@@ -19,18 +19,14 @@ export default async function ApiKeysPage() {
   }
 
   return (
-    <div className="px-6">
-      <div className="mb-6 py-4 flex items-center justify-between">
+    <div className="px-6 h-full flex flex-col">
+      <div className="py-3 flex items-center justify-between">
         <h1 className="text-xl font-semibold">Agents</h1>
-        <CreateAgentDialog />
+        <CreateAgentDialog isEmpty={agents.length === 0} />
       </div>
 
       {agents.length === 0
-        ? (
-          <p className="text-sm text-neutral-500">
-            No agents yet. Create one to get a key.
-          </p>
-        )
+        ? <EmptyState />
         : (
           <ul className="divide-y rounded-lg border">
             {agents.map((agent) => (
@@ -62,6 +58,27 @@ export default async function ApiKeysPage() {
             ))}
           </ul>
         )}
+    </div>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="h-full w-full flex flex-col gap-2 justify-between">
+      <p className="text-sm text-fg/70">No agents connected.</p>
+      <div className="waitlist-arc shadow-sm max-w-md w-full flex flex-col gap-2 mb-6 self-end p-4 rounded-2xl">
+        <p className="text-sm font-semibold">About Agents</p>
+        <p className="text-xs text-fg/70">
+          Agents find and invoke services they need to execute tasks for you.
+          This includes accessing data, tools, skills, compute, and others not
+          publicly accessible.
+        </p>
+        <p className="text-xs text-fg/70">
+          Connect your AI client using the Varis MCP connector directly from
+          Claude, ChatGPT, and others. To connect headless agents, create an
+          agent key.
+        </p>
+      </div>
     </div>
   );
 }

@@ -4,10 +4,12 @@ import { useState } from "react";
 import { Check, Copy, Loader2, TriangleAlert } from "lucide-react";
 import { createAgentAction } from "../actions";
 import { workspaceQuery } from "@/lib/queries/identity";
+import { Button } from "@/app/_shared/components/button";
+import { NumberConstraint, TextField } from "@/app/_shared/components/inputs";
 
 type Step = "form" | "confirm" | "secret";
 
-export function CreateAgentDialog() {
+export function CreateAgentDialog({ isEmpty }: { isEmpty: boolean }) {
   const { data: workspace } = workspaceQuery();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("form");
@@ -63,62 +65,80 @@ export function CreateAgentDialog() {
 
   if (!open) {
     return (
-      <button
+      <Button
         onClick={() => setOpen(true)}
-        className="rounded-md bg-neutral-900 px-3 py-2 text-sm text-white"
+        variant={isEmpty ? "primary" : "secondary"}
+        className={isEmpty ? "" : "waitlist-arc border-none"}
       >
         Create agent
-      </button>
+      </Button>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-lg">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+      <div className="w-full max-w-md rounded-3xl border border-fg/8 bg-bg p-6 shadow-lg">
         {step === "form" && (
           <>
             <h2 className="mb-4 text-lg font-semibold">Create agent</h2>
+            <div className="flex flex-col gap-4">
+              <TextField
+                label="Name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Research agent"
+              />
 
-            <label className="mb-1 block text-sm">Name</label>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Research agent"
-              className="mb-4 w-full rounded border px-3 py-2 text-sm"
-            />
+              <div className="w-full flex flex-col p-3 rounded-2xl border border-blue-500/40">
+                <p className="font-medium text-sm">Limits</p>
+                <p className="text-xs text-fg/60 mt-1">
+                  How much is this agent allowed to spend? Leave blank for carte
+                  blanche.
+                </p>
+                <div className="w-full flex gap-4 mt-6">
+                  <TextField
+                    label="Per request"
+                    value={perCall}
+                    onChange={(e) => setPerCall(e.target.value)}
+                    type="number"
+                    helperText={!perCall
+                      ? undefined
+                      : `~${(Number(perCall) / 10000).toFixed(2)} USD`}
+                    placeholder="2000"
+                  />
+                  <TextField
+                    label="Per day"
+                    value={daily}
+                    onChange={(e) => setDaily(e.target.value)}
+                    type="number"
+                    helperText={!daily
+                      ? undefined
+                      : `~${(Number(daily) / 10000).toFixed(2)} USD`}
+                    placeholder="2000"
+                  />
+                </div>
+                <div className="text-xs p-2 w-full bg-blue-500/20 mt-4">
+                  Enter credit equivalent.{" "}
+                  <span className="font-medium">
+                    100 credits = 1 cent (0.01 USD).
+                  </span>
+                </div>
+              </div>
 
-            <label className="mb-1 block text-sm">Credits per call</label>
-            <input
-              value={perCall}
-              onChange={(e) => setPerCall(e.target.value)}
-              inputMode="numeric"
-              placeholder="Leave blank for no limit"
-              className="mb-4 w-full rounded border px-3 py-2 text-sm"
-            />
+              {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
 
-            <label className="mb-1 block text-sm">Credits per day</label>
-            <input
-              value={daily}
-              onChange={(e) => setDaily(e.target.value)}
-              inputMode="numeric"
-              placeholder="Leave blank for no limit"
-              className="mb-4 w-full rounded border px-3 py-2 text-sm"
-            />
-
-            {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
-
-            <div className="flex justify-end gap-2">
-              <button onClick={reset} className="px-3 py-2 text-sm">
-                Cancel
-              </button>
-              <button
-                onClick={() => (unlimited ? setStep("confirm") : submit())}
-                disabled={pending || name.trim() === ""}
-                className="flex items-center gap-2 rounded-md bg-neutral-900 px-3 py-2 text-sm text-white disabled:opacity-50"
-              >
-                {pending && <Loader2 className="h-4 w-4 animate-spin" />}
-                Create
-              </button>
+              <div className="flex justify-end gap-2">
+                <Button onClick={reset} variant="secondary">
+                  Cancel
+                </Button>
+                <Button
+                  onClick={() => (unlimited ? setStep("confirm") : submit())}
+                  disabled={pending || name.trim() === ""}
+                >
+                  {pending && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Create
+                </Button>
+              </div>
             </div>
           </>
         )}
@@ -126,45 +146,45 @@ export function CreateAgentDialog() {
         {step === "confirm" && (
           <>
             <div className="mb-4 flex items-start gap-3">
-              <TriangleAlert className="mt-0.5 h-5 w-5 text-amber-600" />
               <div>
-                <h2 className="text-lg font-semibold">No spend limits</h2>
-                <p className="mt-1 text-sm text-neutral-600">
-                  This agent can spend your entire credit balance on a single
-                  call. You can add limits later from this page.
+                <h2 className="text-lg font-semibold">Going Carte Blanche?</h2>
+                <p className="mt-2 text-sm text-neutral-600">
+                  You're creating an agent with no spending limit. It's a ballsy
+                  move, are you sure you want to proceed?
                 </p>
               </div>
             </div>
 
             <div className="flex justify-end gap-2">
-              <button
+              <Button
                 onClick={() => setStep("form")}
-                className="px-3 py-2 text-sm"
+                variant="ghost"
               >
                 Set limits
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={submit}
                 disabled={pending}
-                className="flex items-center gap-2 rounded-md bg-amber-600 px-3 py-2 text-sm text-white disabled:opacity-50"
               >
-                {pending && <Loader2 className="h-4 w-4 animate-spin" />}
-                Create without limits
-              </button>
+                <div className="flex gap-2 items-center">
+                  {pending && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Go Carte Blanche
+                </div>
+              </Button>
             </div>
           </>
         )}
 
         {step === "secret" && (
           <>
-            <h2 className="mb-2 text-lg font-semibold">Copy your key</h2>
-            <p className="mb-4 text-sm text-neutral-600">
-              This is the only time you can see this key. Store it before you
-              close this dialog.
+            <h2 className="mb-1 text-lg font-semibold">Copy your Agent Key</h2>
+            <p className="text-sm text-fg/60">
+              For security reasons, you can only see this key once. Copy it and
+              if you intend to reuse it, store it somewhere secure.
             </p>
 
-            <div className="mb-4 flex items-center gap-2 rounded border bg-neutral-50 p-3">
-              <code className="flex-1 break-all font-mono text-xs">
+            <div className="flex items-center gap-3 my-8 rounded-xl bg-fg/10 p-3">
+              <code className="flex-1 break-all font-medium text-sm">
                 {secret}
               </code>
               <button
@@ -172,7 +192,7 @@ export function CreateAgentDialog() {
                   await navigator.clipboard.writeText(secret);
                   setCopied(true);
                 }}
-                className="shrink-0 rounded p-1 hover:bg-neutral-200"
+                className="shrink-0 rounded p-1.5 rounded hover:bg-fg/10"
               >
                 {copied
                   ? <Check className="h-4 w-4 text-green-600" />
@@ -181,13 +201,12 @@ export function CreateAgentDialog() {
             </div>
 
             <div className="flex justify-end">
-              <button
+              <Button
                 onClick={reset}
                 disabled={!copied}
-                className="rounded-md bg-neutral-900 px-3 py-2 text-sm text-white disabled:opacity-50"
               >
                 Done
-              </button>
+              </Button>
             </div>
           </>
         )}

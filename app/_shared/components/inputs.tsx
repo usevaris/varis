@@ -18,6 +18,77 @@ const FIELD_STYLES =
 
 const ERROR_FIELD_STYLES = "border-red-500 focus:border-red-500";
 
+// --- Number constraint ---
+
+/**
+ * Restricts a text input's value to characters that form a valid number,
+ * so a `type="text"` field can stand in for `type="number"` without the
+ * native spinner buttons.
+ *
+ * Apply it automatically via `<TextField type="number" />`, or invoke
+ * `sanitize`/`onChange` directly inside a caller's own onChange callback.
+ *
+ * @example
+ * const priceConstraint = new NumberConstraint().allowDecimal().allowNegative();
+ * <TextField type="number" numberConstraint={priceConstraint} ... />
+ */
+export class NumberConstraint {
+  private decimalAllowed = false;
+  private negativeAllowed = false;
+
+  /** Allow a single decimal point. */
+  allowDecimal(): this {
+    this.decimalAllowed = true;
+    return this;
+  }
+
+  /** Allow a leading minus sign. */
+  allowNegative(): this {
+    this.negativeAllowed = true;
+    return this;
+  }
+
+  /** The `inputMode` a text input should use for this constraint's shape. */
+  get inputMode(): "numeric" | "decimal" {
+    return this.decimalAllowed ? "decimal" : "numeric";
+  }
+
+  /** Strips characters that don't belong in a number of this shape. */
+  sanitize(value: string): string {
+    const allowedChars = `0-9${this.decimalAllowed ? "." : ""}${
+      this.negativeAllowed ? "-" : ""
+    }`;
+    let result = value.replace(new RegExp(`[^${allowedChars}]`, "g"), "");
+
+    if (this.negativeAllowed) {
+      const isNegative = result.startsWith("-");
+      result = result.replace(/-/g, "");
+      if (isNegative) result = `-${result}`;
+    }
+
+    if (this.decimalAllowed) {
+      const firstDot = result.indexOf(".");
+      if (firstDot !== -1) {
+        result =
+          result.slice(0, firstDot + 1) +
+          result.slice(firstDot + 1).replace(/\./g, "");
+      }
+    }
+
+    return result;
+  }
+
+  /** Wraps an onChange handler, sanitizing the event's value beforehand. */
+  onChange<T extends { target: { value: string } }>(
+    onChange?: (event: T) => void
+  ): (event: T) => void {
+    return (event: T) => {
+      event.target.value = this.sanitize(event.target.value);
+      onChange?.(event);
+    };
+  }
+}
+
 function FieldLabel({
   id,
   label,
@@ -44,7 +115,7 @@ function FieldMessage({
 }) {
   if (!error && !helperText) return null;
   return (
-    <p className={`text-xs ${error ? "text-red-500" : "text-fg/60"}`}>
+    <p className={`ml-3 text-xs ${error ? "text-red-500" : "text-fg/60"}`}>
       {error ?? helperText}
     </p>
   );
@@ -61,7 +132,11 @@ export interface TextFieldProps
   extends BaseFieldProps, Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
   type?: TextFieldType;
   ref?: Ref<HTMLInputElement>;
+  /** Only used when `type` is "number". Defaults to integers only. */
+  numberConstraint?: NumberConstraint;
 }
+
+const DEFAULT_NUMBER_CONSTRAINT = new NumberConstraint();
 
 export function TextField({
   label,
@@ -72,10 +147,14 @@ export function TextField({
   id,
   type = "text",
   ref,
+  numberConstraint,
+  onChange,
   ...props
 }: TextFieldProps) {
   const generatedId = useId();
   const fieldId = id ?? generatedId;
+  const isNumber = type === "number";
+  const constraint = numberConstraint ?? DEFAULT_NUMBER_CONSTRAINT;
 
   return (
     <div className={`flex flex-col gap-1.5 ${wrapperClassName ?? ""}`}>
@@ -84,7 +163,9 @@ export function TextField({
       )}
       <input
         id={fieldId}
-        type={type}
+        type={isNumber ? "text" : type}
+        inputMode={isNumber ? constraint.inputMode : props.inputMode}
+        onChange={isNumber ? constraint.onChange(onChange) : onChange}
         ref={ref}
         aria-invalid={!!error}
         className={`${FIELD_STYLES} ${error ? ERROR_FIELD_STYLES : ""} ${
