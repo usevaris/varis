@@ -13,9 +13,9 @@ export default function Home() {
   }
 
   return (
-    <main className="flex flex-1 flex-col justify-center px-6 py-12 lg:text-start text-center sm:px-10">
-      <div className="max-w-2xl">
-        <h1 className="text-4xl font-semibold tracking-tight text-fg sm:text-9xl">
+    <main className="flex flex-1 flex-col items-center justify-center gap-16 px-6 py-12 text-center sm:px-16 lg:flex-row lg:justify-between lg:text-start">
+      <div className="max-w-xl">
+        <h1 className="text-4xl font-semibold tracking-tight text-fg sm:text-8xl">
           Sell to agents, everywhere.
         </h1>
         <div className="mt-10 overflow-hidden w-full">
@@ -76,6 +76,69 @@ export default function Home() {
             </form>
           )}
       </div>
+
+      <FlowIllustration />
     </main>
+  );
+}
+
+const steps = [
+  {
+    title: "Setup",
+    description: "Install the CLI to get started.",
+    code: ["npm install -g varis", "brew install varis"],
+  },
+  {
+    title: "Publish",
+    description:
+      "Use the CLI and SDK to publish services as part of your normal dev flow — or do it from the dashboard.",
+  },
+  {
+    title: "Discover",
+    description: "An agent finds a published service in the registry.",
+  },
+  {
+    title: "Invoke",
+    description:
+      "Varis authorizes the call, meters usage, and invokes the provider.",
+  },
+  {
+    title: "Settle",
+    description:
+      "Money moves, the provider gets paid, and the transaction stays auditable.",
+  },
+];
+
+function FlowIllustration() {
+  return (
+    <div className="hidden w-full max-w-sm shrink-0 lg:block">
+      <ol className="relative flex flex-col gap-10">
+        <div
+          aria-hidden
+          className="absolute top-2 bottom-2 left-[15px] w-px bg-fg/10"
+        />
+        {steps.map((step, i) => (
+          <li key={step.title} className="relative flex gap-5 text-left">
+            <span className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-fg/15 bg-bg text-xs font-medium text-fg">
+              {i + 1}
+            </span>
+            <div className="min-w-0">
+              <p className="font-medium text-fg">{step.title}</p>
+              <p className="mt-1 text-sm text-fg/60">{step.description}</p>
+              {step.code && (
+                <>
+                  <pre className="mt-3 overflow-x-auto rounded-lg border border-fg/10 bg-fg/5 px-3 py-2 font-mono text-xs text-fg/80">
+                    {step.code.join("\n")}
+                  </pre>
+                  <p className="mt-1.5 text-[11px] text-fg/40">
+                    CLI and SDK are not yet available.
+                  </p>
+                </>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
