@@ -77,7 +77,7 @@ const items = [
   },
   {
     title: "Developers",
-    href: "/developers",
+    href: "/developer",
     icon: <Terminal size={16} />,
   },
 ];
