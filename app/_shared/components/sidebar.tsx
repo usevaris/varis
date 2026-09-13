@@ -16,8 +16,10 @@ import {
   BotIcon,
   Box,
   CreditCardIcon,
+  CreditCardReaderIcon,
   KeyRound,
   LayoutDashboardIcon,
+  Terminal,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -55,13 +57,18 @@ const items = [
   },
   {
     title: "Services",
-    href: "/service",
+    href: "/services",
     icon: <Box size={16} />,
   },
   {
-    title: "Finances",
-    href: "/finance",
+    title: "Balances",
+    href: "/balances",
     icon: <CreditCardIcon size={16} />,
+  },
+  {
+    title: "Transactions",
+    href: "/transactions",
+    icon: <CreditCardReaderIcon size={16} />,
   },
   {
     title: "Agents",
@@ -69,9 +76,9 @@ const items = [
     icon: <BotIcon size={16} />,
   },
   {
-    title: "API Keys",
-    href: "/api-keys",
-    icon: <KeyRound size={16} />,
+    title: "Developers",
+    href: "/developers",
+    icon: <Terminal size={16} />,
   },
 ];
 
