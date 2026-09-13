@@ -9,6 +9,10 @@
 -- agent, no categories means no restriction. For a service, no categories means
 -- it is undiscoverable.
 --
+-- Every column reference below is qualified. RETURNS TABLE turns service_id,
+-- created, and unchanged into plpgsql variables, so an unqualified column of
+-- the same name raises an ambiguity error at runtime rather than at creation.
+--
 -- Returns three flags rather than two. `unchanged` is true when the submitted
 -- content hashes to what is already stored, and in that case nothing is
 -- written. The CLI prints created, updated, or unchanged from these.
@@ -30,7 +34,7 @@ returns table (service_id text, created boolean, unchanged boolean)
 language plpgsql
 volatile
 security definer
-set search_path = public, extensions, private
+set search_path = public, private
 as $$
 declare
   let_service_id text;
@@ -40,8 +44,7 @@ declare
   let_description text;
   let_sorted_slugs text[];
 begin
-   if coalesce(arg_input_schema->>'type', '') not in ('object', 'array')
-     or coalesce(arg_output_schema->>'type', '') not in ('object', 'array') then
+  if arg_input_schema->>'type' is null or arg_output_schema->>'type' is null then
     raise exception 'input_schema and output_schema must declare a type'
       using errcode = '22023';
   end if;
@@ -122,8 +125,13 @@ begin
 
   -- Replace the assignments wholesale so republishing with a shorter list
   -- actually removes categories.
-  delete from public.service_category_assignments
-  where service_id = let_service_id;
+  --
+  -- Aliased because RETURNS TABLE makes service_id an implicit plpgsql
+  -- variable, which collides with the column of the same name. The let_ and
+  -- arg_ prefixes do not cover output names, so qualify every column reference
+  -- in a function that returns a table.
+  delete from public.service_category_assignments as assignments
+  where assignments.service_id = let_service_id;
 
   -- The foreign key rejects any slug that is not a real category.
   insert into public.service_category_assignments (service_id, category_slug)
