@@ -17,6 +17,12 @@ create policy services_select_member
   to authenticated
   using (public.is_member(owner_id));
 
+create policy services_insert_member
+  on public.services
+  for insert
+  to authenticated
+  with check (public.is_member(owner_id));
+
 create policy services_update_member
   on public.services
   for update
