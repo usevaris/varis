@@ -69,3 +69,8 @@ export async function createAgentAction(input: {
     displayPrefix: data.display_prefix,
   };
 }
+
+// Updating limits/categories and revoking now go straight through the
+// browser client as tanstack mutations (lib/queries/agent.ts) — RLS already
+// scopes those tables to `authenticated`, so a server round-trip only added
+// an extra hop. create_agent stays here because it calls a service-role RPC.

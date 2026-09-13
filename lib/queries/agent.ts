@@ -1,0 +1,315 @@
+import { browserClient } from "@/lib/supabase/client";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+const FIVE_MINUTES = 5 * 60 * 1000;
+
+// --- Types -----------------------------------------------------------------
+
+export type CategoryScope = "all" | "listed";
+
+interface AgentUser {
+  first_name: string;
+  last_name: string;
+}
+
+export interface AgentCredentialRow {
+  id: string;
+  display_prefix: string | null;
+  credential_type: string;
+  revoked_at: string | null;
+  created_at: string;
+  last_used_at: string | null;
+  expires_at: string | null;
+}
+
+export interface AgentListRow {
+  id: string;
+  name: string;
+  category_scope: CategoryScope;
+  daily_credit_limit: number | null;
+  per_call_credit_limit: number | null;
+  revoked_at: string | null;
+  created_at: string;
+  created_by_user_id: string | null;
+  agent_credentials: { display_prefix: string | null }[];
+  users: AgentUser | null;
+}
+
+export interface AgentDetail {
+  id: string;
+  name: string;
+  client_name: string | null;
+  client_id: string | null;
+  category_scope: CategoryScope;
+  daily_credit_limit: number | null;
+  per_call_credit_limit: number | null;
+  revoked_at: string | null;
+  created_at: string;
+  created_by_user_id: string | null;
+  users: AgentUser | null;
+  agent_categories: { category_slug: string }[];
+  credentials: AgentCredentialRow[];
+}
+
+export interface ServiceCategory {
+  slug: string;
+  label: string;
+}
+
+// Invocation logging doesn't exist yet, so this is a placeholder shape —
+// wired up now so the page and its query are ready the day the table lands.
+export interface AgentRequestRow {
+  id: string;
+}
+
+// --- Query keys --------------------------------------------------------------
+//
+// Keyed by agent_id so navigating between agent pages reuses the cache instead
+// of refetching, and mutations can target one agent's cache entry directly.
+
+export const agentsListQueryKey = ["agents", "list"] as const;
+export const agentDetailQueryKey = (agentId: string) =>
+  ["agents", agentId, "detail"] as const;
+export const agentRequestsQueryKey = (agentId: string) =>
+  ["agents", agentId, "requests"] as const;
+export const serviceCategoriesQueryKey = ["service-categories"] as const;
+
+// --- Fetchers ----------------------------------------------------------------
+
+async function fetchAgentsList(): Promise<AgentListRow[]> {
+  const supabase = browserClient();
+  const { data, error } = await supabase
+    .from("agents")
+    .select(
+      `id, name, category_scope, daily_credit_limit, per_call_credit_limit,
+       revoked_at, created_at, created_by_user_id,
+       agent_credentials ( display_prefix ),
+       users ( first_name, last_name )`,
+    )
+    .order("created_at", { ascending: false });
+
+  if (error) throw error;
+  return data as unknown as AgentListRow[];
+}
+
+async function fetchAgentDetail(agentId: string): Promise<AgentDetail> {
+  const supabase = browserClient();
+
+  const [agentResult, credentialsResult] = await Promise.all([
+    supabase
+      .from("agents")
+      // client_name/client_id are read straight off agents — they're moving
+      // here from agent_credentials, so this select gets ahead of that
+      // migration rather than reading them off the credential.
+      .select(
+        `id, name, client_name, client_id, category_scope, daily_credit_limit,
+         per_call_credit_limit, revoked_at, created_at, created_by_user_id,
+         users ( first_name, last_name ),
+         agent_categories ( category_slug )`,
+      )
+      .eq("id", agentId)
+      .maybeSingle(),
+    supabase
+      .from("agent_credentials")
+      .select(
+        "id, display_prefix, credential_type, revoked_at, created_at, last_used_at, expires_at",
+      )
+      .eq("agent_id", agentId)
+      .order("created_at", { ascending: false }),
+  ]);
+
+  if (agentResult.error) throw agentResult.error;
+  if (credentialsResult.error) throw credentialsResult.error;
+  if (!agentResult.data) throw new Error("Agent not found");
+
+  return {
+    ...agentResult.data,
+    users: agentResult.data.users as unknown as AgentUser | null,
+    credentials: credentialsResult.data ?? [],
+  };
+}
+
+async function fetchServiceCategories(): Promise<ServiceCategory[]> {
+  const supabase = browserClient();
+  const { data, error } = await supabase
+    .from("service_categories")
+    .select("slug, label")
+    .order("sort_order", { ascending: true });
+
+  if (error) throw error;
+  return data;
+}
+
+async function fetchAgentRequests(agentId: string): Promise<AgentRequestRow[]> {
+  // Stub: no invocation table yet. Returns instantly so the query/skeleton
+  // wiring is real ahead of the backend landing.
+  void agentId;
+  return [];
+}
+
+// --- Queries -------------------------------------------------------------
+
+/** Long staleTime: creating or revoking an agent invalidates this explicitly. */
+export function agentsListQuery() {
+  return useQuery({
+    queryKey: agentsListQueryKey,
+    queryFn: fetchAgentsList,
+    staleTime: FIVE_MINUTES,
+  });
+}
+
+/** Metadata rarely changes, so this refetches sparingly; mutations patch the cache directly. */
+export function agentDetailQuery(agentId: string) {
+  return useQuery({
+    queryKey: agentDetailQueryKey(agentId),
+    queryFn: () => fetchAgentDetail(agentId),
+    staleTime: FIVE_MINUTES,
+    gcTime: FIVE_MINUTES,
+  });
+}
+
+/** Agents can fire requests fast, so this polls; short gcTime keeps stale agents' pages from lingering in memory. */
+export function agentRequestsQuery(agentId: string) {
+  return useQuery({
+    queryKey: agentRequestsQueryKey(agentId),
+    queryFn: () => fetchAgentRequests(agentId),
+    refetchInterval: 60 * 1000,
+    gcTime: FIVE_MINUTES,
+  });
+}
+
+/** service_categories is a closed, fixed list (see its schema comment) — safe to cache indefinitely. */
+export function serviceCategoriesQuery() {
+  return useQuery({
+    queryKey: serviceCategoriesQueryKey,
+    queryFn: fetchServiceCategories,
+    staleTime: Infinity,
+  });
+}
+
+// --- Mutations ---------------------------------------------------------------
+//
+// These go straight through the browser client rather than a server action:
+// agents_update and agent_categories insert/delete are already scoped to
+// `authenticated` by RLS, so there's no need for a server round-trip, and
+// patching the query cache on success avoids an extra refetch.
+
+export function useUpdateAgentLimits(agentId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: {
+      dailyCreditLimit: number | null;
+      perCallCreditLimit: number | null;
+    }) => {
+      const supabase = browserClient();
+      const { error } = await supabase
+        .from("agents")
+        .update({
+          daily_credit_limit: input.dailyCreditLimit,
+          per_call_credit_limit: input.perCallCreditLimit,
+        })
+        .eq("id", agentId);
+
+      if (error) throw error;
+      return input;
+    },
+    onSuccess: (input) => {
+      queryClient.setQueryData(
+        agentDetailQueryKey(agentId),
+        (prev: AgentDetail | undefined) =>
+          prev
+            ? {
+              ...prev,
+              daily_credit_limit: input.dailyCreditLimit,
+              per_call_credit_limit: input.perCallCreditLimit,
+            }
+            : prev,
+      );
+    },
+  });
+}
+
+export function useUpdateAgentCategories(agentId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: {
+      categoryScope: CategoryScope;
+      categorySlugs: string[];
+    }) => {
+      const supabase = browserClient();
+
+      const { error: scopeError } = await supabase
+        .from("agents")
+        .update({ category_scope: input.categoryScope })
+        .eq("id", agentId);
+      if (scopeError) throw scopeError;
+
+      // Simplest correct approach: clear and re-write the listed set. Ignored
+      // entirely by the gateway when scope is 'all', so this is safe either way.
+      const { error: deleteError } = await supabase
+        .from("agent_categories")
+        .delete()
+        .eq("agent_id", agentId);
+      if (deleteError) throw deleteError;
+
+      if (input.categoryScope === "listed" && input.categorySlugs.length > 0) {
+        const { error: insertError } = await supabase
+          .from("agent_categories")
+          .insert(
+            input.categorySlugs.map((slug) => ({
+              agent_id: agentId,
+              category_slug: slug,
+            })),
+          );
+        if (insertError) throw insertError;
+      }
+
+      return input;
+    },
+    onSuccess: (input) => {
+      queryClient.setQueryData(
+        agentDetailQueryKey(agentId),
+        (prev: AgentDetail | undefined) =>
+          prev
+            ? {
+              ...prev,
+              category_scope: input.categoryScope,
+              agent_categories: input.categorySlugs.map((slug) => ({
+                category_slug: slug,
+              })),
+            }
+            : prev,
+      );
+    },
+  });
+}
+
+export function useRevokeAgent(agentId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      const supabase = browserClient();
+      const revokedAt = new Date().toISOString();
+      const { error } = await supabase
+        .from("agents")
+        .update({ revoked_at: revokedAt })
+        .eq("id", agentId);
+
+      if (error) throw error;
+      return revokedAt;
+    },
+    onSuccess: (revokedAt) => {
+      queryClient.setQueryData(
+        agentDetailQueryKey(agentId),
+        (prev: AgentDetail | undefined) =>
+          prev ? { ...prev, revoked_at: revokedAt } : prev,
+      );
+      // The list shows revoked status too, and revokes are rare — a full
+      // refetch here is cheap and simpler than patching every cached row.
+      queryClient.invalidateQueries({ queryKey: agentsListQueryKey });
+    },
+  });
+}

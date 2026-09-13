@@ -35,6 +35,12 @@ create table agents (
   -- can be deleted while their agents keep running for the org.
   created_by_user_id uuid references users (id) on delete set null,
 
+  -- Client identity belongs to the agent, not the credential. Connecting from
+  -- Claude and from ChatGPT creates two agents with separate limits and separate
+  -- revocation, even from the same machine.
+  client_id text,
+  client_name text,
+
   -- Null means no limit. Null reads clearer than a sentinel zero, and the
   -- gateway check becomes `limit is null or spend + price <= limit`.
   daily_credit_limit integer
@@ -59,6 +65,10 @@ create table agents (
 );
 
 create index agents_owner_id_idx on agents (owner_id);
+
+create unique index agents_owner_client_idx
+  on public.agents (owner_id, client_id)
+  where client_id is not null;
 
 comment on table agents is
   'The spending profile a credential resolves to. Owner, limits, revocation.';

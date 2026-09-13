@@ -4,22 +4,25 @@ import {
   DataTable,
   type DataTableColumn,
 } from "@/app/_shared/components/data-table";
+import type { AgentListRow } from "@/lib/queries/agent";
+import { Check, X } from "lucide-react";
 
-export interface AgentRow {
-  id: string;
-  name: string;
-  per_call_credit_limit: number | null;
-  daily_credit_limit: number | null;
-  revoked_at: string | null;
-  agent_credentials: { display_prefix: string | null }[];
-  users: { first_name: string; last_name: string };
-}
+export type AgentRow = AgentListRow;
 
 const columns: DataTableColumn<AgentRow>[] = [
   {
     key: "name",
     header: "Agent",
-    render: (agent) => <p className="text-sm">{agent.name}</p>,
+    render: (agent) => (
+      <p className="text-sm">
+        {agent.name}{"  "}
+        <span className="ml-1">
+          {agent.revoked_at
+            ? <X className="inline text-red-400" size={14} />
+            : <Check className="inline text-emerald-500" size={14} />}
+        </span>
+      </p>
+    ),
   },
   {
     key: "key",
@@ -70,20 +73,6 @@ const columns: DataTableColumn<AgentRow>[] = [
       </div>
     ),
   },
-  {
-    key: "status",
-    header: "",
-    width: "auto",
-    align: "right",
-    render: (agent) =>
-      agent.revoked_at
-        ? (
-          <span className="rounded bg-fg/8 px-2 py-1 text-xs">
-            Revoked
-          </span>
-        )
-        : null,
-  },
 ];
 
 export function AgentsTable({ agents }: { agents: AgentRow[] }) {
@@ -93,6 +82,7 @@ export function AgentsTable({ agents }: { agents: AgentRow[] }) {
       columns={columns}
       rows={agents}
       rowKey={(agent) => agent.id}
+      href={(agent) => `/agents/${agent.id}`}
     />
   );
 }
