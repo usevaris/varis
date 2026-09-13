@@ -1,0 +1,263 @@
+import { browserClient } from "@/lib/supabase/client";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { publishServiceAction } from "@/app/(protected)/services/actions";
+import type { PublishServiceInput, ServiceType } from "@/app/(protected)/services/types";
+import { EMPTY_OBJECT_SCHEMA } from "@/lib/schema/json-schema";
+
+const FIVE_MINUTES = 5 * 60 * 1000;
+
+// --- Types -------------------------------------------------------------------
+
+export type ServiceStatus = "draft" | "published" | "disabled";
+
+export interface ServiceListRow {
+  id: string;
+  slug: string;
+  name: string;
+  service_type: ServiceType;
+  price_credits: number;
+  endpoint_url: string;
+  status: ServiceStatus;
+  updated_at: string;
+}
+
+// --- Query keys ----------------------------------------------------------------
+
+export const servicesListQueryKey = ["services", "list"] as const;
+export const slugAvailabilityQueryKey = (
+  ownerId: string | undefined,
+  slug: string,
+) => ["services", "slug-check", ownerId, slug] as const;
+
+// --- Fetchers ------------------------------------------------------------------
+
+async function fetchServicesList(): Promise<ServiceListRow[]> {
+  const supabase = browserClient();
+  const { data, error } = await supabase
+    .from("services")
+    .select("id, slug, name, service_type, price_credits, endpoint_url, status, updated_at")
+    .order("updated_at", { ascending: false });
+
+  if (error) throw error;
+  return data;
+}
+
+// --- Queries ---------------------------------------------------------------
+
+/**
+ * Long staleTime and a long refetchInterval: services rarely change from
+ * inside this tab (mutations below invalidate explicitly), but they can also
+ * change out-of-band via `varis publish` from the CLI, so a slow background
+ * poll keeps the table honest without hammering the DB.
+ */
+export function servicesListQuery() {
+  return useQuery({
+    queryKey: servicesListQueryKey,
+    queryFn: fetchServicesList,
+    staleTime: FIVE_MINUTES,
+    refetchInterval: FIVE_MINUTES,
+  });
+}
+
+/**
+ * Slug uniqueness is scoped to owner_id, and RLS already limits a select on
+ * `services` to the caller's own owner — so this check can only ever see the
+ * caller's own rows, which is exactly the scope the uniqueness constraint
+ * cares about.
+ */
+export function useCheckSlugAvailable(
+  ownerId: string | undefined,
+  slug: string,
+  excludeServiceId?: string | null,
+) {
+  const validFormat = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/.test(slug);
+
+  return useQuery({
+    queryKey: slugAvailabilityQueryKey(ownerId, slug),
+    queryFn: async () => {
+      const supabase = browserClient();
+      const { data, error } = await supabase
+        .from("services")
+        .select("id")
+        .eq("owner_id", ownerId!)
+        .eq("slug", slug)
+        .maybeSingle();
+
+      if (error) throw error;
+      return !data || data.id === excludeServiceId;
+    },
+    enabled: !!ownerId && validFormat,
+    staleTime: 0,
+    gcTime: 30 * 1000,
+  });
+}
+
+// --- Mutations -----------------------------------------------------------------
+//
+// These go straight through the browser client, same rationale as agents:
+// insert/update/delete on `services` and `service_category_assignments` are
+// already scoped to `authenticated` + `is_member(owner_id)` by RLS. Only the
+// final publish (below) needs the server action, because publish_service is
+// SECURITY DEFINER and trusts owner_id without checking membership itself.
+
+export interface CreateDraftServiceInput {
+  ownerId: string;
+  name: string;
+  slug: string;
+  serviceType: ServiceType;
+  endpointUrl: string;
+  priceCredits: number;
+  categorySlugs: string[];
+}
+
+export function useCreateDraftService() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: CreateDraftServiceInput) => {
+      const supabase = browserClient();
+
+      const { data, error } = await supabase
+        .from("services")
+        .insert({
+          owner_id: input.ownerId,
+          name: input.name,
+          slug: input.slug,
+          service_type: input.serviceType,
+          endpoint_url: input.endpointUrl,
+          price_credits: input.priceCredits,
+          input_schema: EMPTY_OBJECT_SCHEMA,
+          output_schema: EMPTY_OBJECT_SCHEMA,
+          status: "draft",
+        })
+        .select("id")
+        .single();
+
+      if (error) throw error;
+
+      if (input.categorySlugs.length > 0) {
+        const { error: categoriesError } = await supabase
+          .from("service_category_assignments")
+          .insert(
+            input.categorySlugs.map((slug) => ({
+              service_id: data.id,
+              category_slug: slug,
+            })),
+          );
+        if (categoriesError) throw categoriesError;
+      }
+
+      return { serviceId: data.id as string };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: servicesListQueryKey });
+    },
+  });
+}
+
+export interface UpdateServicePatch {
+  name?: string;
+  slug?: string;
+  serviceType?: ServiceType;
+  endpointUrl?: string;
+  priceCredits?: number;
+  inputSchema?: Record<string, unknown>;
+  outputSchema?: Record<string, unknown>;
+}
+
+/** Never touches `status` — draft stays draft until the explicit publish action. */
+export function useUpdateService(serviceId: string | null) {
+  return useMutation({
+    mutationFn: async (patch: UpdateServicePatch) => {
+      if (!serviceId) throw new Error("No draft to update yet.");
+
+      const supabase = browserClient();
+      const { error } = await supabase
+        .from("services")
+        .update({
+          ...(patch.name !== undefined && { name: patch.name }),
+          ...(patch.slug !== undefined && { slug: patch.slug }),
+          ...(patch.serviceType !== undefined && {
+            service_type: patch.serviceType,
+          }),
+          ...(patch.endpointUrl !== undefined && {
+            endpoint_url: patch.endpointUrl,
+          }),
+          ...(patch.priceCredits !== undefined && {
+            price_credits: patch.priceCredits,
+          }),
+          ...(patch.inputSchema !== undefined && {
+            input_schema: patch.inputSchema,
+          }),
+          ...(patch.outputSchema !== undefined && {
+            output_schema: patch.outputSchema,
+          }),
+        })
+        .eq("id", serviceId);
+
+      if (error) throw error;
+    },
+  });
+}
+
+/** Delete-then-insert reconciliation, same shape as useUpdateAgentCategories. */
+export function useUpdateServiceCategories(serviceId: string | null) {
+  return useMutation({
+    mutationFn: async (categorySlugs: string[]) => {
+      if (!serviceId) throw new Error("No draft to update yet.");
+
+      const supabase = browserClient();
+
+      const { error: deleteError } = await supabase
+        .from("service_category_assignments")
+        .delete()
+        .eq("service_id", serviceId);
+      if (deleteError) throw deleteError;
+
+      if (categorySlugs.length > 0) {
+        const { error: insertError } = await supabase
+          .from("service_category_assignments")
+          .insert(
+            categorySlugs.map((slug) => ({
+              service_id: serviceId,
+              category_slug: slug,
+            })),
+          );
+        if (insertError) throw insertError;
+      }
+    },
+  });
+}
+
+export function useDeleteDraftService() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (serviceId: string) => {
+      const supabase = browserClient();
+      const { error } = await supabase
+        .from("services")
+        .delete()
+        .eq("id", serviceId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: servicesListQueryKey });
+    },
+  });
+}
+
+export function usePublishDraftService() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: PublishServiceInput) => {
+      const result = await publishServiceAction(input);
+      if (!result.ok) throw new Error(result.error);
+      return result;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: servicesListQueryKey });
+    },
+  });
+}

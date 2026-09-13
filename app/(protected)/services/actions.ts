@@ -3,44 +3,9 @@
 import { resolveActor } from "@/lib/supabase/actor";
 import { adminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
+import type { PublishServiceInput, PublishServiceResult } from "./types";
 
-export const SERVICE_TYPES = [
-  "data",
-  "content",
-  "tool",
-  "skill",
-  "compute",
-  "memory",
-  "storage",
-  "model",
-  "messaging",
-] as const;
-
-export type ServiceType = (typeof SERVICE_TYPES)[number];
-
-export type PublishServiceInput = {
-  slug: string;
-  name: string;
-  description: string;
-  serviceType: ServiceType;
-  categorySlugs: string[];
-  /** Raw text from the form. Parsed here, not by the caller. */
-  inputSchemaText: string;
-  outputSchemaText: string;
-  endpointUrl: string;
-  priceCredits: number;
-  version: string;
-  status: "draft" | "published" | "disabled";
-};
-
-export type PublishServiceResult =
-  | {
-    ok: true;
-    serviceId: string;
-    /** created, updated, or unchanged. The form shows which. */
-    outcome: "created" | "updated" | "unchanged";
-  }
-  | { ok: false; error: string; field?: keyof PublishServiceInput };
+export type { PublishServiceInput, PublishServiceResult };
 
 function parseSchema(text: string, label: string) {
   let parsed: unknown;
