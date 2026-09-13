@@ -6,7 +6,7 @@ import { Modal } from "@/app/_shared/components/modal";
 import { Button } from "@/app/_shared/components/button";
 import { TextField } from "@/app/_shared/components/inputs";
 import { showToast } from "@/app/_shared/components/toast";
-import { updateAgentLimitsAction } from "../actions";
+import { useUpdateAgentLimits } from "@/lib/queries/agent";
 
 export function UpdateLimitsModal({
   open,
@@ -23,8 +23,7 @@ export function UpdateLimitsModal({
 }) {
   const [daily, setDaily] = useState(dailyCreditLimit?.toString() ?? "");
   const [perCall, setPerCall] = useState(perCallCreditLimit?.toString() ?? "");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const mutation = useUpdateAgentLimits(agentId);
 
   // Reset the form from the latest props whenever the modal opens, during
   // render rather than an effect (mirrors ProfileModal's reset pattern).
@@ -34,29 +33,21 @@ export function UpdateLimitsModal({
     if (open) {
       setDaily(dailyCreditLimit?.toString() ?? "");
       setPerCall(perCallCreditLimit?.toString() ?? "");
-      setError(null);
+      mutation.reset();
     }
   }
 
   async function submit() {
-    setPending(true);
-    setError(null);
-
-    const result = await updateAgentLimitsAction({
-      agentId,
-      dailyCreditLimit: daily.trim() === "" ? null : Number(daily),
-      perCallCreditLimit: perCall.trim() === "" ? null : Number(perCall),
-    });
-
-    setPending(false);
-
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      await mutation.mutateAsync({
+        dailyCreditLimit: daily.trim() === "" ? null : Number(daily),
+        perCallCreditLimit: perCall.trim() === "" ? null : Number(perCall),
+      });
+      showToast("success", "Limits updated");
+      onClose();
+    } catch {
+      // Surfaced below via mutation.isError.
     }
-
-    showToast("success", "Limits updated");
-    onClose();
   }
 
   return (
@@ -90,14 +81,22 @@ export function UpdateLimitsModal({
           />
         </div>
 
-        {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+        {mutation.isError && (
+          <p className="mt-3 text-sm text-red-600">
+            Could not update limits. Try again.
+          </p>
+        )}
 
         <div className="mt-6 flex justify-end gap-2">
-          <Button onClick={onClose} variant="secondary" disabled={pending}>
+          <Button
+            onClick={onClose}
+            variant="secondary"
+            disabled={mutation.isPending}
+          >
             Cancel
           </Button>
-          <Button onClick={submit} disabled={pending}>
-            {pending && <Loader2 className="h-4 w-4 animate-spin" />}
+          <Button onClick={submit} disabled={mutation.isPending}>
+            {mutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
             Save
           </Button>
         </div>

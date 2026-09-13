@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Loader2, TriangleAlert } from "lucide-react";
 import { createAgentAction } from "../actions";
 import { workspaceQuery } from "@/lib/queries/identity";
+import { agentsListQueryKey } from "@/lib/queries/agent";
 import { Button } from "@/app/_shared/components/button";
 import { NumberConstraint, TextField } from "@/app/_shared/components/inputs";
 
@@ -11,6 +13,7 @@ type Step = "form" | "confirm" | "secret";
 
 export function CreateAgentDialog({ isEmpty }: { isEmpty: boolean }) {
   const { data: workspace } = workspaceQuery();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("form");
   const [pending, setPending] = useState(false);
@@ -59,6 +62,7 @@ export function CreateAgentDialog({ isEmpty }: { isEmpty: boolean }) {
       return;
     }
 
+    queryClient.invalidateQueries({ queryKey: agentsListQueryKey });
     setSecret(result.secret);
     setStep("secret");
   }

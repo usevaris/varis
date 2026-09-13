@@ -4,16 +4,9 @@ import {
   DataTable,
   type DataTableColumn,
 } from "@/app/_shared/components/data-table";
+import type { AgentListRow } from "@/lib/queries/agent";
 
-export interface AgentRow {
-  id: string;
-  name: string;
-  per_call_credit_limit: number | null;
-  daily_credit_limit: number | null;
-  revoked_at: string | null;
-  agent_credentials: { display_prefix: string | null }[];
-  users: { first_name: string; last_name: string };
-}
+export type AgentRow = AgentListRow;
 
 const columns: DataTableColumn<AgentRow>[] = [
   {

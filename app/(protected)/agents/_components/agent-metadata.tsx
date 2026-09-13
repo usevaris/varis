@@ -1,17 +1,10 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Modal } from "@/app/_shared/components/modal";
+import type { AgentCredentialRow } from "@/lib/queries/agent";
 
-export interface AgentCredentialRow {
-  id: string;
-  display_prefix: string | null;
-  credential_type: string;
-  revoked_at: string | null;
-  created_at: string;
-  last_used_at: string | null;
-  expires_at: string | null;
-}
+const COPIED_TIMEOUT_MS = 1500;
 
 export interface AgentMetadataDetail {
   id: string;
@@ -38,6 +31,53 @@ function formatCredits(value: number | null): string {
   return value === null ? "Unlimited" : `${value.toLocaleString()} credits`;
 }
 
+/** Click-to-copy text with a small "Copied" bubble that fades in above it. */
+function CopyableText({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, []);
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      return;
+    }
+
+    setCopied(true);
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(() => setCopied(false), COPIED_TIMEOUT_MS);
+  }
+
+  return (
+    // The tooltip is an absolutely-positioned sibling of the truncating
+    // button, not a child of it — nesting it inside would clip it, since the
+    // button needs overflow-hidden for its own text ellipsis.
+    <span className="relative block max-w-full">
+      <span
+        aria-hidden={!copied}
+        className={`pointer-events-none absolute bottom-full left-0 mb-1 whitespace-nowrap rounded-md bg-fg px-1.5 py-0.5 text-[11px] font-medium text-bg transition-all duration-200 ${
+          copied ? "translate-y-0 opacity-100" : "translate-y-0.5 opacity-0"
+        }`}
+      >
+        Copied
+      </span>
+      <button
+        type="button"
+        onClick={handleCopy}
+        className="block max-w-full cursor-pointer truncate text-left hover:text-fg/90"
+      >
+        {value}
+      </button>
+    </span>
+  );
+}
+
 function MetadataItem({
   label,
   children,
@@ -46,9 +86,13 @@ function MetadataItem({
   children: ReactNode;
 }) {
   return (
+    // No overflow-hidden here: CopyableText's "Copied" bubble is absolutely
+    // positioned and needs to escape this box, not be clipped by it. Plain
+    // text values wrap instead of ellipsis-truncating, which is fine at this
+    // width.
     <div className="flex flex-col gap-1 min-w-0">
-      <p className="text-xs text-fg/50">{label}</p>
-      <div className="text-sm text-fg truncate">{children}</div>
+      <p className="text-xs text-fg/60">{label}</p>
+      <div className="text-sm text-fg">{children}</div>
     </div>
   );
 }
@@ -74,12 +118,18 @@ export function AgentMetadata({
     : "None selected";
 
   return (
-    <div className="flex flex-wrap gap-x-8 gap-y-4 py-4 border-y border-fg/8">
-      <MetadataItem label="Agent Client">
+    <div className="grid grid-cols-1 gap-x-10 gap-y-6 py-4 my-2 sm:grid-cols-4">
+      <MetadataItem label="Agent ID">
+        <CopyableText value={agent.id} />
+      </MetadataItem>
+      <MetadataItem label="Added">{formatDate(agent.createdAt)}</MetadataItem>
+      <MetadataItem label="Added by">{addedByName}</MetadataItem>
+      <MetadataItem label="Categories">{categoryText}</MetadataItem>
+      <MetadataItem label="Client">
         {agent.clientName ?? "—"}
       </MetadataItem>
       <MetadataItem label="Client ID">
-        {agent.clientId ?? "—"}
+        {agent.clientId ? <CopyableText value={agent.clientId} /> : "—"}
       </MetadataItem>
       <MetadataItem label="Daily Limit">
         {formatCredits(agent.dailyCreditLimit)}
@@ -87,14 +137,12 @@ export function AgentMetadata({
       <MetadataItem label="Per Request Limit">
         {formatCredits(agent.perCallCreditLimit)}
       </MetadataItem>
-      <MetadataItem label="Added by">{addedByName}</MetadataItem>
-      <MetadataItem label="Categories">{categoryText}</MetadataItem>
+
       <MetadataItem label="Revoked at">
         {agent.revokedAt ? formatDate(agent.revokedAt) : "—"}
       </MetadataItem>
-      <MetadataItem label="Added">{formatDate(agent.createdAt)}</MetadataItem>
-      <MetadataItem label="Agent ID">{agent.id}</MetadataItem>
-      <MetadataItem label="Recent Credential ID">
+
+      <MetadataItem label="Last Credential ID">
         <div className="flex items-center gap-2">
           <span className="truncate">{mostRecent?.id ?? "No credentials"}</span>
           {credentials.length > 0 && (
@@ -110,24 +158,16 @@ export function AgentMetadata({
       </MetadataItem>
 
       <Modal open={credentialsOpen} onClose={() => setCredentialsOpen(false)}>
-        <div className="max-w-2xl w-full shrink-0 rounded-3xl border border-fg/8 bg-bg p-6 shadow-xl">
-          <h2 className="text-lg font-semibold">Issued credentials</h2>
+        <div className="max-w-2xl w-full shrink-0 rounded-3xl border border-fg/8 bg-bg p-4 shadow-xl">
+          <h2 className="text-md font-semibold">Issued credentials</h2>
           <div className="mt-4 max-h-96 overflow-y-auto divide-y divide-fg/5">
             {credentials.map((credential) => (
               <div
                 key={credential.id}
-                className="flex items-center justify-between gap-4 py-3 text-sm"
+                className="flex items-center gap-4 py-2.5 text-sm"
               >
                 <div className="min-w-0">
                   <p className="truncate font-medium">{credential.id}</p>
-                  <p className="text-xs text-fg/50">
-                    {credential.credential_type === "key" ? "API key" : "OAuth"}
-                    {credential.display_prefix
-                      ? ` · ${credential.display_prefix}…`
-                      : ""} · issued {formatDate(credential.created_at)}
-                    {credential.last_used_at &&
-                      ` · last used ${formatDate(credential.last_used_at)}`}
-                  </p>
                 </div>
                 {credential.revoked_at
                   ? (
@@ -136,10 +176,15 @@ export function AgentMetadata({
                     </span>
                   )
                   : (
-                    <span className="shrink-0 rounded bg-emerald-500/10 px-2 py-1 text-xs text-emerald-600">
+                    <span className="shrink-0 rounded text-xs text-emerald-600">
                       Active
                     </span>
                   )}
+                <p className="text-xs text-fg/70 ml-auto">
+                  {formatDate(credential.created_at)}
+                  {credential.last_used_at &&
+                    ` · last used ${formatDate(credential.last_used_at)}`}
+                </p>
               </div>
             ))}
           </div>

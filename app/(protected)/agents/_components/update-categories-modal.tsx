@@ -5,12 +5,13 @@ import { Loader2 } from "lucide-react";
 import { Modal } from "@/app/_shared/components/modal";
 import { Button } from "@/app/_shared/components/button";
 import { showToast } from "@/app/_shared/components/toast";
-import { updateAgentCategoriesAction } from "../actions";
+import {
+  type CategoryScope,
+  type ServiceCategory,
+  useUpdateAgentCategories,
+} from "@/lib/queries/agent";
 
-export interface ServiceCategory {
-  slug: string;
-  label: string;
-}
+export type { ServiceCategory };
 
 export function UpdateCategoriesModal({
   open,
@@ -23,16 +24,15 @@ export function UpdateCategoriesModal({
   open: boolean;
   onClose: () => void;
   agentId: string;
-  categoryScope: "all" | "listed";
+  categoryScope: CategoryScope;
   selectedCategorySlugs: string[];
   allCategories: ServiceCategory[];
 }) {
-  const [scope, setScope] = useState<"all" | "listed">(categoryScope);
+  const [scope, setScope] = useState<CategoryScope>(categoryScope);
   const [selected, setSelected] = useState<Set<string>>(
     new Set(selectedCategorySlugs),
   );
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const mutation = useUpdateAgentCategories(agentId);
 
   const [prevOpen, setPrevOpen] = useState(open);
   if (open !== prevOpen) {
@@ -40,7 +40,7 @@ export function UpdateCategoriesModal({
     if (open) {
       setScope(categoryScope);
       setSelected(new Set(selectedCategorySlugs));
-      setError(null);
+      mutation.reset();
     }
   }
 
@@ -57,24 +57,16 @@ export function UpdateCategoriesModal({
   }
 
   async function submit() {
-    setPending(true);
-    setError(null);
-
-    const result = await updateAgentCategoriesAction({
-      agentId,
-      categoryScope: scope,
-      categorySlugs: Array.from(selected),
-    });
-
-    setPending(false);
-
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      await mutation.mutateAsync({
+        categoryScope: scope,
+        categorySlugs: Array.from(selected),
+      });
+      showToast("success", "Categories updated");
+      onClose();
+    } catch {
+      // Surfaced below via mutation.isError.
     }
-
-    showToast("success", "Categories updated");
-    onClose();
   }
 
   return (
@@ -122,14 +114,22 @@ export function UpdateCategoriesModal({
           )}
         </div>
 
-        {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+        {mutation.isError && (
+          <p className="mt-3 text-sm text-red-600">
+            Could not update categories. Try again.
+          </p>
+        )}
 
         <div className="mt-6 flex justify-end gap-2">
-          <Button onClick={onClose} variant="secondary" disabled={pending}>
+          <Button
+            onClick={onClose}
+            variant="secondary"
+            disabled={mutation.isPending}
+          >
             Cancel
           </Button>
-          <Button onClick={submit} disabled={pending}>
-            {pending && <Loader2 className="h-4 w-4 animate-spin" />}
+          <Button onClick={submit} disabled={mutation.isPending}>
+            {mutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
             Save
           </Button>
         </div>

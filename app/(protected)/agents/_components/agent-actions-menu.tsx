@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { EllipsisVertical } from "lucide-react";
 import { showToast } from "@/app/_shared/components/toast";
-import { revokeAgentAction } from "../actions";
+import { type CategoryScope, type ServiceCategory, useRevokeAgent } from "@/lib/queries/agent";
 import { UpdateLimitsModal } from "./update-limits-modal";
-import { UpdateCategoriesModal, type ServiceCategory } from "./update-categories-modal";
+import { UpdateCategoriesModal } from "./update-categories-modal";
 
 export function AgentActionsMenu({
   agentId,
@@ -19,7 +19,7 @@ export function AgentActionsMenu({
   agentId: string;
   dailyCreditLimit: number | null;
   perCallCreditLimit: number | null;
-  categoryScope: "all" | "listed";
+  categoryScope: CategoryScope;
   selectedCategorySlugs: string[];
   allCategories: ServiceCategory[];
   revoked: boolean;
@@ -27,7 +27,7 @@ export function AgentActionsMenu({
   const [menuOpen, setMenuOpen] = useState(false);
   const [limitsOpen, setLimitsOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
-  const [revoking, setRevoking] = useState(false);
+  const revokeMutation = useRevokeAgent(agentId);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -49,16 +49,12 @@ export function AgentActionsMenu({
       return;
     }
 
-    setRevoking(true);
-    const result = await revokeAgentAction(agentId);
-    setRevoking(false);
-
-    if (!result.ok) {
-      showToast("error", result.error);
-      return;
+    try {
+      await revokeMutation.mutateAsync();
+      showToast("success", "Agent revoked");
+    } catch {
+      showToast("error", "Could not revoke the agent. Try again.");
     }
-
-    showToast("success", "Agent revoked");
   }
 
   return (
@@ -98,7 +94,7 @@ export function AgentActionsMenu({
             <button
               type="button"
               onClick={handleRevoke}
-              disabled={revoked || revoking}
+              disabled={revoked || revokeMutation.isPending}
               className="w-full px-3 py-2 text-left text-sm text-red-500 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {revoked ? "Already revoked" : "Revoke"}
