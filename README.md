@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# varis — Sell to agents, everywhere.
+
+varis is the world's first registry for autonomous agents to access and invoke
+services that are otherwise locked behind human-centric authentication layers.
+
+With a CLI and SDK, varis is a command away from making your services available
+to agents everywhere.
 
 ## Getting Started
 
-First, run the development server:
+First, clone the repo:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://www.github.com/enitsugua/varis
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then install the dependencies by running:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm install
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Dependencies
 
-## Learn More
+For this repo, you need:
 
-To learn more about Next.js, take a look at the following resources:
+- Next.js: installation is handled by the `npm install` command above.
+- Supabase: Have the Supabase CLI installed on your machine. Use
+  `brew install supabase` for macOS or `npm install supabase`. Follow the
+  [Supabase official guide](https://supabase.com/docs/guides/local-development)
+  for the current setup instructions.
+- Docker Desktop: The Supabase CLI depends on
+  [Docker](https://www.docker.com/get-started/) to run its containers.
+  (OrbStack)[https://orbstack.dev/] is a lightweight alternative. The creator
+  used OrbStack and would recommend it.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Testing locally
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+After installing all dependencies: 
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Start the local Supabase stack with ```supabase start```. This takes about 5 minutes on first run (depending on your internet speed). Subsequent runs take a few seconds. Confirm that the database test passes. 
+- ```supabase start``` prints the local dev credentials. Update your own ```.env.local``` with the printed credentials. Use ```.env.example``` as guide for variable names. Supabase Studio accessible at ```http://127.0.0.1:54323```
+- Run the web experience with ```npm run dev```. 

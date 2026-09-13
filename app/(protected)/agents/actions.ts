@@ -1,0 +1,71 @@
+"use server";
+
+import { adminClient } from "@/lib/supabase/admin";
+import { serverClient } from "@/lib/supabase/server";
+import { revalidatePath } from "next/cache";
+
+export type CreateAgentResult =
+  | {
+    ok: true;
+    agentId: string;
+    secret: string;
+    displayPrefix: string;
+  }
+  | { ok: false; error: string };
+
+export async function createAgentAction(input: {
+  name: string;
+  ownerId: string;
+  dailyCreditLimit: number | null;
+  perCallCreditLimit: number | null;
+  categorySlugs: string[] | null;
+}): Promise<CreateAgentResult> {
+  const supabase = await serverClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { ok: false, error: "Not signed in." };
+  }
+
+  const name = input.name.trim();
+  if (!name) {
+    return { ok: false, error: "Give the agent a name." };
+  }
+
+  // create_agent is granted to service_role only and checks membership itself.
+  const admin = adminClient();
+  const { data, error } = await admin
+    .rpc("create_agent", {
+      arg_owner_id: input.ownerId,
+      arg_name: name,
+      arg_created_by_user_id: user.id,
+      arg_daily_credit_limit: input.dailyCreditLimit,
+      arg_per_call_credit_limit: input.perCallCreditLimit,
+      arg_category_slugs: input.categorySlugs,
+    })
+    .single<{
+      agent_id: string;
+      credential_id: string;
+      secret: string;
+      display_prefix: string;
+    }>();
+
+  if (error || !data) {
+    console.error("create_agent failed", error);
+    return { ok: false, error: "Could not create the agent. Try again." };
+    // return { ok: false, error: error.message };
+  }
+
+  revalidatePath("/api-keys");
+
+  // The secret is returned here and stored nowhere.
+  return {
+    ok: true,
+    agentId: data.agent_id,
+    secret: data.secret,
+    displayPrefix: data.display_prefix,
+  };
+}
