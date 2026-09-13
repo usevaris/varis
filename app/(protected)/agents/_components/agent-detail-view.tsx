@@ -31,7 +31,7 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
         <div className="flex items-center gap-3 min-w-0">
           <h1 className="text-lg font-semibold truncate">{agent.name}</h1>
           {agent.revoked_at && (
-            <span className="shrink-0 rounded bg-fg/8 px-2 py-1 text-xs">
+            <span className="shrink-0 rounded-full bg-fg/8 px-2 py-1 text-fg/80 text-xs">
               Revoked
             </span>
           )}
@@ -70,7 +70,7 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
         credentials={agent.credentials}
       />
 
-      <AgentInvocations />
+      <AgentInvocations agentName={agent.name} />
     </div>
   );
 }

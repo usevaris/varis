@@ -5,6 +5,7 @@ import {
   type DataTableColumn,
 } from "@/app/_shared/components/data-table";
 import type { AgentListRow } from "@/lib/queries/agent";
+import { Check, X } from "lucide-react";
 
 export type AgentRow = AgentListRow;
 
@@ -12,7 +13,16 @@ const columns: DataTableColumn<AgentRow>[] = [
   {
     key: "name",
     header: "Agent",
-    render: (agent) => <p className="text-sm">{agent.name}</p>,
+    render: (agent) => (
+      <p className="text-sm">
+        {agent.name}{"  "}
+        <span className="ml-1">
+          {agent.revoked_at
+            ? <X className="inline text-red-400" size={14} />
+            : <Check className="inline text-emerald-500" size={14} />}
+        </span>
+      </p>
+    ),
   },
   {
     key: "key",
@@ -62,20 +72,6 @@ const columns: DataTableColumn<AgentRow>[] = [
         </p>
       </div>
     ),
-  },
-  {
-    key: "status",
-    header: "",
-    width: "auto",
-    align: "right",
-    render: (agent) =>
-      agent.revoked_at
-        ? (
-          <span className="rounded bg-fg/8 px-2 py-1 text-xs">
-            Revoked
-          </span>
-        )
-        : null,
   },
 ];
 

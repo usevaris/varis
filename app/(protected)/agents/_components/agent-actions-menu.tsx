@@ -3,7 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { EllipsisVertical } from "lucide-react";
 import { showToast } from "@/app/_shared/components/toast";
-import { type CategoryScope, type ServiceCategory, useRevokeAgent } from "@/lib/queries/agent";
+import {
+  type CategoryScope,
+  type ServiceCategory,
+  useRevokeAgent,
+} from "@/lib/queries/agent";
 import { UpdateLimitsModal } from "./update-limits-modal";
 import { UpdateCategoriesModal } from "./update-categories-modal";
 
@@ -45,7 +49,9 @@ export function AgentActionsMenu({
 
   async function handleRevoke() {
     setMenuOpen(false);
-    if (!window.confirm("Revoke this agent? It will stop working immediately.")) {
+    if (
+      !window.confirm("Revoke this agent? It will stop working immediately.")
+    ) {
       return;
     }
 
@@ -56,6 +62,8 @@ export function AgentActionsMenu({
       showToast("error", "Could not revoke the agent. Try again.");
     }
   }
+
+  if (revoked) return null;
 
   return (
     <>
@@ -70,14 +78,14 @@ export function AgentActionsMenu({
         </button>
 
         {menuOpen && (
-          <div className="absolute right-0 top-full z-10 mt-1 w-48 rounded-xl border border-fg/8 bg-bg py-1 shadow-lg">
+          <div className="absolute right-0 top-full z-10 mt-1 w-48 rounded-xl border border-fg/8 bg-bg overflow-hidden shadow-lg">
             <button
               type="button"
               onClick={() => {
                 setMenuOpen(false);
                 setLimitsOpen(true);
               }}
-              className="w-full px-3 py-2 text-left text-sm hover:bg-fg/5"
+              className="w-full px-3 py-2 cursor-pointer text-left text-sm hover:bg-fg/5"
             >
               Update limits
             </button>
@@ -87,7 +95,7 @@ export function AgentActionsMenu({
                 setMenuOpen(false);
                 setCategoriesOpen(true);
               }}
-              className="w-full px-3 py-2 text-left text-sm hover:bg-fg/5"
+              className="w-full px-3 py-2 cursor-pointer text-left text-sm hover:bg-fg/5"
             >
               Update categories
             </button>
@@ -95,9 +103,9 @@ export function AgentActionsMenu({
               type="button"
               onClick={handleRevoke}
               disabled={revoked || revokeMutation.isPending}
-              className="w-full px-3 py-2 text-left text-sm text-red-500 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full px-3 py-2 text-left cursor-pointer text-sm hover:text-red-500 hover:bg-red-500/5 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {revoked ? "Already revoked" : "Revoke"}
+              {"Revoke"}
             </button>
           </div>
         )}
