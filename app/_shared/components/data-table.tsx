@@ -43,7 +43,7 @@ export function DataTable<T>({
   rowKey,
   href,
   onRowClick,
-  divider = true,
+  divider = false,
   emptyState,
   className,
 }: DataTableProps<T>) {

@@ -12,6 +12,7 @@ export interface AgentRow {
   daily_credit_limit: number | null;
   revoked_at: string | null;
   agent_credentials: { display_prefix: string | null }[];
+  users: { first_name: string; last_name: string };
 }
 
 const columns: DataTableColumn<AgentRow>[] = [
@@ -24,8 +25,20 @@ const columns: DataTableColumn<AgentRow>[] = [
     key: "key",
     header: "Key",
     render: (agent) => (
-      <p className="text-sm text-fg/80">
+      <p className="text-sm text-fg">
         {agent.agent_credentials[0]?.display_prefix ?? "no key"}…
+      </p>
+    ),
+  },
+  {
+    key: "added-by",
+    header: "Added by",
+    align: "left",
+    render: (agent) => (
+      <p className="text-sm text-fg">
+        {agent.users === null
+          ? "Unknown"
+          : `${agent.users.first_name} ${agent.users.last_name}`}
       </p>
     ),
   },
@@ -34,7 +47,7 @@ const columns: DataTableColumn<AgentRow>[] = [
     header: "Per Request",
     align: "left",
     render: (agent) => (
-      <div className="text-sm text-fg/80">
+      <div className="text-sm text-fg">
         <p>
           {agent.per_call_credit_limit === null
             ? "Unlimited"
@@ -48,7 +61,7 @@ const columns: DataTableColumn<AgentRow>[] = [
     header: "Daily Limit",
     align: "left",
     render: (agent) => (
-      <div className="text-sm text-fg/80">
+      <div className="text-sm text-fg">
         <p>
           {agent.daily_credit_limit === null
             ? "Unlimited"

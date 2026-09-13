@@ -10,8 +10,9 @@ export default async function AgentsPage() {
     .from("agents")
     .select(
       `id, name, category_scope, daily_credit_limit, per_call_credit_limit,
-       revoked_at, created_at,
-       agent_credentials ( id, display_prefix, credential_type, revoked_at )`,
+       revoked_at, created_at, created_by_user_id,
+       agent_credentials ( id, display_prefix, credential_type, revoked_at ), 
+       users ( first_name, last_name )`,
     )
     .order("created_at", { ascending: false });
 
@@ -28,7 +29,17 @@ export default async function AgentsPage() {
 
       {agents.length === 0
         ? <EmptyState />
-        : <AgentsTable agents={agents} />}
+        : (
+          <AgentsTable
+            agents={agents.map((m) => ({
+              ...m,
+              users: m.users as unknown as {
+                first_name: string;
+                last_name: string;
+              },
+            }))}
+          />
+        )}
     </div>
   );
 }
