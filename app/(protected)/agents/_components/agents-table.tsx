@@ -93,6 +93,7 @@ export function AgentsTable({ agents }: { agents: AgentRow[] }) {
       columns={columns}
       rows={agents}
       rowKey={(agent) => agent.id}
+      href={(agent) => `/agents/${agent.id}`}
     />
   );
 }

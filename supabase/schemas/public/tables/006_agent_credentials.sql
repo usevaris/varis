@@ -38,15 +38,6 @@ create table agent_credentials (
   -- which credential to revoke. Too short to help an attacker.
   display_prefix text not null,
 
-  -- OAuth only. Which client requested this, from the MCP handshake. Null for
-  -- keys.
-  --
-  -- client_name does not prevent a key being pasted into three machines, but a
-  -- credential whose reported client name keeps changing is visible to you and
-  -- to the owner.
-  client_id text,
-  client_name text,
-
   -- OAuth only. Null means no expiry, which is every key.
   expires_at timestamptz,
 
@@ -56,14 +47,7 @@ create table agent_credentials (
   -- are the ones worth revoking.
   last_used_at timestamptz,
 
-  created_at timestamptz not null default now(),
-
-  -- A key with an expiry or a client would mean the dashboard flow picked up
-  -- OAuth fields by accident.
-  constraint agent_credentials_key_has_no_oauth_fields check (
-    credential_type <> 'key'
-    or (client_id is null and expires_at is null)
-  )
+  created_at timestamptz not null default now()
 );
 
 create index agent_credentials_agent_id_idx on agent_credentials (agent_id);
