@@ -34,7 +34,7 @@ async function fetchDeveloperKeys(): Promise<DeveloperKeyRow[]> {
     .from("developer_keys")
     .select(
       "id, name, display_prefix, scopes, created_by_user_id, revoked_at, created_at",
-    )
+    ).is("revoked_at", null)
     .order("created_at", { ascending: false });
 
   if (error) throw error;

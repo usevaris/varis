@@ -33,8 +33,8 @@ export default function DeveloperPage() {
 
 function EmptyState() {
   return (
-    <div className="h-full w-full flex flex-col gap-2 justify-between">
-      <p className="text-sm text-fg/70">No developer keys yet.</p>
+    <div className="h-full w-full mt-8 flex flex-col gap-2 justify-between">
+      <p className="text-sm text-fg/70">No developer API keys yet.</p>
       <div className="waitlist-arc shadow-sm max-w-md w-full flex flex-col gap-2 mb-6 self-end p-4 rounded-2xl">
         <p className="text-sm font-semibold">About Developer Keys</p>
         <p className="text-xs text-fg/70">

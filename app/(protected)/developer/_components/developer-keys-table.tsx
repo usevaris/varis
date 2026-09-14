@@ -1,12 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import {
   DataTable,
   type DataTableColumn,
 } from "@/app/_shared/components/data-table";
 import type { DeveloperKeyRow } from "@/lib/queries/developer";
 import { profileQuery } from "@/lib/queries/identity";
-import { Check, X } from "lucide-react";
+import { RevokeDeveloperKeyModal } from "./revoke-developer-key-modal";
 
 const FULL_SCOPES = ["services:write", "transactions:read"];
 
@@ -82,13 +83,27 @@ function useColumns(): DataTableColumn<DeveloperKeyRow>[] {
 
 export function DeveloperKeysTable({ keys }: { keys: DeveloperKeyRow[] }) {
   const columns = useColumns();
+  const [selected, setSelected] = useState<DeveloperKeyRow | null>(null);
 
   return (
-    <DataTable
-      className="mt-4"
-      columns={columns}
-      rows={keys}
-      rowKey={(key) => key.id}
-    />
+    <>
+      <DataTable
+        className="mt-4"
+        columns={columns}
+        rows={keys}
+        rowKey={(key) => key.id}
+        onRowClick={(key) => {
+          if (key.revoked_at) return;
+          setSelected(key);
+        }}
+      />
+
+      <RevokeDeveloperKeyModal
+        keyId={selected?.id ?? null}
+        keyName={selected?.name ?? null}
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+      />
+    </>
   );
 }
