@@ -2,7 +2,7 @@
 
 import CodeMirror, { EditorView } from "@uiw/react-codemirror";
 import { json, jsonParseLinter } from "@codemirror/lang-json";
-import { lintGutter, linter } from "@codemirror/lint";
+import { linter, lintGutter } from "@codemirror/lint";
 import { useMemo } from "react";
 
 export interface CodeEditorProps {
@@ -12,6 +12,10 @@ export interface CodeEditorProps {
   readOnly?: boolean;
   placeholder?: string;
   minHeight?: string;
+  /** Pass "100%" to fill a sized flex/grid parent instead of growing with content. */
+  height?: string;
+  onFocus?: () => void;
+  onBlur?: () => void;
   className?: string;
 }
 
@@ -20,12 +24,12 @@ export interface CodeEditorProps {
 const editorTheme = EditorView.theme({
   "&": {
     color: "var(--fg)",
-    backgroundColor: "color-mix(in srgb, var(--fg) 4%, transparent)",
+    backgroundColor: "transparent",
     fontSize: "13px",
   },
   ".cm-content": {
     caretColor: "var(--fg)",
-    fontFamily: "var(--font-mono), ui-monospace, monospace",
+    fontFamily: "monospace",
   },
   ".cm-gutters": {
     backgroundColor: "transparent",
@@ -42,7 +46,8 @@ const editorTheme = EditorView.theme({
     outline: "none",
   },
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
-    backgroundColor: "color-mix(in srgb, var(--fg) 15%, transparent) !important",
+    backgroundColor:
+      "color-mix(in srgb, var(--fg) 15%, transparent) !important",
   },
 });
 
@@ -57,22 +62,40 @@ export function CodeEditor({
   language = "json",
   readOnly = false,
   placeholder,
-  minHeight = "200px",
+  minHeight,
+  height,
+  onFocus,
+  onBlur,
   className,
 }: CodeEditorProps) {
+  const focusExtension = useMemo(
+    () =>
+      EditorView.domEventHandlers({
+        focus: () => onFocus?.(),
+        blur: () => onBlur?.(),
+      }),
+    [onFocus, onBlur],
+  );
+
   const extensions = useMemo(
     () =>
       language === "json"
-        ? [json(), linter(jsonParseLinter()), lintGutter(), editorTheme]
-        : [editorTheme],
-    [language],
+        ? [
+          json(),
+          linter(jsonParseLinter()),
+          lintGutter(),
+          editorTheme,
+          focusExtension,
+        ]
+        : [editorTheme, focusExtension],
+    [language, focusExtension],
   );
 
   return (
     <div
-      className={`rounded-xl border border-fg/8 overflow-hidden ${
-        className ?? ""
-      }`}
+      className={`overflow-hidden ${
+        height === "100%" ? "h-full [&>div]:h-full" : ""
+      } ${className ?? ""}`}
     >
       <CodeMirror
         value={value}
@@ -87,6 +110,7 @@ export function CodeEditor({
           highlightActiveLine: !readOnly,
         }}
         minHeight={minHeight}
+        height={height}
       />
     </div>
   );

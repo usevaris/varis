@@ -31,12 +31,12 @@ export default function ServicesPage() {
 function EmptyState() {
   return (
     <div className="h-full w-full flex flex-col gap-2 justify-between">
-      <p className="text-sm text-fg/70">No services published yet.</p>
+      <p className="text-sm text-fg/70">No services created yet.</p>
       <div className="waitlist-arc shadow-sm max-w-md w-full flex flex-col gap-2 mb-6 self-end p-4 rounded-2xl">
         <p className="text-sm font-semibold">About Services</p>
         <p className="text-xs text-fg/70">
           A service is one endpoint, one price, and one input/output shape.
-          Agents discover and invoke it by the categories you assign it to.
+          Agents discover and invoke it by the categories you assign it to. Set a price to charge agents per successful invocation.
         </p>
       </div>
     </div>

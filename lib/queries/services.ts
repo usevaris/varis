@@ -104,10 +104,15 @@ export interface CreateDraftServiceInput {
   ownerId: string;
   name: string;
   slug: string;
+  description?: string;
   serviceType: ServiceType;
   endpointUrl: string;
   priceCredits: number;
   categorySlugs: string[];
+  /** Whatever the user has already sketched out before the draft existed —
+   * defaults to an empty object schema so nothing is lost. */
+  inputSchema?: Record<string, unknown>;
+  outputSchema?: Record<string, unknown>;
 }
 
 export function useCreateDraftService() {
@@ -123,11 +128,12 @@ export function useCreateDraftService() {
           owner_id: input.ownerId,
           name: input.name,
           slug: input.slug,
+          description: input.description ?? "",
           service_type: input.serviceType,
           endpoint_url: input.endpointUrl,
           price_credits: input.priceCredits,
-          input_schema: EMPTY_OBJECT_SCHEMA,
-          output_schema: EMPTY_OBJECT_SCHEMA,
+          input_schema: input.inputSchema ?? EMPTY_OBJECT_SCHEMA,
+          output_schema: input.outputSchema ?? EMPTY_OBJECT_SCHEMA,
           status: "draft",
         })
         .select("id")
@@ -158,6 +164,7 @@ export function useCreateDraftService() {
 export interface UpdateServicePatch {
   name?: string;
   slug?: string;
+  description?: string;
   serviceType?: ServiceType;
   endpointUrl?: string;
   priceCredits?: number;
@@ -177,6 +184,9 @@ export function useUpdateService(serviceId: string | null) {
         .update({
           ...(patch.name !== undefined && { name: patch.name }),
           ...(patch.slug !== undefined && { slug: patch.slug }),
+          ...(patch.description !== undefined && {
+            description: patch.description,
+          }),
           ...(patch.serviceType !== undefined && {
             service_type: patch.serviceType,
           }),

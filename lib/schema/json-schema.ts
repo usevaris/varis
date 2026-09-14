@@ -36,6 +36,18 @@ export const EMPTY_OBJECT_SCHEMA = {
   required: [] as string[],
 };
 
+/**
+ * Output fields are a declarative promise the service must fulfill, not an
+ * expectation of what a caller happens to send — so "required" isn't a
+ * meaningful per-field choice there, every declared output key is always
+ * required. Used to normalize output fields wherever they're constructed.
+ */
+export function withAllRequired(fields: SchemaField[]): SchemaField[] {
+  return fields.map((field) =>
+    field.required ? field : { ...field, required: true }
+  );
+}
+
 function propertySchemaFor(field: SchemaField): Record<string, unknown> {
   if (field.type === "array") {
     return { type: "array", items: { type: field.itemType ?? "string" } };

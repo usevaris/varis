@@ -9,6 +9,10 @@ export interface ModalProps {
   open: boolean;
   onClose: () => void;
   children: ReactNode;
+  /** "sm" (default) is the usual centered dialog. "full" fills the viewport
+   * with a generous margin, for content that wants real width — a split
+   * form/code layout, say — rather than a compact card. */
+  size?: "sm" | "full";
 }
 
 /**
@@ -17,7 +21,12 @@ export interface ModalProps {
  */
 type Phase = "closed" | "entering" | "open" | "closing";
 
-export function Modal({ open, onClose, children }: ModalProps) {
+const SIZE_STYLES: Record<NonNullable<ModalProps["size"]>, string> = {
+  sm: "max-w-md w-full m-8",
+  full: "w-[calc(100%-4rem)] h-[calc(100%-4rem)] max-w-none",
+};
+
+export function Modal({ open, onClose, children, size = "sm" }: ModalProps) {
   const [phase, setPhase] = useState<Phase>(open ? "entering" : "closed");
   const [prevOpen, setPrevOpen] = useState(open);
 
@@ -74,7 +83,7 @@ export function Modal({ open, onClose, children }: ModalProps) {
       <div
         role="dialog"
         aria-modal="true"
-        className={`relative max-w-md w-full m-8 transition-all duration-200 ${
+        className={`relative transition-all duration-200 ${SIZE_STYLES[size]} ${
           visible ? "scale-100 opacity-100" : "scale-95 opacity-0"
         }`}
       >

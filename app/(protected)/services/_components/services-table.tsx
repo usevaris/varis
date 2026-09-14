@@ -7,7 +7,7 @@ import {
 import type { ServiceListRow } from "@/lib/queries/services";
 
 function formatPrice(priceCredits: number): string {
-  return `${(priceCredits / 100).toFixed(1)}¢`;
+  return `${(priceCredits / 100).toFixed(1)}`;
 }
 
 function formatUpdatedAt(updatedAt: string): string {
@@ -22,57 +22,70 @@ const columns: DataTableColumn<ServiceListRow>[] = [
   {
     key: "name",
     header: "Name",
+    align: "left",
     render: (service) => (
-      <p className="text-sm">
-        {service.name}
-        {service.status === "draft" && (
-          <span className="ml-2 rounded-full bg-fg/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-fg/60">
-            Draft
-          </span>
-        )}
-      </p>
+      <div className="flex gap-2 items-center">
+        <span
+          className={`rounded-full h-2 w-2 shrink-0 ${
+            service.status === "draft"
+              ? "bg-amber-500"
+              : service.status === "disabled"
+              ? "bg-red-500"
+              : "bg-emerald-500"
+          }`}
+        />
+        <p className="text-sm truncate">
+          {service.name}
+        </p>
+      </div>
     ),
   },
   {
     key: "slug",
     header: "Slug",
-    render: (service) => (
-      <code className="text-sm text-fg/70">{service.slug}</code>
-    ),
+    align: "left",
+    render: (service) => <p className="text-sm text-fg/90">{service.slug}</p>,
   },
   {
     key: "type",
     header: "Type",
+    align: "left",
     render: (service) => (
-      <p className="text-sm text-fg/80 capitalize">{service.service_type}</p>
+      <p className="text-sm text-fg/90 capitalize">{service.service_type}</p>
     ),
   },
   {
     key: "price",
-    header: "Price",
+    header: "Price (cents)",
     align: "left",
     render: (service) => (
-      <p className="text-sm text-fg/80">{formatPrice(service.price_credits)}</p>
+      <p className="text-sm text-fg/90">{formatPrice(service.price_credits)}</p>
     ),
   },
   {
     key: "endpoint",
     header: "Endpoint",
-    render: (service) => (
-      <code
-        className="block max-w-xs truncate text-sm text-fg/60"
-        title={service.endpoint_url}
-      >
-        {service.endpoint_url}
-      </code>
-    ),
+    align: "left",
+    render: (service) => {
+      const url = service.endpoint_url.replace("https://", "");
+      return (
+        <p
+          className="truncate text-sm text-fg/90"
+          title={service.endpoint_url}
+        >
+          {url}
+        </p>
+      );
+    },
   },
   {
     key: "updated",
     header: "Last updated",
     align: "left",
     render: (service) => (
-      <p className="text-sm text-fg/60">{formatUpdatedAt(service.updated_at)}</p>
+      <p className="text-sm text-fg/90">
+        {formatUpdatedAt(service.updated_at)}
+      </p>
     ),
   },
 ];

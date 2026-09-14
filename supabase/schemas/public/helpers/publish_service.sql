@@ -34,7 +34,7 @@ returns table (service_id text, created boolean, unchanged boolean)
 language plpgsql
 volatile
 security definer
-set search_path = public, private
+set search_path = public, extensions, private
 as $$
 declare
   let_service_id text;

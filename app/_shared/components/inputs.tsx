@@ -74,8 +74,7 @@ export class NumberConstraint {
     if (this.decimalAllowed) {
       const firstDot = result.indexOf(".");
       if (firstDot !== -1) {
-        result =
-          result.slice(0, firstDot + 1) +
+        result = result.slice(0, firstDot + 1) +
           result.slice(firstDot + 1).replace(/\./g, "");
       }
     }
@@ -85,7 +84,7 @@ export class NumberConstraint {
 
   /** Wraps an onChange handler, sanitizing the event's value beforehand. */
   onChange<T extends { target: { value: string } }>(
-    onChange?: (event: T) => void
+    onChange?: (event: T) => void,
   ): (event: T) => void {
     return (event: T) => {
       event.target.value = this.sanitize(event.target.value);
@@ -228,7 +227,8 @@ export interface SelectOption {
 }
 
 export interface SelectFieldProps
-  extends BaseFieldProps,
+  extends
+    BaseFieldProps,
     Omit<SelectHTMLAttributes<HTMLSelectElement>, "children"> {
   ref?: Ref<HTMLSelectElement>;
   options: SelectOption[];
