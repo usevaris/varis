@@ -24,7 +24,7 @@ const columns: DataTableColumn<ServiceListRow>[] = [
     header: "Name",
     align: "left",
     render: (service) => (
-      <div className="flex gap-2 items-center">
+      <div className="flex gap-2 items-center min-w-0">
         <span
           className={`rounded-full h-2 w-2 shrink-0 ${
             service.status === "draft"
@@ -34,7 +34,7 @@ const columns: DataTableColumn<ServiceListRow>[] = [
               : "bg-emerald-500"
           }`}
         />
-        <p className="text-sm truncate">
+        <p className="text-sm truncate min-w-0 flex-1">
           {service.name}
         </p>
       </div>

@@ -12,6 +12,8 @@ export interface DataTableColumn<T> {
   /** Grid track size, e.g. "120px" or "2fr". Defaults to "1fr". */
   width?: string;
   align?: DataTableAlign;
+  /** Wrap overflowing content instead of truncating it. Defaults to false (truncate). */
+  wrap?: boolean;
 }
 
 export interface DataTableProps<T> {
@@ -28,10 +30,19 @@ export interface DataTableProps<T> {
 }
 
 const ALIGN_STYLES: Record<DataTableAlign, string> = {
-  left: "text-left justify-self-start",
-  center: "text-center justify-self-center",
-  right: "text-right justify-self-end",
+  left: "text-left",
+  center: "text-center",
+  right: "text-right",
 };
+
+const OVERFLOW_STYLES = {
+  truncate: "min-w-0 truncate",
+  wrap: "min-w-0 whitespace-normal break-words",
+};
+
+function overflowClass(wrap?: boolean): string {
+  return wrap ? OVERFLOW_STYLES.wrap : OVERFLOW_STYLES.truncate;
+}
 
 function gridTemplateColumns<T>(columns: DataTableColumn<T>[]): string {
   return columns.map((column) => column.width ?? "1fr").join(" ");
@@ -67,7 +78,7 @@ export function DataTable<T>({
           <span
             key={column.key}
             role="columnheader"
-            className={ALIGN_STYLES[column.align ?? "left"]}
+            className={`${ALIGN_STYLES[column.align ?? "left"]} ${overflowClass(column.wrap)}`}
           >
             {column.header}
           </span>
@@ -113,7 +124,7 @@ function DataTableRow<T>({
     <span
       key={column.key}
       role="cell"
-      className={ALIGN_STYLES[column.align ?? "left"]}
+      className={`${ALIGN_STYLES[column.align ?? "left"]} ${overflowClass(column.wrap)}`}
     >
       {column.render(row)}
     </span>
