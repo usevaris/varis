@@ -55,7 +55,7 @@ export function CreateDeveloperKeyDialog({ isEmpty }: { isEmpty: boolean }) {
         variant={isEmpty ? "primary" : "secondary"}
         className={isEmpty ? "" : "waitlist-arc border-none"}
       >
-        Create key
+        New API key
       </Button>
     );
   }

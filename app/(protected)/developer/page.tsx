@@ -10,10 +10,12 @@ export default function DeveloperPage() {
   const { data: keys, isPending, isError } = developerKeysListQuery();
 
   return (
-    <div className="px-6 h-full flex flex-col">
-      <div className="py-3 flex items-center justify-between">
+    <div className="px-6 h-full overflow-y-auto flex flex-col">
+      <div className="py-3 sticky top-0 bg-bg z-50 flex items-center justify-between">
         <h1 className="text-xl font-semibold">Developer</h1>
-        <CreateDeveloperKeyDialog isEmpty={!isPending && (keys?.length ?? 0) === 0} />
+        <CreateDeveloperKeyDialog
+          isEmpty={!isPending && (keys?.length ?? 0) === 0}
+        />
       </div>
 
       <DeveloperResources />
@@ -36,8 +38,8 @@ function EmptyState() {
       <div className="waitlist-arc shadow-sm max-w-md w-full flex flex-col gap-2 mb-6 self-end p-4 rounded-2xl">
         <p className="text-sm font-semibold">About Developer Keys</p>
         <p className="text-xs text-fg/70">
-          Developer keys authenticate the SDK and CLI. Anything holding one can
-          publish services on your behalf and read your transaction data.
+          Developer API keys authenticate the SDK and CLI. Anything holding one
+          can publish services on your behalf and read your transaction data.
         </p>
       </div>
     </div>

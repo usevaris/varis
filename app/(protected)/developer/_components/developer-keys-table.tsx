@@ -32,22 +32,22 @@ function useColumns(): DataTableColumn<DeveloperKeyRow>[] {
       key: "name",
       header: "Name",
       render: (key) => (
-        <p className="text-sm">
-          {key.name}{"  "}
-          <span className="ml-1">
-            {key.revoked_at
-              ? <X className="inline text-red-400" size={14} />
-              : <Check className="inline text-emerald-500" size={14} />}
-          </span>
-        </p>
+        <div className="flex items-center gap-2">
+          <span
+            className={`w-2 h-2 shrink-0 rounded-full ${
+              key.revoked_at ? "bg-red-500" : "bg-emerald-500"
+            }`}
+          />
+          <p className="text-sm">
+            {key.name}
+          </p>
+        </div>
       ),
     },
     {
       key: "key",
       header: "Key",
-      render: (key) => (
-        <p className="text-sm text-fg">{key.display_prefix}…</p>
-      ),
+      render: (key) => <p className="text-sm text-fg">{key.display_prefix}…</p>,
     },
     {
       key: "permissions",
