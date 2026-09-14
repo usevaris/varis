@@ -1,7 +1,12 @@
 "use client";
 
 import { useId } from "react";
-import type { InputHTMLAttributes, Ref, TextareaHTMLAttributes } from "react";
+import type {
+  InputHTMLAttributes,
+  Ref,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from "react";
 
 export type TextFieldType =
   | "text"
@@ -69,8 +74,7 @@ export class NumberConstraint {
     if (this.decimalAllowed) {
       const firstDot = result.indexOf(".");
       if (firstDot !== -1) {
-        result =
-          result.slice(0, firstDot + 1) +
+        result = result.slice(0, firstDot + 1) +
           result.slice(firstDot + 1).replace(/\./g, "");
       }
     }
@@ -80,7 +84,7 @@ export class NumberConstraint {
 
   /** Wraps an onChange handler, sanitizing the event's value beforehand. */
   onChange<T extends { target: { value: string } }>(
-    onChange?: (event: T) => void
+    onChange?: (event: T) => void,
   ): (event: T) => void {
     return (event: T) => {
       event.target.value = this.sanitize(event.target.value);
@@ -212,6 +216,65 @@ export function TextareaField({
         } ${className ?? ""}`}
         {...props}
       />
+      <FieldMessage error={error} helperText={helperText} />
+    </div>
+  );
+}
+
+export interface SelectOption {
+  value: string;
+  label: string;
+}
+
+export interface SelectFieldProps
+  extends
+    BaseFieldProps,
+    Omit<SelectHTMLAttributes<HTMLSelectElement>, "children"> {
+  ref?: Ref<HTMLSelectElement>;
+  options: SelectOption[];
+  placeholder?: string;
+}
+
+export function SelectField({
+  label,
+  error,
+  helperText,
+  wrapperClassName,
+  className,
+  id,
+  ref,
+  options,
+  placeholder,
+  ...props
+}: SelectFieldProps) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+
+  return (
+    <div className={`flex flex-col gap-1.5 ${wrapperClassName ?? ""}`}>
+      {label && (
+        <FieldLabel id={fieldId} label={label} required={props.required} />
+      )}
+      <select
+        id={fieldId}
+        ref={ref}
+        aria-invalid={!!error}
+        className={`${FIELD_STYLES} appearance-none ${
+          error ? ERROR_FIELD_STYLES : ""
+        } ${className ?? ""}`}
+        {...props}
+      >
+        {placeholder && (
+          <option value="" disabled>
+            {placeholder}
+          </option>
+        )}
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
       <FieldMessage error={error} helperText={helperText} />
     </div>
   );

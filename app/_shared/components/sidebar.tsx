@@ -16,8 +16,10 @@ import {
   BotIcon,
   Box,
   CreditCardIcon,
+  CreditCardReaderIcon,
   KeyRound,
   LayoutDashboardIcon,
+  Terminal,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -55,13 +57,18 @@ const items = [
   },
   {
     title: "Services",
-    href: "/service",
+    href: "/services",
     icon: <Box size={16} />,
   },
   {
-    title: "Finances",
-    href: "/finance",
+    title: "Balances",
+    href: "/balances",
     icon: <CreditCardIcon size={16} />,
+  },
+  {
+    title: "Transactions",
+    href: "/transactions",
+    icon: <CreditCardReaderIcon size={16} />,
   },
   {
     title: "Agents",
@@ -69,9 +76,9 @@ const items = [
     icon: <BotIcon size={16} />,
   },
   {
-    title: "API Keys",
-    href: "/api-keys",
-    icon: <KeyRound size={16} />,
+    title: "Developers",
+    href: "/developer",
+    icon: <Terminal size={16} />,
   },
 ];
 
@@ -89,7 +96,7 @@ function SidebarItems() {
             className={[
               "text-sm flex gap-2.5 items-center py-2",
               isSelected
-                ? "border-l-3 border-blue-500 px-1.5 bg-blue-500/5"
+                ? "border-l-4 border-blue-500 px-2 bg-blue-500/5"
                 : "px-3 hover:bg-fg/5",
             ].join(" ")}
           >

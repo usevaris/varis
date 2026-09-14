@@ -14,14 +14,14 @@ const columns: DataTableColumn<AgentRow>[] = [
     key: "name",
     header: "Agent",
     render: (agent) => (
-      <p className="text-sm">
-        {agent.name}{"  "}
-        <span className="ml-1">
-          {agent.revoked_at
-            ? <X className="inline text-red-400" size={14} />
-            : <Check className="inline text-emerald-500" size={14} />}
-        </span>
-      </p>
+      <div className="flex items-center gap-2">
+        <span
+          className={`w-2 h-2 rounded-full ${
+            agent.revoked_at ? "bg-red-500" : "bg-emerald-500"
+          }`}
+        />
+        <p className="text-sm">{agent.name}</p>
+      </div>
     ),
   },
   {
