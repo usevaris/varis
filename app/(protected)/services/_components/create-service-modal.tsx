@@ -15,6 +15,7 @@ import { workspaceQuery } from "@/lib/queries/identity";
 import { serviceCategoriesQuery, ServiceCategory } from "@/lib/queries/agent";
 import { SERVICE_TYPES, type ServiceType } from "../types";
 import {
+  type ServiceDetail,
   useCheckSlugAvailable,
   useCreateDraftService,
   useDeleteDraftService,
@@ -30,6 +31,7 @@ import {
   extractPayload,
   priceCreditsFromText,
   SchemaState,
+  schemaStateFromJson,
   schemaStateToJson,
 } from "./draft-payload";
 import { ServiceSchemasStep } from "./service-schemas-step";
@@ -91,12 +93,65 @@ function initialState(): ModalState {
   };
 }
 
-export function CreateServiceModal({ isEmpty }: { isEmpty: boolean }) {
+function stateFromService(service: ServiceDetail): ModalState {
+  return {
+    serviceId: service.id,
+    name: service.name,
+    slug: service.slug,
+    description: service.description,
+    slugTouched: true,
+    serviceType: service.service_type,
+    endpointUrl: service.endpoint_url,
+    priceCentsText: (service.price_credits / 100).toString(),
+    categorySlugs: new Set(
+      service.service_category_assignments.map((a) => a.category_slug),
+    ),
+    inputSchema: schemaStateFromJson(service.input_schema),
+    outputSchema: schemaStateFromJson(service.output_schema),
+    confirmDelete: false,
+  };
+}
+
+export interface CreateServiceModalProps {
+  /** Uncontrolled create flow: renders its own "Add service" trigger. */
+  isEmpty?: boolean;
+  /** Edit flow: preloads this service's values and is controlled via `open`/
+   * `onClose` instead of rendering its own trigger. A draft still autosaves
+   * and publishes as usual; a published or disabled service instead requires
+   * an explicit "Save changes", which goes through the same publish_service
+   * path (preserving its current status) rather than autosaving live edits. */
+  editingService?: ServiceDetail;
+  open?: boolean;
+  onClose?: () => void;
+  /** Edit flow only: called after the draft is deleted from inside the modal,
+   * so the caller (the service detail page) can navigate away. */
+  onDeleted?: () => void;
+}
+
+export function CreateServiceModal({
+  isEmpty,
+  editingService,
+  open: controlledOpen,
+  onClose: onControlledClose,
+  onDeleted,
+}: CreateServiceModalProps) {
   const { data: workspace } = workspaceQuery();
   const { data: categories } = serviceCategoriesQuery();
 
-  const [open, setOpen] = useState(false);
-  const [state, setState] = useState(initialState);
+  const isControlled = editingService !== undefined;
+  const mode: "create" | "edit-draft" | "edit-live" = !editingService
+    ? "create"
+    : editingService.status === "draft"
+    ? "edit-draft"
+    : "edit-live";
+
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = isControlled ? controlledOpen ?? false : internalOpen;
+
+  const [state, setState] = useState<ModalState>(() =>
+    editingService ? stateFromService(editingService) : initialState()
+  );
+
   const {
     serviceId,
     name,
@@ -120,6 +175,22 @@ export function CreateServiceModal({ isEmpty }: { isEmpty: boolean }) {
   const [codeError, setCodeError] = useState<string | null>(null);
   const codeText = typedCodeText ??
     JSON.stringify(buildPayloadJson(state), null, 2);
+
+  // Controlled (edit) mode stays mounted between opens, so refresh the form
+  // from the latest service data each time it opens rather than only once.
+  // Adjusted during render (React's recommended way to reset state on a prop
+  // change) rather than in an effect, same pattern Modal itself uses for its
+  // open/close phase — an effect here would set state synchronously and
+  // trigger an extra cascading render.
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (isControlled && open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setState(editingService ? stateFromService(editingService) : initialState());
+      setTypedCodeText(null);
+      setCodeError(null);
+    }
+  }
 
   const [debouncedSlug, setDebouncedSlug] = useState(slug);
   useEffect(() => {
@@ -196,8 +267,12 @@ export function CreateServiceModal({ isEmpty }: { isEmpty: boolean }) {
   // Autosaves every change once the draft exists. Scalar columns only go out
   // while they're currently valid — if the user backs out a required field
   // mid-edit, we hold off writing it rather than tripping a DB constraint.
+  // Skipped for a published/disabled service being edited: those changes are
+  // live-consequential, so they wait for an explicit "Save changes" instead
+  // (see handleSubmit), which goes through publish_service rather than a raw
+  // row patch.
   useEffect(() => {
-    if (!serviceId) return;
+    if (!serviceId || mode === "edit-live") return;
 
     const timeout = setTimeout(() => {
       const patch: Parameters<
@@ -232,6 +307,7 @@ export function CreateServiceModal({ isEmpty }: { isEmpty: boolean }) {
     return () => clearTimeout(timeout);
   }, [
     serviceId,
+    mode,
     name,
     slug,
     description,
@@ -246,8 +322,12 @@ export function CreateServiceModal({ isEmpty }: { isEmpty: boolean }) {
   ]);
 
   function reset() {
-    setOpen(false);
-    setState(initialState());
+    if (isControlled) {
+      onControlledClose?.();
+    } else {
+      setInternalOpen(false);
+      setState(initialState());
+    }
     setTypedCodeText(null);
     setCodeError(null);
   }
@@ -314,13 +394,20 @@ export function CreateServiceModal({ isEmpty }: { isEmpty: boolean }) {
       await deleteDraft.mutateAsync(serviceId);
       showToast("neutral", "Draft deleted");
       reset();
+      onDeleted?.();
     } catch {
       showToast("error", "Could not delete the draft. Try again.");
     }
   }
 
-  async function handlePublish() {
+  // Handles both "Publish service" (create / edit-draft, status becomes
+  // published) and "Save changes" (edit-live, status stays whatever it
+  // already was) — both go through publish_service so a live edit still gets
+  // validated and content-hashed the same way a first publish does.
+  async function handleSubmit() {
     if (!serviceId || serviceType === "") return;
+
+    const status = mode === "edit-live" ? editingService!.status : "published";
 
     try {
       await publish.mutateAsync({
@@ -334,17 +421,20 @@ export function CreateServiceModal({ isEmpty }: { isEmpty: boolean }) {
         endpointUrl: endpointUrl.trim(),
         priceCredits,
         version: "1.0.0",
-        status: "published",
+        status,
       });
 
-      showToast("success", "Service published");
+      showToast(
+        "success",
+        mode === "edit-live" ? "Changes saved" : "Service published",
+      );
       reset();
     } catch (error) {
       showToast(
         "error",
         error instanceof Error
           ? error.message
-          : "Could not publish the service. Try again.",
+          : "Could not save the service. Try again.",
       );
     }
   }
@@ -357,9 +447,13 @@ export function CreateServiceModal({ isEmpty }: { isEmpty: boolean }) {
     : "Not saved yet";
 
   if (!open) {
+    // Controlled (edit) mode has no trigger of its own — the caller decides
+    // when it's visible.
+    if (isControlled) return null;
+
     return (
       <Button
-        onClick={() => setOpen(true)}
+        onClick={() => setInternalOpen(true)}
         variant={isEmpty ? "primary" : "secondary"}
         className={isEmpty ? "" : "waitlist-arc border-none"}
       >
@@ -368,12 +462,21 @@ export function CreateServiceModal({ isEmpty }: { isEmpty: boolean }) {
     );
   }
 
+  const title = mode === "edit-live"
+    ? "Edit service"
+    : mode === "edit-draft"
+    ? "Edit draft"
+    : "Add service";
+  const submitLabel = mode === "edit-live" ? "Save changes" : "Publish service";
+  const canDelete = mode !== "edit-live";
+
   return (
     <>
       <Modal open={open} onClose={reset} size="full">
         <div className="h-full w-full flex overflow-hidden rounded-4xl border border-fg/8 bg-bg shadow-xl">
           {/* Left Pane */}
           <FormPanel
+            title={title}
             name={name}
             slug={slug}
             description={description}
@@ -390,11 +493,13 @@ export function CreateServiceModal({ isEmpty }: { isEmpty: boolean }) {
             isDeleting={deleteDraft.isPending}
             detailsValid={detailsValid}
             serviceId={serviceId}
-            isPublishing={publish.isPending}
+            canDelete={canDelete}
+            submitLabel={submitLabel}
+            isSubmitting={publish.isPending}
             inputSchema={inputSchema}
             outputSchema={outputSchema}
             toggleCategory={toggleCategory}
-            handlePublish={handlePublish}
+            handleSubmit={handleSubmit}
             handleDeleteDraft={handleDeleteDraft}
             setState={setState}
           />
@@ -413,6 +518,7 @@ export function CreateServiceModal({ isEmpty }: { isEmpty: boolean }) {
 
 function FormPanel(
   {
+    title,
     name,
     slug,
     description,
@@ -429,14 +535,17 @@ function FormPanel(
     isDeleting,
     detailsValid,
     serviceId,
-    isPublishing,
+    canDelete,
+    submitLabel,
+    isSubmitting,
     inputSchema,
     outputSchema,
     toggleCategory,
-    handlePublish,
+    handleSubmit,
     handleDeleteDraft,
     setState,
   }: {
+    title: string;
     name: string;
     slug: string;
     description: string;
@@ -455,17 +564,21 @@ function FormPanel(
     checkingSlug: boolean;
     priceValid: boolean;
     isDeleting: boolean;
-    isPublishing: boolean;
+    /** False for a live (published/disabled) service being edited — there's
+     * no "draft" to delete there. */
+    canDelete: boolean;
+    submitLabel: string;
+    isSubmitting: boolean;
     toggleCategory: (v: string) => void;
     handleDeleteDraft: () => void;
-    handlePublish: () => void;
+    handleSubmit: () => void;
     setState: (value: SetStateAction<ModalState>) => void;
   },
 ) {
   return (
     <div className="grid min-h-0 flex-1 overflow-hidden">
       <div className="px-8 pt-6">
-        <h2 className="text-lg font-semibold">Add service</h2>
+        <h2 className="text-lg font-semibold">{title}</h2>
       </div>
       <div className="flex flex-col gap-6 overflow-y-auto p-6">
         <div className="flex flex-col gap-6 w-full max-w-sm mx-auto">
@@ -599,7 +712,7 @@ function FormPanel(
           />
         </div>
         <div className="shrink-0 w-full max-w-sm mx-auto py-4">
-          {confirmDelete
+          {confirmDelete && canDelete
             ? (
               <div className="flex flex-col gap-4 rounded-3xl border border-red-500/30 bg-red-500/5 p-3 pt-4">
                 <p className="flex items-center gap-2 pl-2 text-sm text-red-600">
@@ -630,26 +743,28 @@ function FormPanel(
               </div>
             )
             : (
-              <div className="flex justify-between">
+              <div className={`flex ${canDelete ? "justify-between" : "justify-end"}`}>
+                {canDelete && (
+                  <Button
+                    variant="ghost"
+                    onClick={() =>
+                      setState((prev) => ({
+                        ...prev,
+                        confirmDelete: true,
+                      }))}
+                    disabled={!serviceId}
+                    className="text-red-600 hover:bg-red-500/10"
+                  >
+                    Delete draft
+                  </Button>
+                )}
                 <Button
-                  variant="ghost"
-                  onClick={() =>
-                    setState((prev) => ({
-                      ...prev,
-                      confirmDelete: true,
-                    }))}
-                  disabled={!serviceId}
-                  className="text-red-600 hover:bg-red-500/10"
-                >
-                  Delete draft
-                </Button>
-                <Button
-                  onClick={handlePublish}
+                  onClick={handleSubmit}
                   disabled={!serviceId || !detailsValid ||
-                    isPublishing}
+                    isSubmitting}
                 >
-                  {isPublishing && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Publish service
+                  {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {submitLabel}
                 </Button>
               </div>
             )}

@@ -97,6 +97,7 @@ export function ServicesTable({ services }: { services: ServiceListRow[] }) {
       columns={columns}
       rows={services}
       rowKey={(service) => service.id}
+      href={(service) => `/services/${service.id}`}
     />
   );
 }

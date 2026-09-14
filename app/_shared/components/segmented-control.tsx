@@ -3,6 +3,7 @@
 export interface SegmentedControlOption<T extends string> {
   value: T;
   label: string;
+  icon?: React.ReactNode;
 }
 
 export interface SegmentedControlProps<T extends string> {
@@ -14,8 +15,8 @@ export interface SegmentedControlProps<T extends string> {
 }
 
 const SIZE_STYLES = {
-  sm: "text-[11px] px-2 py-1",
-  md: "text-xs px-3 py-1.5",
+  sm: "text-[11px] pl-2 pr-3 py-1",
+  md: "text-xs pl-3 pr-4 py-1.5",
 };
 
 /**
@@ -56,14 +57,13 @@ export function SegmentedControl<T extends string>({
             key={option.value}
             type="button"
             onClick={() => onChange(option.value)}
-            className={`relative z-10 flex-1 whitespace-nowrap rounded-full font-medium transition-colors ${
+            className={`relative z-10 flex-1 flex gap-2 items-center whitespace-nowrap rounded-full font-medium transition-colors ${
               SIZE_STYLES[size]
             } ${
-              option.value === value
-                ? "text-fg"
-                : "text-fg/50 hover:text-fg/80"
+              option.value === value ? "text-fg" : "text-fg/50 hover:text-fg/80"
             }`}
           >
+            {option.icon && option.icon}
             {option.label}
           </button>
         ))}

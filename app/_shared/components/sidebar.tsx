@@ -96,7 +96,7 @@ function SidebarItems() {
             className={[
               "text-sm flex gap-2.5 items-center py-2",
               isSelected
-                ? "border-l-3 border-blue-500 px-1.5 bg-blue-500/5"
+                ? "border-l-4 border-blue-500 px-2 bg-blue-500/5"
                 : "px-3 hover:bg-fg/5",
             ].join(" ")}
           >

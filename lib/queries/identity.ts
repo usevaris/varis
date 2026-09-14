@@ -10,6 +10,7 @@ export interface Workspace {
 }
 
 export interface Profile {
+  id: string;
   first_name: string | null;
   last_name: string | null;
   photo: string | null;
@@ -30,7 +31,7 @@ async function fetchProfile(): Promise<Profile> {
   const supabase = browserClient();
   const { data, error } = await supabase
     .from("users")
-    .select("first_name, last_name, photo")
+    .select("id, first_name, last_name, photo")
     .single();
 
   if (error) throw error;

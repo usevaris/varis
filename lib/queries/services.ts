@@ -21,9 +21,39 @@ export interface ServiceListRow {
   updated_at: string;
 }
 
+export interface ServiceDetail {
+  id: string;
+  owner_id: string;
+  slug: string;
+  name: string;
+  description: string;
+  service_type: ServiceType;
+  input_schema: Record<string, unknown>;
+  output_schema: Record<string, unknown>;
+  endpoint_url: string;
+  price_credits: number;
+  version: string;
+  status: ServiceStatus;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+  service_category_assignments: { category_slug: string }[];
+}
+
+// Requests (invocations) aren't tracked yet, so this is a placeholder shape —
+// wired up now so the detail page and its query are ready the day the
+// invocation-logging table lands. Mirrors AgentRequestRow.
+export interface ServiceRequestRow {
+  id: string;
+}
+
 // --- Query keys ----------------------------------------------------------------
 
 export const servicesListQueryKey = ["services", "list"] as const;
+export const serviceDetailQueryKey = (serviceId: string) =>
+  ["services", serviceId, "detail"] as const;
+export const serviceRequestsQueryKey = (serviceId: string) =>
+  ["services", serviceId, "requests"] as const;
 export const slugAvailabilityQueryKey = (
   ownerId: string | undefined,
   slug: string,
@@ -42,6 +72,31 @@ async function fetchServicesList(): Promise<ServiceListRow[]> {
   return data;
 }
 
+async function fetchServiceDetail(serviceId: string): Promise<ServiceDetail> {
+  const supabase = browserClient();
+  const { data, error } = await supabase
+    .from("services")
+    .select(
+      `id, owner_id, slug, name, description, service_type, input_schema,
+       output_schema, endpoint_url, price_credits, version, status,
+       published_at, created_at, updated_at,
+       service_category_assignments ( category_slug )`,
+    )
+    .eq("id", serviceId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new Error("Service not found");
+  return data as unknown as ServiceDetail;
+}
+
+async function fetchServiceRequests(serviceId: string): Promise<ServiceRequestRow[]> {
+  // Stub: no invocation table yet. Returns instantly so the query/skeleton
+  // wiring is real ahead of the backend landing.
+  void serviceId;
+  return [];
+}
+
 // --- Queries ---------------------------------------------------------------
 
 /**
@@ -56,6 +111,26 @@ export function servicesListQuery() {
     queryFn: fetchServicesList,
     staleTime: FIVE_MINUTES,
     refetchInterval: FIVE_MINUTES,
+  });
+}
+
+/** Metadata rarely changes, so this refetches sparingly; mutations patch or invalidate the cache directly. */
+export function serviceDetailQuery(serviceId: string) {
+  return useQuery({
+    queryKey: serviceDetailQueryKey(serviceId),
+    queryFn: () => fetchServiceDetail(serviceId),
+    staleTime: FIVE_MINUTES,
+    gcTime: FIVE_MINUTES,
+  });
+}
+
+/** Services can receive requests fast, so this polls; short gcTime keeps stale service pages from lingering in memory. */
+export function serviceRequestsQuery(serviceId: string) {
+  return useQuery({
+    queryKey: serviceRequestsQueryKey(serviceId),
+    queryFn: () => fetchServiceRequests(serviceId),
+    refetchInterval: 60 * 1000,
+    gcTime: FIVE_MINUTES,
   });
 }
 
@@ -174,6 +249,8 @@ export interface UpdateServicePatch {
 
 /** Never touches `status` — draft stays draft until the explicit publish action. */
 export function useUpdateService(serviceId: string | null) {
+  const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: async (patch: UpdateServicePatch) => {
       if (!serviceId) throw new Error("No draft to update yet.");
@@ -207,11 +284,16 @@ export function useUpdateService(serviceId: string | null) {
 
       if (error) throw error;
     },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: serviceDetailQueryKey(serviceId!) });
+    },
   });
 }
 
 /** Delete-then-insert reconciliation, same shape as useUpdateAgentCategories. */
 export function useUpdateServiceCategories(serviceId: string | null) {
+  const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: async (categorySlugs: string[]) => {
       if (!serviceId) throw new Error("No draft to update yet.");
@@ -235,6 +317,9 @@ export function useUpdateServiceCategories(serviceId: string | null) {
           );
         if (insertError) throw insertError;
       }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: serviceDetailQueryKey(serviceId!) });
     },
   });
 }
@@ -266,7 +351,37 @@ export function usePublishDraftService() {
       if (!result.ok) throw new Error(result.error);
       return result;
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: servicesListQueryKey });
+      queryClient.invalidateQueries({
+        queryKey: serviceDetailQueryKey(result.serviceId),
+      });
+    },
+  });
+}
+
+/** Flips status between published and disabled. Draft → published goes through
+ * publish_service instead (see usePublishDraftService), since that path also
+ * validates and hashes the content; this one only ever toggles a live service. */
+export function useUpdateServiceStatus(serviceId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (status: Extract<ServiceStatus, "published" | "disabled">) => {
+      const supabase = browserClient();
+      const { error } = await supabase
+        .from("services")
+        .update({ status })
+        .eq("id", serviceId);
+
+      if (error) throw error;
+      return status;
+    },
+    onSuccess: (status) => {
+      queryClient.setQueryData(
+        serviceDetailQueryKey(serviceId),
+        (prev: ServiceDetail | undefined) => prev ? { ...prev, status } : prev,
+      );
       queryClient.invalidateQueries({ queryKey: servicesListQueryKey });
     },
   });

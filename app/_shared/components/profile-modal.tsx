@@ -50,7 +50,7 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
   }
 
   const save = useMutation({
-    mutationFn: async (next: Profile) => {
+    mutationFn: async (next: Omit<Profile, "id">) => {
       const supabase = browserClient();
       const {
         data: { user },
@@ -68,7 +68,10 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
       if (error) throw error;
     },
     onSuccess: (_data, next) => {
-      queryClient.setQueryData(profileQueryKey, next);
+      queryClient.setQueryData(
+        profileQueryKey,
+        (prev: Profile | undefined) => prev ? { ...prev, ...next } : prev,
+      );
       onClose();
     },
     onError: () => setError("Couldn't save your profile. Try again."),
