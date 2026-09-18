@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { resolveGatewayActor } from "@/lib/auth/gateway-actor";
+import { resolveGatewayActor } from "@/lib/supabase/gateway-actor";
 import { VARIS_API_BASE_URL } from "@/lib/constants";
 import { signRequest } from "@/lib/crypto/signing";
 import { describeErrors, validatorsFor } from "@/lib/gateway/validators";

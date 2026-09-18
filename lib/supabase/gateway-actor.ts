@@ -34,11 +34,11 @@ export type GatewayActorErrorCode =
 export type GatewayActorResult =
   | { ok: true; actor: GatewayActor }
   | {
-      ok: false;
-      status: 401 | 403 | 500;
-      code: GatewayActorErrorCode;
-      message: string;
-    };
+    ok: false;
+    status: 401 | 403 | 500;
+    code: GatewayActorErrorCode;
+    message: string;
+  };
 
 /**
  * Token prefix to the credential_type it must resolve to. A var_ak_ token that
@@ -53,7 +53,7 @@ const DEVELOPER_KEY_PREFIX = "var_sk_";
 
 type CredentialRow = {
   id: string;
-  credential_type: string;
+  credential_type: "key" | "oauth";
   revoked_at: string | null;
   expires_at: string | null;
   agents: { id: string; owner_id: string; revoked_at: string | null };
@@ -96,7 +96,7 @@ export async function resolveGatewayActor(
   }
 
   const prefix = Object.keys(CREDENTIAL_PREFIXES).find((p) =>
-    token.startsWith(p),
+    token.startsWith(p)
   );
   if (!prefix) {
     return fail(401, "invalid_credential", "Unrecognized credential.");
@@ -113,7 +113,7 @@ export async function resolveGatewayActor(
 
   if (error) {
     console.error("[gateway] credential lookup failed", error);
-    return fail(500, "internal_error", "Could not verify the credential.");
+    return fail(500, "internal_error", "Could not verify agent's credential.");
   }
 
   if (!data || data.credential_type !== CREDENTIAL_PREFIXES[prefix]) {
