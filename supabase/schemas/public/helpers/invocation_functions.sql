@@ -55,7 +55,7 @@ begin
   end if;
 
   insert into public.invocations (
-    owner_id,
+    agent_owner_id,
     agent_id,
     service_id,
     provider_owner_id,
