@@ -77,7 +77,7 @@ const BEGIN_ERRORS: Record<string, { status: number; message: string }> = {
   service_not_found: { status: 404, message: "Service not found." },
   service_not_invocable: {
     status: 409,
-    message: "This service is not published.",
+    message: "This service is not published and not invokable.",
   },
   idempotency_key_reuse: {
     status: 409,
@@ -158,7 +158,7 @@ function replayResponse(row: InvocationRow) {
 }
 
 export async function POST(request: Request) {
-  const requestId = `req_${randomUUID()}`;
+  const requestId = `var_req_${randomUUID()}`;
 
   // 1. Parse --------------------------------------------------------------
 
@@ -207,7 +207,9 @@ export async function POST(request: Request) {
   }
   const input = (body as { input: unknown }).input;
 
-  const idempotencyKey = request.headers.get("idempotency-key")?.trim();
+  const idempotencyKey = (request.headers.get("idempotency-key") ??
+    request.headers.get("Idempotency-Key"))?.trim();
+
   if (!idempotencyKey) {
     return errorResponse(
       requestId,
@@ -269,7 +271,7 @@ export async function POST(request: Request) {
       null,
       409,
       "service_not_invocable",
-      "This service is not published.",
+      "This service is not published and can't be invoked.",
     );
   }
 
@@ -297,7 +299,7 @@ export async function POST(request: Request) {
       null,
       400,
       "input_schema_violation",
-      "input does not match the service's input schema.",
+      "input does not match the service's expected input schema.",
       { details: describeErrors(validators.input.errors) },
     );
   }
@@ -309,7 +311,7 @@ export async function POST(request: Request) {
       arg_agent_id: actor.agentId,
       arg_service_id: serviceId,
       arg_idempotency_key: idempotencyKey,
-      arg_request_id: requestId,
+      arg_request_id: requestId, 
     })
     .single<InvocationRow>();
 
