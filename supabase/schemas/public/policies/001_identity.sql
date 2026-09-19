@@ -15,14 +15,24 @@
 alter table
   owners enable row level security;
 
-create policy owners_select on owners for
-select
-  to authenticated using (is_member(id));
+-- create policy owners_select on owners for
+-- select
+--   to authenticated using (is_member(id));
 
 create policy owners_update on owners for
 update
   to authenticated using (is_member(id)) with check (is_member(id));
 
+create policy owners_select_published_providers on public.owners
+  for select to authenticated
+  using (
+    exists (
+      select 1
+      from public.services s
+      where s.owner_id = owners.id
+        and s.status = 'published'
+    ) or (is_member(id))
+  );
 -- users ----------------------------------------------------------------------
 alter table
   users enable row level security;
