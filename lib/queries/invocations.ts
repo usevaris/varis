@@ -44,8 +44,9 @@ export function toRequestsPage<T>(rows: T[]): RequestsPage<T> {
 // --- Detail ------------------------------------------------------------------
 
 /**
- * Everything the invocation side panel shows. service and agent are embeds
- * through RLS, so each is null when the viewer cannot read that row.
+ * Everything the invocation side panel shows. Providers see this too, so it
+ * reads nothing from agents beyond agent_id (consumer privacy). service is an
+ * embed through RLS and is null when the viewer cannot read that row.
  */
 export interface InvocationDetail {
   id: string;
@@ -65,11 +66,11 @@ export interface InvocationDetail {
   service: {
     name: string;
     slug: string;
+    service_type: string;
     published_at: string | null;
     service_category_assignments: { category_slug: string }[];
   } | null;
   provider: { name: string } | null;
-  agent: { client_name: string | null } | null;
 }
 
 export const invocationDetailQueryKey = (invocationId: string) =>
@@ -87,11 +88,10 @@ async function fetchInvocationDetail(
        provider_completed_at, completed_at, service_id, provider_owner_id,
        agent_id,
        service:services (
-         name, slug, published_at,
+         name, slug, published_at, service_type,
          service_category_assignments ( category_slug )
        ),
-       provider:owners!invocations_provider_owner_id_fkey ( name ),
-       agent:agents ( client_name )`,
+       provider:owners!invocations_provider_owner_id_fkey ( name )`,
     )
     .eq("id", invocationId)
     .maybeSingle();
