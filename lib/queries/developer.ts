@@ -44,7 +44,7 @@ async function fetchDeveloperKeys(): Promise<DeveloperKeyRow[]> {
 async function fetchSigningKeys(): Promise<SigningKey[]> {
   // Same public endpoint providers use to verify signatures — reading it here
   // keeps the dashboard showing exactly what's published, nothing more.
-  const response = await fetch("/api/v1/.well-known/varis-signing-keys");
+  const response = await fetch("/.well-known/varis-signing-keys");
   if (!response.ok) throw new Error("Could not load the signing key.");
 
   const data = await response.json();
