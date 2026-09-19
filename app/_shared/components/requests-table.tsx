@@ -8,30 +8,14 @@ import {
   type DataTableColumn,
 } from "@/app/_shared/components/data-table";
 import { Skeleton } from "@/app/_shared/components/skeleton";
-import type {
-  InvocationStatus,
-  RequestsPage,
-} from "@/lib/queries/invocations";
+import { InvocationPanel } from "@/app/_shared/components/invocation-panel";
+import { useSidePanel } from "@/app/_shared/components/side-panel";
+import type { RequestsPage } from "@/lib/queries/invocations";
 
 // The Requests section shared by the agent and service pages: one paginated
 // DataTable over invocations, with its loading, error, and empty states.
-
-const STATUS_STYLES: Record<InvocationStatus, { dot: string; label: string }> =
-  {
-    processing: { dot: "bg-amber-500", label: "Processing" },
-    success: { dot: "bg-emerald-500", label: "Success" },
-    failed: { dot: "bg-red-500", label: "Failed" },
-  };
-
-export function InvocationStatusCell({ status }: { status: InvocationStatus }) {
-  const style = STATUS_STYLES[status];
-  return (
-    <div className="flex items-center gap-2">
-      <span className={`h-2 w-2 shrink-0 rounded-full ${style.dot}`} />
-      <p className="text-sm">{style.label}</p>
-    </div>
-  );
-}
+// Clicking a row opens the invocation in a side panel rather than navigating,
+// so the page underneath keeps its sidebar focus and back history.
 
 export function RequestsTable<T extends { id: string }>({
   query,
@@ -47,6 +31,7 @@ export function RequestsTable<T extends { id: string }>({
   emptyState: ReactNode;
 }) {
   const { data, isPending, isError, isPlaceholderData } = query;
+  const panel = useSidePanel<string>();
 
   let body: ReactNode;
   if (isPending) {
@@ -68,6 +53,7 @@ export function RequestsTable<T extends { id: string }>({
           columns={columns}
           rows={data.rows}
           rowKey={(row) => row.id}
+          onRowClick={(row) => panel.show(row.id)}
           className={isPlaceholderData ? "opacity-60" : undefined}
         />
         {(page > 0 || data.hasNextPage) && (
@@ -101,6 +87,11 @@ export function RequestsTable<T extends { id: string }>({
     <div className="flex flex-col pt-4">
       <h2 className="text-sm font-semibold text-fg mb-3">Requests</h2>
       {body}
+      <InvocationPanel
+        invocationId={panel.value}
+        open={panel.open}
+        onClose={panel.close}
+      />
     </div>
   );
 }

@@ -2,10 +2,8 @@
 
 import { useState } from "react";
 import type { DataTableColumn } from "@/app/_shared/components/data-table";
-import {
-  InvocationStatusCell,
-  RequestsTable,
-} from "@/app/_shared/components/requests-table";
+import { InvocationStatusCell } from "@/app/_shared/components/invocation-status";
+import { RequestsTable } from "@/app/_shared/components/requests-table";
 import { formatCreditsAsUsd, formatDateTime } from "@/lib/format";
 import { agentRequestsQuery, type AgentRequestRow } from "@/lib/queries/agent";
 

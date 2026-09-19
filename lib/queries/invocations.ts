@@ -1,9 +1,12 @@
-import { keepPreviousData } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { browserClient } from "@/lib/supabase/client";
 
 // Shared by the agent and service request tables. Each page keeps its own
 // query key (see agent.ts and services.ts); this holds what they have in common.
 
 export type InvocationStatus = "processing" | "success" | "failed";
+
+export type FailureReason = "provider_error" | "timeout" | "schema_violation";
 
 export const REQUESTS_PAGE_SIZE = 25;
 
@@ -36,4 +39,80 @@ export function toRequestsPage<T>(rows: T[]): RequestsPage<T> {
     rows: rows.slice(0, REQUESTS_PAGE_SIZE),
     hasNextPage: rows.length > REQUESTS_PAGE_SIZE,
   };
+}
+
+// --- Detail ------------------------------------------------------------------
+
+/**
+ * Everything the invocation side panel shows. service and agent are embeds
+ * through RLS, so each is null when the viewer cannot read that row.
+ */
+export interface InvocationDetail {
+  id: string;
+  request_id: string;
+  idempotency_key: string;
+  price_credits: number;
+  status: InvocationStatus;
+  failure_reason: FailureReason | null;
+  provider_status_code: number | null;
+  created_at: string;
+  provider_started_at: string | null;
+  provider_completed_at: string | null;
+  completed_at: string | null;
+  service_id: string;
+  provider_owner_id: string;
+  agent_id: string;
+  service: {
+    name: string;
+    slug: string;
+    published_at: string | null;
+    service_category_assignments: { category_slug: string }[];
+  } | null;
+  provider: { name: string } | null;
+  agent: { client_name: string | null } | null;
+}
+
+export const invocationDetailQueryKey = (invocationId: string) =>
+  ["invocations", invocationId, "detail"] as const;
+
+async function fetchInvocationDetail(
+  invocationId: string,
+): Promise<InvocationDetail> {
+  const supabase = browserClient();
+  const { data, error } = await supabase
+    .from("invocations")
+    .select(
+      `id, request_id, idempotency_key, price_credits, status, failure_reason,
+       provider_status_code, created_at, provider_started_at,
+       provider_completed_at, completed_at, service_id, provider_owner_id,
+       agent_id,
+       service:services (
+         name, slug, published_at,
+         service_category_assignments ( category_slug )
+       ),
+       provider:owners!invocations_provider_owner_id_fkey ( name ),
+       agent:agents ( client_name )`,
+    )
+    .eq("id", invocationId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new Error("Invocation not found");
+  return data as unknown as InvocationDetail;
+}
+
+/**
+ * A finished invocation never changes, so it is only refetched while still
+ * processing. Dropped a minute after the panel closes, like the tables.
+ */
+export function invocationDetailQuery(invocationId: string | null) {
+  return useQuery({
+    queryKey: invocationDetailQueryKey(invocationId ?? ""),
+    queryFn: () => fetchInvocationDetail(invocationId!),
+    enabled: invocationId !== null,
+    staleTime: 15 * 1000,
+    gcTime: 60 * 1000,
+    refetchInterval: (query) =>
+      query.state.data?.status === "processing" ? 5 * 1000 : false,
+  });
 }
