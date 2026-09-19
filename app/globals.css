@@ -10,6 +10,8 @@
   --color-fg: var(--fg);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  /* iOS-like drawer curve: fast departure, long settle. Utility: ease-drawer. */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @media (prefers-color-scheme: dark) {

@@ -65,6 +65,10 @@ create table public.services (
 
 create index services_owner_idx on public.services (owner_id);
 
+create index services_owner_published_idx
+  on public.services (owner_id)
+  where status = 'published';
+
 create index services_published_idx on public.services (id)
   where status = 'published';
 

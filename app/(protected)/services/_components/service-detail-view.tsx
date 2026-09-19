@@ -1,10 +1,7 @@
 "use client";
 
 import { serviceCategoriesQuery } from "@/lib/queries/agent";
-import {
-  serviceDetailQuery,
-  serviceRequestsQuery,
-} from "@/lib/queries/services";
+import { serviceDetailQuery } from "@/lib/queries/services";
 import { ServiceActionsBar } from "./service-actions-bar";
 import { ServiceMetadata } from "./service-metadata";
 import { ServiceContract } from "./service-contract";
@@ -19,9 +16,6 @@ const STATUS_BADGE: Record<string, string> = {
 export function ServiceDetailView({ serviceId }: { serviceId: string }) {
   const { data: service, isPending, isError } = serviceDetailQuery(serviceId);
   const { data: categories } = serviceCategoriesQuery();
-  // Mounts the polling subscription now so it's ready ahead of the
-  // requests table landing — see fetchServiceRequests in lib/queries/services.ts.
-  serviceRequestsQuery(serviceId);
 
   if (isPending) {
     return <ServiceDetailSkeleton />;
@@ -55,7 +49,7 @@ export function ServiceDetailView({ serviceId }: { serviceId: string }) {
 
         <ServiceContract service={service} />
 
-        <ServiceRequests serviceName={service.name} />
+        <ServiceRequests serviceId={service.id} />
       </div>
     </div>
   );

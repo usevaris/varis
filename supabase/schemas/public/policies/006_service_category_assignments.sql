@@ -15,9 +15,10 @@ create policy service_category_assignments_select_member
       select 1
       from public.services s
       where s.id = service_category_assignments.service_id
-        and public.is_member(s.owner_id)
+        and (public.is_member(s.owner_id) or (s.status = 'published'))
     )
   );
+  
 
 create policy service_category_assignments_insert_member
   on public.service_category_assignments

@@ -15,7 +15,7 @@ create policy services_select_member
   on public.services
   for select
   to authenticated
-  using (public.is_member(owner_id));
+  using ((public.is_member(owner_id) or (status = 'published')));
 
 create policy services_insert_member
   on public.services

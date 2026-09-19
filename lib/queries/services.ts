@@ -3,6 +3,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { publishServiceAction } from "@/app/(protected)/services/actions";
 import type { PublishServiceInput, ServiceType } from "@/app/(protected)/services/types";
 import { EMPTY_OBJECT_SCHEMA } from "@/lib/schema/json-schema";
+import {
+  pageRange,
+  REQUESTS_QUERY_OPTIONS,
+  toRequestsPage,
+  type InvocationStatus,
+  type RequestsPage,
+} from "@/lib/queries/invocations";
 
 const FIVE_MINUTES = 5 * 60 * 1000;
 
@@ -40,11 +47,14 @@ export interface ServiceDetail {
   service_category_assignments: { category_slug: string }[];
 }
 
-// Requests (invocations) aren't tracked yet, so this is a placeholder shape —
-// wired up now so the detail page and its query are ready the day the
-// invocation-logging table lands. Mirrors AgentRequestRow.
+/** One invocation made against the service. */
 export interface ServiceRequestRow {
   id: string;
+  price_credits: number;
+  status: InvocationStatus;
+  provider_status_code: number | null;
+  provider_started_at: string | null;
+  provider_completed_at: string | null;
 }
 
 // --- Query keys ----------------------------------------------------------------
@@ -52,8 +62,8 @@ export interface ServiceRequestRow {
 export const servicesListQueryKey = ["services", "list"] as const;
 export const serviceDetailQueryKey = (serviceId: string) =>
   ["services", serviceId, "detail"] as const;
-export const serviceRequestsQueryKey = (serviceId: string) =>
-  ["services", serviceId, "requests"] as const;
+export const serviceRequestsQueryKey = (serviceId: string, page: number) =>
+  ["services", serviceId, "requests", page] as const;
 export const slugAvailabilityQueryKey = (
   ownerId: string | undefined,
   slug: string,
@@ -90,11 +100,25 @@ async function fetchServiceDetail(serviceId: string): Promise<ServiceDetail> {
   return data as unknown as ServiceDetail;
 }
 
-async function fetchServiceRequests(serviceId: string): Promise<ServiceRequestRow[]> {
-  // Stub: no invocation table yet. Returns instantly so the query/skeleton
-  // wiring is real ahead of the backend landing.
-  void serviceId;
-  return [];
+async function fetchServiceRequests(
+  serviceId: string,
+  page: number,
+): Promise<RequestsPage<ServiceRequestRow>> {
+  const supabase = browserClient();
+  const [from, to] = pageRange(page);
+  const { data, error } = await supabase
+    .from("invocations")
+    .select(
+      `id, price_credits, status, provider_status_code, provider_started_at,
+       provider_completed_at`,
+    )
+    .eq("service_id", serviceId)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, to);
+
+  if (error) throw error;
+  return toRequestsPage(data as ServiceRequestRow[]);
 }
 
 // --- Queries ---------------------------------------------------------------
@@ -124,13 +148,12 @@ export function serviceDetailQuery(serviceId: string) {
   });
 }
 
-/** Services can receive requests fast, so this polls; short gcTime keeps stale service pages from lingering in memory. */
-export function serviceRequestsQuery(serviceId: string) {
+/** Polls while on screen; see REQUESTS_QUERY_OPTIONS for the timings. */
+export function serviceRequestsQuery(serviceId: string, page: number) {
   return useQuery({
-    queryKey: serviceRequestsQueryKey(serviceId),
-    queryFn: () => fetchServiceRequests(serviceId),
-    refetchInterval: 60 * 1000,
-    gcTime: FIVE_MINUTES,
+    queryKey: serviceRequestsQueryKey(serviceId, page),
+    queryFn: () => fetchServiceRequests(serviceId, page),
+    ...REQUESTS_QUERY_OPTIONS,
   });
 }
 
