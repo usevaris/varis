@@ -1,5 +1,12 @@
 import { browserClient } from "@/lib/supabase/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  pageRange,
+  REQUESTS_QUERY_OPTIONS,
+  toRequestsPage,
+  type InvocationStatus,
+  type RequestsPage,
+} from "@/lib/queries/invocations";
 
 const FIVE_MINUTES = 5 * 60 * 1000;
 
@@ -56,10 +63,18 @@ export interface ServiceCategory {
   label: string;
 }
 
-// Invocation logging doesn't exist yet, so this is a placeholder shape —
-// wired up now so the page and its query are ready the day the table lands.
+/**
+ * One invocation made by the agent. service and provider come from rows owned
+ * by the provider, so RLS returns null for them unless the caller is also a
+ * member of the provider's owner.
+ */
 export interface AgentRequestRow {
   id: string;
+  price_credits: number;
+  status: InvocationStatus;
+  created_at: string;
+  service: { name: string } | null;
+  provider: { name: string } | null;
 }
 
 // --- Query keys --------------------------------------------------------------
@@ -70,8 +85,8 @@ export interface AgentRequestRow {
 export const agentsListQueryKey = ["agents", "list"] as const;
 export const agentDetailQueryKey = (agentId: string) =>
   ["agents", agentId, "detail"] as const;
-export const agentRequestsQueryKey = (agentId: string) =>
-  ["agents", agentId, "requests"] as const;
+export const agentRequestsQueryKey = (agentId: string, page: number) =>
+  ["agents", agentId, "requests", page] as const;
 export const serviceCategoriesQueryKey = ["service-categories"] as const;
 
 // --- Fetchers ----------------------------------------------------------------
@@ -140,11 +155,28 @@ async function fetchServiceCategories(): Promise<ServiceCategory[]> {
   return data;
 }
 
-async function fetchAgentRequests(agentId: string): Promise<AgentRequestRow[]> {
-  // Stub: no invocation table yet. Returns instantly so the query/skeleton
-  // wiring is real ahead of the backend landing.
-  void agentId;
-  return [];
+async function fetchAgentRequests(
+  agentId: string,
+  page: number,
+): Promise<RequestsPage<AgentRequestRow>> {
+  const supabase = browserClient();
+  const [from, to] = pageRange(page);
+  // invocations has two foreign keys to owners, so the provider embed names
+  // the one it follows.
+  const { data, error } = await supabase
+    .from("invocations")
+    .select(
+      `id, price_credits, status, created_at,
+       service:services ( name ),
+       provider:owners!invocations_provider_owner_id_fkey ( name )`,
+    )
+    .eq("agent_id", agentId)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, to);
+
+  if (error) throw error;
+  return toRequestsPage(data as unknown as AgentRequestRow[]);
 }
 
 // --- Queries -------------------------------------------------------------
@@ -168,13 +200,12 @@ export function agentDetailQuery(agentId: string) {
   });
 }
 
-/** Agents can fire requests fast, so this polls; short gcTime keeps stale agents' pages from lingering in memory. */
-export function agentRequestsQuery(agentId: string) {
+/** Polls while on screen; see REQUESTS_QUERY_OPTIONS for the timings. */
+export function agentRequestsQuery(agentId: string, page: number) {
   return useQuery({
-    queryKey: agentRequestsQueryKey(agentId),
-    queryFn: () => fetchAgentRequests(agentId),
-    refetchInterval: 60 * 1000,
-    gcTime: FIVE_MINUTES,
+    queryKey: agentRequestsQueryKey(agentId, page),
+    queryFn: () => fetchAgentRequests(agentId, page),
+    ...REQUESTS_QUERY_OPTIONS,
   });
 }
 

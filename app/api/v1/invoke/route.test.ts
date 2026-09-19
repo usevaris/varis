@@ -281,7 +281,7 @@ describe("POST /api/v1/invoke", () => {
 
     expect(res.status).toBe(200);
     expect(json.output).toEqual({ temp_c: 31 });
-    expect(json.request_id).toMatch(/^req_/);
+    expect(json.request_id).toMatch(/^var_req_/);
     expect(res.headers.get("X-Varis-Request-Id")).toBe(json.request_id);
     expect(json.invocation_id).toBe(db.invocations[0].id);
 
@@ -330,7 +330,7 @@ describe("POST /api/v1/invoke", () => {
 
     expect(res.status).toBe(400);
     expect(json.error.code).toBe("input_schema_violation");
-    expect(json.request_id).toMatch(/^req_/);
+    expect(json.request_id).toMatch(/^var_req_/);
     expect(json.invocation_id).toBeNull();
     // ajv-formats is active: the email format is enforced, not ignored.
     expect(json.error.details.map((d: { path: string }) => d.path)).toEqual(
@@ -376,7 +376,7 @@ describe("POST /api/v1/invoke", () => {
 
     expect(res.status).toBe(502);
     expect(json.error.code).toBe("provider_error");
-    expect(json.request_id).toMatch(/^req_/);
+    expect(json.request_id).toMatch(/^var_req_/);
     expect(json.invocation_id).toBe(db.invocations[0].id);
     expect(JSON.stringify(json)).not.toContain("db.query");
     expect(db.invocations[0]).toMatchObject({
@@ -490,7 +490,7 @@ describe("POST /api/v1/invoke", () => {
 
     expect(res.status).toBe(403);
     expect(json.error.code).toBe("developer_key_not_allowed");
-    expect(json.request_id).toMatch(/^req_/);
+    expect(json.request_id).toMatch(/^var_req_/);
     expect(db.fromCalls).toHaveLength(0);
     expect(db.rpcCalls).toHaveLength(0);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -502,7 +502,7 @@ describe("POST /api/v1/invoke", () => {
 
     expect(res.status).toBe(401);
     expect(json.error.code).toBe("agent_revoked");
-    expect(json.request_id).toMatch(/^req_/);
+    expect(json.request_id).toMatch(/^var_req_/);
     expect(db.invocations).toHaveLength(0);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -519,7 +519,7 @@ describe("POST /api/v1/invoke", () => {
 
     expect(res.status).toBe(401);
     expect(json.error.code).toBe(code);
-    expect(json.request_id).toMatch(/^req_/);
+    expect(json.request_id).toMatch(/^var_req_/);
     expect(db.invocations).toHaveLength(0);
     expect(db.afterCallbacks).toHaveLength(0);
   });
@@ -530,7 +530,7 @@ describe("POST /api/v1/invoke", () => {
 
     expect(res.status).toBe(400);
     expect(json.error.code).toBe("idempotency_key_required");
-    expect(json.request_id).toMatch(/^req_/);
+    expect(json.request_id).toMatch(/^var_req_/);
     expect(db.rpcCalls).toHaveLength(0);
   });
 
@@ -544,7 +544,7 @@ describe("POST /api/v1/invoke", () => {
 
     expect(res.status).toBe(400);
     expect(json.error.code).toBe(code);
-    expect(json.request_id).toMatch(/^req_/);
+    expect(json.request_id).toMatch(/^var_req_/);
   });
 
   it("returns 404 for an unknown service and writes no row", async () => {

@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  agentDetailQuery,
-  agentRequestsQuery,
-  serviceCategoriesQuery,
-} from "@/lib/queries/agent";
+import { agentDetailQuery, serviceCategoriesQuery } from "@/lib/queries/agent";
 import { AgentActionsMenu } from "./agent-actions-menu";
 import { AgentMetadata } from "./agent-metadata";
 import { AgentInvocations } from "./agent-invocations";
@@ -13,9 +9,6 @@ import { AgentDetailSkeleton } from "./agent-detail-skeleton";
 export function AgentDetailView({ agentId }: { agentId: string }) {
   const { data: agent, isPending, isError } = agentDetailQuery(agentId);
   const { data: categories } = serviceCategoriesQuery();
-  // Mounts the polling subscription now so it's ready ahead of the
-  // requests table landing — see fetchAgentRequests in lib/queries/agent.ts.
-  agentRequestsQuery(agentId);
 
   if (isPending) {
     return <AgentDetailSkeleton />;
@@ -70,7 +63,7 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
         credentials={agent.credentials}
       />
 
-      <AgentInvocations agentName={agent.name} />
+      <AgentInvocations agentId={agent.id} agentName={agent.name} />
     </div>
   );
 }

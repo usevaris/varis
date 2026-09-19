@@ -1,25 +1,90 @@
-// Requests aren't tracked yet, so this is a stub: the empty state, ready for
-// a paginated table once invocation logging exists. Expect a lot of rows per
-// agent, so pagination is a hard requirement whenever this is built out.
-export function AgentInvocations({ agentName }: { agentName: string }) {
-  return (
-    <div className="flex-1 flex flex-col pt-4 min-h-0">
-      <h2 className="text-sm font-medium text-fg mb-3">Requests</h2>
-      <div className="flex-1 h-full w-full flex flex-col gap-2 justify-between">
-        <p className="text-sm text-fg/60">No requests made by this agent.</p>
+"use client";
 
-        <div className="waitlist-arc shadow-sm max-w-md w-full flex flex-col gap-2 mb-6 self-end p-4 rounded-2xl">
-          <p className="text-sm font-semibold">About Requests</p>
-          <p className="text-xs text-fg/70">
-            Your agents find services on Varis and interact with these services
-            to complete tasks for you. These interactions are called Requests.
-          </p>
-          <p className="text-xs text-fg/70">
-            You can track all the requests made by {agentName}{" "}
-            here. For now, this agent has made no request.
-          </p>
+import { useState } from "react";
+import type { DataTableColumn } from "@/app/_shared/components/data-table";
+import {
+  InvocationStatusCell,
+  RequestsTable,
+} from "@/app/_shared/components/requests-table";
+import { formatCreditsAsUsd, formatDateTime } from "@/lib/format";
+import { agentRequestsQuery, type AgentRequestRow } from "@/lib/queries/agent";
+
+const columns: DataTableColumn<AgentRequestRow>[] = [
+  {
+    key: "id",
+    header: "ID",
+    width: "1.4fr",
+    render: (row) => <p className="text-sm">{row.id}</p>,
+  },
+  {
+    key: "service",
+    header: "Service",
+    render: (row) => <p className="text-sm">{row.service?.name ?? "—"}</p>,
+  },
+  {
+    key: "provider",
+    header: "Provider",
+    render: (row) => (
+      <p className="text-sm text-fg">{row.provider?.name ?? "—"}</p>
+    ),
+  },
+  {
+    key: "price",
+    header: "Price",
+    width: "0.7fr",
+    render: (row) => (
+      <p className="text-sm text-fg/90">{formatCreditsAsUsd(row.price_credits)}</p>
+    ),
+  },
+  {
+    key: "status",
+    header: "Status",
+    width: "0.8fr",
+    render: (row) => <InvocationStatusCell status={row.status} />,
+  },
+  {
+    key: "created",
+    header: "Date",
+    render: (row) => (
+      <p className="text-sm text-fg/90">{formatDateTime(row.created_at)}</p>
+    ),
+  },
+];
+
+export function AgentInvocations({
+  agentId,
+  agentName,
+}: {
+  agentId: string;
+  agentName: string;
+}) {
+  const [page, setPage] = useState(0);
+  const query = agentRequestsQuery(agentId, page);
+
+  return (
+    <RequestsTable
+      query={query}
+      columns={columns}
+      page={page}
+      onPageChange={setPage}
+      emptyState={
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-fg/60">No requests made by this agent.</p>
+
+          <div className="waitlist-arc shadow-sm max-w-md w-full flex flex-col gap-2 my-6 self-end p-4 rounded-2xl">
+            <p className="text-sm font-semibold">About Requests</p>
+            <p className="text-xs text-fg/70">
+              Your agents find services on Varis and interact with these
+              services to complete tasks for you. These interactions are called
+              Requests.
+            </p>
+            <p className="text-xs text-fg/70">
+              You can track all the requests made by {agentName} here. For
+              now, this agent has made no request.
+            </p>
+          </div>
         </div>
-      </div>
-    </div>
+      }
+    />
   );
 }

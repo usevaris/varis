@@ -1,29 +1,79 @@
-// Requests aren't tracked yet, so this is a stub: the empty state, ready for
-// a paginated table once invocation logging exists. Expect a lot of rows per
-// service, so pagination is a hard requirement whenever this is built out.
-export function ServiceRequests({ serviceName }: { serviceName: string }) {
+"use client";
+
+import { useState } from "react";
+import type { DataTableColumn } from "@/app/_shared/components/data-table";
+import {
+  InvocationStatusCell,
+  RequestsTable,
+} from "@/app/_shared/components/requests-table";
+import { formatCreditsAsUsd, formatDateTime } from "@/lib/format";
+import {
+  serviceRequestsQuery,
+  type ServiceRequestRow,
+} from "@/lib/queries/services";
+
+const columns: DataTableColumn<ServiceRequestRow>[] = [
+  {
+    key: "id",
+    header: "ID",
+    width: "1.4fr",
+    render: (row) => <p className="text-sm">{row.id}</p>,
+  },
+  {
+    key: "price",
+    header: "Price",
+    width: "0.7fr",
+    render: (row) => (
+      <p className="text-sm text-fg/90">{formatCreditsAsUsd(row.price_credits)}</p>
+    ),
+  },
+  {
+    key: "status",
+    header: "Status",
+    width: "0.8fr",
+    render: (row) => <InvocationStatusCell status={row.status} />,
+  },
+  {
+    key: "code",
+    header: "Code",
+    width: "0.5fr",
+    render: (row) => (
+      <p className="text-sm text-fg/90">{row.provider_status_code ?? "—"}</p>
+    ),
+  },
+  {
+    key: "started",
+    header: "Started",
+    render: (row) => (
+      <p className="text-sm text-fg/90">{formatDateTime(row.provider_started_at)}</p>
+    ),
+  },
+  {
+    key: "completed",
+    header: "Completed",
+    render: (row) => (
+      <p className="text-sm text-fg/90">
+        {formatDateTime(row.provider_completed_at)}
+      </p>
+    ),
+  },
+];
+
+export function ServiceRequests({ serviceId }: { serviceId: string }) {
+  const [page, setPage] = useState(0);
+  const query = serviceRequestsQuery(serviceId, page);
+
   return (
-    <div className="flex flex-col pt-4">
-      <h2 className="text-sm font-semibold text-fg mb-3">Requests</h2>
-      <div className="w-full flex flex-col gap-2 overflow-hidden">
+    <RequestsTable
+      query={query}
+      columns={columns}
+      page={page}
+      onPageChange={setPage}
+      emptyState={
         <p className="text-sm text-fg/60">
           No requests made against this service yet.
         </p>
-
-        {
-          /* <div className="waitlist-arc shadow-sm max-w-md w-full flex flex-col gap-2 mb-6 self-end p-4 rounded-2xl">
-          <p className="text-sm font-semibold">About Requests</p>
-          <p className="text-xs text-fg/70">
-            Agents find and invoke your services on Varis. Each invocation is
-            called a Request.
-          </p>
-          <p className="text-xs text-fg/70">
-            You can track all the requests made against {serviceName}{" "}
-            here. For now, this service has received no requests.
-          </p>
-        </div> */
-        }
-      </div>
-    </div>
+      }
+    />
   );
 }
