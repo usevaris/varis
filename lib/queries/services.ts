@@ -303,7 +303,7 @@ export function useUpdateService(serviceId: string | null) {
             endpoint_url: patch.endpointUrl,
           }),
           ...(patch.priceCents !== undefined && {
-            price_credits: patch.priceCents,
+            price_credits: centsToVarisCredits(patch.priceCents),
           }),
           ...(patch.inputSchema !== undefined && {
             input_schema: patch.inputSchema,

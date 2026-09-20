@@ -4,6 +4,9 @@
 
 export type PrimitiveType = "string" | "number" | "integer" | "boolean";
 export type SchemaFieldType = PrimitiveType | "array" | "object";
+/** What an array's items can be: a primitive, or an object with named keys
+ * (the usual shape of a data endpoint returning a list of records). */
+export type ArrayItemType = PrimitiveType | "object";
 
 export const SCHEMA_FIELD_TYPES: SchemaFieldType[] = [
   "string",
@@ -21,12 +24,17 @@ export const PRIMITIVE_TYPES: PrimitiveType[] = [
   "boolean",
 ];
 
+export const ARRAY_ITEM_TYPES: ArrayItemType[] = [...PRIMITIVE_TYPES, "object"];
+
 export interface SchemaField {
   key: string;
   type: SchemaFieldType;
   required: boolean;
   /** Only meaningful when type is "array" — the type of each item. */
-  itemType?: PrimitiveType;
+  itemType?: ArrayItemType;
+  /** Only meaningful when type is "array" and itemType is "object" — the keys
+   * each item carries. Empty means an unconstrained object. */
+  itemFields?: SchemaField[];
 }
 
 /** Seeded on draft creation, before the user has defined any fields. */
@@ -43,13 +51,27 @@ export const EMPTY_OBJECT_SCHEMA = {
  * required. Used to normalize output fields wherever they're constructed.
  */
 export function withAllRequired(fields: SchemaField[]): SchemaField[] {
-  return fields.map((field) =>
-    field.required ? field : { ...field, required: true }
-  );
+  return fields.map((field) => {
+    const itemFields = field.itemFields
+      ? withAllRequired(field.itemFields)
+      : undefined;
+    if (field.required && itemFields === field.itemFields) return field;
+    return {
+      ...field,
+      required: true,
+      ...(itemFields && { itemFields }),
+    };
+  });
 }
 
 function propertySchemaFor(field: SchemaField): Record<string, unknown> {
   if (field.type === "array") {
+    if (field.itemType === "object") {
+      return {
+        type: "array",
+        items: fieldsToJsonSchema(field.itemFields ?? []),
+      };
+    }
     return { type: "array", items: { type: field.itemType ?? "string" } };
   }
   if (field.type === "object") {
@@ -98,6 +120,13 @@ function fieldFromPropertySchema(
       return null;
     }
     const itemType = (items as Record<string, unknown>).type;
+
+    if (itemType === "object") {
+      const { fields: itemFields, lossy } = jsonSchemaToFields(items);
+      if (lossy) return null;
+      return { key, type: "array", required, itemType: "object", itemFields };
+    }
+
     if (
       Object.keys(items).length !== 1 ||
       (itemType !== "string" && itemType !== "number" &&

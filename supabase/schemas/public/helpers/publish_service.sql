@@ -43,7 +43,7 @@ declare
   let_existing_hash text;
   let_description text;
   let_sorted_slugs text[];
-  let_price_credits = (arg_price_cents * 100);
+ let_price_credits integer := arg_price_cents * 100;
 begin
   if arg_input_schema->>'type' is null or arg_output_schema->>'type' is null then
     raise exception 'input_schema and output_schema must declare a type'
