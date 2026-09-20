@@ -42,18 +42,22 @@ export function apiSuccess(
     { status, headers: { "X-Varis-Request-Id": requestId } },
   );
 }
-
 export function apiError(
   status: number,
   code: ErrorCode,
   message: string,
   requestId: string,
-  details?: ErrorDetail[],
+  options?: { details?: ErrorDetail[]; invocationId?: string },
 ): Response {
   return Response.json(
     {
-      error: { code, message, ...(details?.length ? { details } : {}) },
+      error: {
+        code,
+        message,
+        ...(options?.details?.length ? { details: options.details } : {}),
+      },
       request_id: requestId,
+      ...(options?.invocationId ? { invocation_id: options.invocationId } : {}),
     },
     { status, headers: { "X-Varis-Request-Id": requestId } },
   );
