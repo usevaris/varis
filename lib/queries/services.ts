@@ -1,17 +1,24 @@
 import { browserClient } from "@/lib/supabase/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { publishServiceAction } from "@/app/(protected)/services/actions";
-import type { PublishServiceInput, ServiceType } from "@/app/(protected)/services/types";
+import type {
+  PublishServiceInput,
+  ServiceType,
+} from "@/app/(protected)/services/types";
 import { EMPTY_OBJECT_SCHEMA } from "@/lib/schema/json-schema";
 import {
+  type InvocationStatus,
   pageRange,
   REQUESTS_QUERY_OPTIONS,
-  toRequestsPage,
-  type InvocationStatus,
   type RequestsPage,
+  toRequestsPage,
 } from "@/lib/queries/invocations";
 
 const FIVE_MINUTES = 5 * 60 * 1000;
+
+export function centsToVarisCredits(cents: number) {
+  return (cents * 100);
+}
 
 // --- Types -------------------------------------------------------------------
 
@@ -75,7 +82,9 @@ async function fetchServicesList(): Promise<ServiceListRow[]> {
   const supabase = browserClient();
   const { data, error } = await supabase
     .from("services")
-    .select("id, slug, name, service_type, price_credits, endpoint_url, status, updated_at")
+    .select(
+      "id, slug, name, service_type, price_credits, endpoint_url, status, updated_at",
+    )
     .order("updated_at", { ascending: false });
 
   if (error) throw error;
@@ -205,7 +214,7 @@ export interface CreateDraftServiceInput {
   description?: string;
   serviceType: ServiceType;
   endpointUrl: string;
-  priceCredits: number;
+  priceCents: number;
   categorySlugs: string[];
   /** Whatever the user has already sketched out before the draft existed —
    * defaults to an empty object schema so nothing is lost. */
@@ -229,7 +238,7 @@ export function useCreateDraftService() {
           description: input.description ?? "",
           service_type: input.serviceType,
           endpoint_url: input.endpointUrl,
-          price_credits: input.priceCredits,
+          price_credits: centsToVarisCredits(input.priceCents),
           input_schema: input.inputSchema ?? EMPTY_OBJECT_SCHEMA,
           output_schema: input.outputSchema ?? EMPTY_OBJECT_SCHEMA,
           status: "draft",
@@ -265,7 +274,7 @@ export interface UpdateServicePatch {
   description?: string;
   serviceType?: ServiceType;
   endpointUrl?: string;
-  priceCredits?: number;
+  priceCents?: number;
   inputSchema?: Record<string, unknown>;
   outputSchema?: Record<string, unknown>;
 }
@@ -293,8 +302,8 @@ export function useUpdateService(serviceId: string | null) {
           ...(patch.endpointUrl !== undefined && {
             endpoint_url: patch.endpointUrl,
           }),
-          ...(patch.priceCredits !== undefined && {
-            price_credits: patch.priceCredits,
+          ...(patch.priceCents !== undefined && {
+            price_credits: patch.priceCents,
           }),
           ...(patch.inputSchema !== undefined && {
             input_schema: patch.inputSchema,
@@ -308,7 +317,9 @@ export function useUpdateService(serviceId: string | null) {
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: serviceDetailQueryKey(serviceId!) });
+      queryClient.invalidateQueries({
+        queryKey: serviceDetailQueryKey(serviceId!),
+      });
     },
   });
 }
@@ -342,7 +353,9 @@ export function useUpdateServiceCategories(serviceId: string | null) {
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: serviceDetailQueryKey(serviceId!) });
+      queryClient.invalidateQueries({
+        queryKey: serviceDetailQueryKey(serviceId!),
+      });
     },
   });
 }
@@ -390,7 +403,9 @@ export function useUpdateServiceStatus(serviceId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (status: Extract<ServiceStatus, "published" | "disabled">) => {
+    mutationFn: async (
+      status: Extract<ServiceStatus, "published" | "disabled">,
+    ) => {
       const supabase = browserClient();
       const { error } = await supabase
         .from("services")

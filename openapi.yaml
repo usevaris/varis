@@ -1,0 +1,635 @@
+openapi: 3.1.0
+
+info:
+  title: Varis API
+  version: 0.1.0
+  description: |
+    Varis lets autonomous agents discover, pay for, and invoke software
+    capabilities published by independent developers.
+
+    Two credential types reach this API:
+
+    - An **agent key** (`var_ak_`) invokes services and spends credits against
+      its owner's balance.
+    - A **developer API key** (`var_sk_`) publishes and updates services and
+      reads your own transactions. It never invokes and never spends.
+
+    Sending the wrong credential type is a `403`, not a `401`. The credential
+    is valid; it is not permitted for that operation.
+
+servers:
+  - url: https://api.varis.mx
+    description: Production
+
+security:
+  - agentKey: []
+
+tags:
+  - name: Gateway
+    description: Invoking services.
+  - name: Discovery
+    description: Finding services.
+  - name: Registry
+    description: Publishing and updating your own services.
+
+paths:
+  /v1/invoke:
+    post:
+      operationId: invoke
+      summary: Invoke a service
+      description: |
+        Validates the input against the service's declared input schema, calls
+        the provider, and validates the response against the declared output
+        schema. A response that violates the output schema is a failure: the
+        provider has not delivered.
+
+        Requires an agent key. A developer API key is rejected with `403`.
+      tags: [Gateway]
+      security:
+        - agentKey: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [service_id, input]
+              properties:
+                service_id:
+                  type: string
+                  description: The service to invoke.
+                  example: var_serv_ydZfZ9gKKe1tQe
+                input:
+                  type: object
+                  description: |
+                    Passed to the provider unchanged. Must validate against the
+                    service's `input_schema`. A malformed input fails the
+                    invocation without calling the provider and without
+                    creating a transaction.
+                  additionalProperties: true
+      responses:
+        "200":
+          description: The provider returned output matching its declared schema.
+          headers:
+            X-Varis-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request_id, invocation_id, output]
+                properties:
+                  request_id:
+                    $ref: "#/components/schemas/RequestId"
+                  invocation_id:
+                    type: string
+                    example: var_invk_HgD8njwg3gkTca
+                  output:
+                    type: object
+                    description: The provider's response, verbatim.
+                    additionalProperties: true
+              example:
+                request_id: var_req_fc8e8702-6a7f-4f3f-9147-748936e5fee1
+                invocation_id: var_invk_HgD8njwg3gkTca
+                output:
+                  echoed: hello
+                  received_at: "2026-09-19T02:41:12.996Z"
+        "400":
+          description: |
+            The request is malformed, or `input` violates the service's
+            declared input schema. No invocation row is written and the
+            provider is never called.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                inputSchemaViolation:
+                  value:
+                    error:
+                      code: input_schema_violation
+                      message: The input does not match the service's input schema.
+                      details:
+                        - path: /message
+                          message: must be string
+                    request_id: var_req_fc8e8702-6a7f-4f3f-9147-748936e5fee1
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "402":
+          description: |
+            The owner's balance cannot cover this call. The response carries
+            the shortfall and a short-lived funding link already scoped to the
+            owner, so no re-authentication is needed. Retry with the same
+            idempotency key once the balance is topped up.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - type: object
+                    properties:
+                      error:
+                        type: object
+                        properties:
+                          shortfall_credits:
+                            type: integer
+                            description: Credits needed beyond the current balance.
+                            example: 150
+                          funding_url:
+                            type: string
+                            format: uri
+                            description: Short-lived, scoped to the owner.
+              example:
+                error:
+                  code: insufficient_funds
+                  message: The balance does not cover this call.
+                  shortfall_credits: 150
+                  funding_url: https://varis.mx/fund/t/abc123
+                request_id: var_req_fc8e8702-6a7f-4f3f-9147-748936e5fee1
+        "403":
+          description: |
+            The credential is valid but not permitted. Sending a developer API
+            key here, or an agent whose limits or category scope exclude this
+            service.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No such service, or the service is not published.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "502":
+          description: |
+            The provider failed. Either it returned a non-2xx status
+            (`provider_error`), or it returned output that violates its own
+            declared schema (`schema_violation`). The provider's raw response
+            is never forwarded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                providerError:
+                  value:
+                    error:
+                      code: provider_error
+                      message: The provider failed to handle the request.
+                    request_id: var_req_fc8e8702-6a7f-4f3f-9147-748936e5fee1
+                    invocation_id: var_invk_JQiIMAapCjpS4t
+                schemaViolation:
+                  value:
+                    error:
+                      code: schema_violation
+                      message: The provider's response does not match its declared output schema.
+                    request_id: var_req_fc8e8702-6a7f-4f3f-9147-748936e5fee1
+                    invocation_id: var_invk_JQiIMAapCjpS4t
+        "504":
+          description: The provider did not respond within the timeout.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/services:
+    get:
+      operationId: searchServices
+      summary: Search published services
+      description: |
+        Returns published services only. Accepts either credential type.
+      tags: [Discovery]
+      security:
+        - agentKey: []
+        - developerKey: []
+      parameters:
+        - name: q
+          in: query
+          description: Free-text search over name and description.
+          schema:
+            type: string
+        - name: category
+          in: query
+          description: Filter by category slug. Repeat for several.
+          schema:
+            type: array
+            items:
+              type: string
+        - name: max_price_cents
+          in: query
+          description: Exclude services priced above this, in US cents.
+          schema:
+            type: integer
+            minimum: 0
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          description: The `next_cursor` from a previous page.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: A page of results.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Service"
+                  next_cursor:
+                    type: [string, "null"]
+                    description: Null on the last page.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+    post:
+      operationId: publishService
+      summary: Publish a service
+      description: |
+        Creates a service, or updates the existing one with the same `slug`
+        under your ownership.
+
+        The slug identifies the service permanently. Changing a slug creates a
+        second service rather than renaming the first.
+
+        Requires a developer API key.
+      tags: [Registry]
+      security:
+        - developerKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/ServiceInput"
+                - type: object
+                  properties:
+                    on_conflict:
+                      type: string
+                      enum: [update, abort]
+                      default: update
+                      description: |
+                        What to do when a service with this slug already
+                        exists. `abort` returns `409` instead of updating.
+      responses:
+        "200":
+          description: An existing service was updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Service"
+        "201":
+          description: A new service was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Service"
+        "400":
+          description: |
+            The manifest is invalid. A non-HTTPS endpoint, an unreachable
+            host, a malformed JSON Schema, or a negative price.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: An agent key was sent. Agent keys cannot publish.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The slug exists and `on_conflict` is `abort`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/services/{service_id}:
+    parameters:
+      - name: service_id
+        in: path
+        required: true
+        schema:
+          type: string
+        example: var_serv_ydZfZ9gKKe1tQe
+
+    get:
+      operationId: getService
+      summary: Get a service
+      description: Published services are readable by any credential.
+      tags: [Discovery]
+      security:
+        - agentKey: []
+        - developerKey: []
+      responses:
+        "200":
+          description: The service.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Service"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No such service, or it is not published.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+    patch:
+      operationId: updateService
+      summary: Update your own service
+      description: |
+        Partial update. Omitted fields are left unchanged. Requires a
+        developer API key, and the service must belong to you.
+      tags: [Registry]
+      security:
+        - developerKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceUpdate"
+      responses:
+        "200":
+          description: The updated service.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Service"
+        "400":
+          description: The update is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: The service belongs to another owner.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No such service.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+components:
+  securitySchemes:
+    agentKey:
+      type: http
+      scheme: bearer
+      description: An agent key, prefixed `var_ak_`. Invokes and spends.
+    developerKey:
+      type: http
+      scheme: bearer
+      description: A developer API key, prefixed `var_sk_`. Publishes and reads.
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Scoped to the agent. Reusing a key returns the recorded outcome of the
+        first call and does not invoke the provider again. Reusing a key
+        against a different service is a `409`.
+      schema:
+        type: string
+        maxLength: 255
+      example: 8f1a0c2e-3b4d-4f5a-9c6e-7d8f9a0b1c2d
+
+  headers:
+    RequestId:
+      description: Present on every response, including errors. Quote it in support requests.
+      schema:
+        type: string
+
+  responses:
+    Unauthorized:
+      description: The credential is missing, malformed, expired, or revoked.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    RateLimited:
+      description: Too many requests.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Seconds to wait.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    RequestId:
+      type: string
+      description: Unique to this request. Present on every response.
+      example: var_req_fc8e8702-6a7f-4f3f-9147-748936e5fee1
+
+    Error:
+      type: object
+      required: [error, request_id]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: |
+                Stable and machine-readable. Branch on this, never on
+                `message`.
+              enum:
+                - invalid_request
+                - input_schema_violation
+                - unauthorized
+                - forbidden
+                - not_found
+                - conflict
+                - insufficient_funds
+                - rate_limited
+                - provider_error
+                - schema_violation
+                - timeout
+                - internal_error
+            message:
+              type: string
+              description: Human-readable. Wording may change; do not parse it.
+            details:
+              type: array
+              description: Field-level detail, where the code carries any.
+              items:
+                type: object
+                properties:
+                  path:
+                    type: string
+                  message:
+                    type: string
+        request_id:
+          $ref: "#/components/schemas/RequestId"
+        invocation_id:
+          type: string
+          description: Present when the failure occurred after the invocation was accepted.
+
+    ServiceInput:
+      type: object
+      required: [slug, name, endpoint_url, input_schema, output_schema, price_cents]
+      properties:
+        slug:
+          type: string
+          description: Unique within your ownership. Permanent.
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+          maxLength: 64
+          example: weather-with-rainfall
+        name:
+          type: string
+          maxLength: 128
+          example: Weather with rainfall
+        description:
+          type: string
+          description: Shown in discovery. Write it for an agent choosing between services.
+          maxLength: 1024
+        endpoint_url:
+          type: string
+          format: uri
+          description: |
+            Must be HTTPS and publicly reachable. Varis signs every request to
+            it with Ed25519. Verify with the public key at
+            `/.well-known/varis-signing-keys`.
+          example: https://api.example.com/v1/weather
+        price_cents:
+          type: integer
+          minimum: 0
+          description: |
+            Charged per request, in US cents. An integer, as with every
+            financial API. Zero makes the service free.
+
+            Varis settles internally in credits at 100 credits per cent, which
+            is why fees and discounts on a one cent call still reconcile
+            exactly.
+          example: 3
+        categories:
+          type: array
+          description: Category slugs. Used for discovery and agent scope.
+          items:
+            type: string
+        input_schema:
+          type: object
+          description: |
+            JSON Schema. Validated before the provider is called, so a
+            malformed input never reaches you.
+          additionalProperties: true
+        output_schema:
+          type: object
+          description: |
+            JSON Schema. A response that violates it fails the invocation and
+            reverses the charge.
+          additionalProperties: true
+
+    ServiceUpdate:
+      type: object
+      description: Every field optional. Omitted fields are unchanged. `slug` is immutable.
+      properties:
+        name:
+          type: string
+          maxLength: 128
+        description:
+          type: string
+          maxLength: 1024
+        endpoint_url:
+          type: string
+          format: uri
+        price_cents:
+          type: integer
+          minimum: 0
+          description: In US cents. Takes effect on the next invocation.
+        categories:
+          type: array
+          items:
+            type: string
+        input_schema:
+          type: object
+          additionalProperties: true
+        output_schema:
+          type: object
+          additionalProperties: true
+        status:
+          type: string
+          enum: [draft, published, disabled]
+          description: |
+            `disabled` stops new invocations. It does not remove the service
+            from anyone's transaction history.
+
+    Service:
+      type: object
+      required: [id, slug, name, price_cents, input_schema, output_schema, status]
+      properties:
+        id:
+          type: string
+          example: var_serv_ydZfZ9gKKe1tQe
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        provider_name:
+          type: string
+          description: The publishing owner's display name.
+        price_cents:
+          type: integer
+          description: The price per invocation, in US cents.
+        categories:
+          type: array
+          items:
+            type: string
+        input_schema:
+          type: object
+          additionalProperties: true
+        output_schema:
+          type: object
+          additionalProperties: true
+        status:
+          type: string
+          enum: [draft, published, disabled]
+        endpoint_url:
+          type: string
+          format: uri
+          description: Returned only to the service's own owner.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time

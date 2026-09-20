@@ -72,11 +72,11 @@ export async function publishServiceAction(
     };
   }
 
-  if (!Number.isInteger(input.priceCredits) || input.priceCredits < 0) {
+  if (!Number.isInteger(input.priceCents) || input.priceCents < 0) {
     return {
       ok: false,
       error: "Price must be a whole number of credits, zero or more.",
-      field: "priceCredits",
+      field: "priceCents",
     };
   }
 
@@ -104,7 +104,7 @@ export async function publishServiceAction(
       arg_input_schema: inputSchema.value,
       arg_output_schema: outputSchema.value,
       arg_endpoint_url: input.endpointUrl.trim(),
-      arg_price_credits: input.priceCredits,
+      arg_price_cents: input.priceCents,
       arg_version: input.version.trim() || "1.0.0",
       arg_status: input.status,
     })

@@ -26,7 +26,7 @@ create function public.publish_service(
   arg_input_schema jsonb,
   arg_output_schema jsonb,
   arg_endpoint_url text,
-  arg_price_credits integer,
+  arg_price_cents integer,
   arg_version text default '1.0.0',
   arg_status text default 'published'
 )
@@ -43,6 +43,7 @@ declare
   let_existing_hash text;
   let_description text;
   let_sorted_slugs text[];
+  let_price_credits = (arg_price_cents * 100);
 begin
   if arg_input_schema->>'type' is null or arg_output_schema->>'type' is null then
     raise exception 'input_schema and output_schema must declare a type'
@@ -75,7 +76,7 @@ begin
         arg_input_schema::text,
         arg_output_schema::text,
         arg_endpoint_url,
-        arg_price_credits::text,
+        arg_price_cents::text,
         arg_version,
         arg_status,
         array_to_string(let_sorted_slugs, ',')
@@ -104,7 +105,7 @@ begin
   values (
     arg_owner_id, arg_slug, trim(arg_name), let_description, arg_service_type,
     arg_input_schema, arg_output_schema, arg_endpoint_url,
-    arg_price_credits, arg_version, arg_status,
+    let_price_credits, arg_version, arg_status,
     let_content_hash, now()
   )
   on conflict (owner_id, slug) do update set
