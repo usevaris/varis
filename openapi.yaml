@@ -1,8 +1,47 @@
+# =============================================================================
+# Varis API specification
+#
+# HOW TO READ THIS FILE
+#
+# An OpenAPI document has seven top-level keys:
+#
+#   openapi    The spec version this file conforms to. Not your API's version.
+#   info       Title, version, description. Shows up in generated docs.
+#   servers    Base URLs. Prepended to every path below.
+#   security   The default credential for every operation. Overridable per operation.
+#   tags       Grouping labels. Controls sidebar sections in generated docs.
+#   paths      THE API ITSELF. Every URL, method, input, and output.
+#   components Reusable definitions. Everything here exists to be referenced by paths.
+#
+# The mental model: `paths` is the menu. `components` is the glossary the menu
+# points at, so you write each definition once.
+#
+# WHAT A GENERATOR DOES WITH IT
+#
+#   operationId          -> the SDK method name
+#   components/schemas   -> TypeScript types
+#   requestBody          -> the method's argument type
+#   responses 2xx        -> the method's return type
+#   responses 4xx/5xx    -> the error types it can throw
+#
+# So naming here is not cosmetic. `operationId: invoke` becomes
+# `client.invoke()`, and renaming it later breaks every installed SDK.
+# =============================================================================
+
+# Which version of the OpenAPI specification this document follows. 3.1 aligns
+# with JSON Schema, which matters here because services declare their own JSON
+# Schemas and 3.0 would have mangled them.
 openapi: 3.1.0
 
+# -----------------------------------------------------------------------------
+# info: metadata. Pure documentation, no behaviour. Safe to edit freely.
+# -----------------------------------------------------------------------------
 info:
   title: Varis API
+  # Your API's version, unrelated to the `openapi:` key above. Bump the minor
+  # when you add a field, the major when you break one.
   version: 0.1.0
+  # Markdown. Becomes the landing page of generated docs.
   description: |
     Varis lets autonomous agents discover, pay for, and invoke software
     capabilities published by independent developers.
@@ -17,13 +56,38 @@ info:
     Sending the wrong credential type is a `403`, not a `401`. The credential
     is valid; it is not permitted for that operation.
 
+# -----------------------------------------------------------------------------
+# servers: base URLs. Every path below is appended to these.
+#
+# This is where the SDK's default base URL comes from. Add a `staging` entry
+# here later and the generator gives users a way to switch.
+#
+# Paths below start at /v1, so this resolves to https://api.varis.mx/v1/invoke.
+# Your route file lives at app/api/v1/invoke, so production needs a rewrite in
+# next.config.ts stripping the /api prefix. The alternative is changing every
+# path below to /api/v1, which is uglier and permanent.
+# -----------------------------------------------------------------------------
 servers:
   - url: https://api.varis.mx
     description: Production
 
+# -----------------------------------------------------------------------------
+# security: the DEFAULT credential requirement for every operation.
+#
+# The names refer to entries in components/securitySchemes at the bottom.
+# An operation that needs something different overrides this with its own
+# `security:` key. An operation that needs no auth sets `security: []`.
+#
+# A LIST of schemes means OR, not AND. Two entries = either one works.
+# -----------------------------------------------------------------------------
 security:
   - agentKey: []
 
+# -----------------------------------------------------------------------------
+# tags: grouping labels only. Each operation declares which tags it belongs to,
+# and docs tools turn these into sidebar sections. Cutting this loses nothing
+# but organisation.
+# -----------------------------------------------------------------------------
 tags:
   - name: Gateway
     description: Invoking services.
@@ -32,11 +96,33 @@ tags:
   - name: Registry
     description: Publishing and updating your own services.
 
+# =============================================================================
+# paths: the API itself.
+#
+# Structure is always three levels:
+#
+#   paths:
+#     /the/url:           <- the path, appended to the server URL
+#       post:             <- the HTTP method
+#         operationId:    <- the SDK method name
+#         ...             <- everything about that one operation
+#
+# One path can hold several methods. /v1/services has both `get` (search) and
+# `post` (publish), because they share a URL but do different things.
+# =============================================================================
 paths:
+  # ---------------------------------------------------------------------------
+  # The gateway. The only endpoint that moves money.
+  # ---------------------------------------------------------------------------
   /v1/invoke:
     post:
+      # Becomes client.invoke() in the generated SDK. Must be unique across the
+      # whole document. This is the single most consequential string in the file.
       operationId: invoke
+      # One line, shown in docs listings and IDE autocomplete.
       summary: Invoke a service
+      # The long version. Markdown. This is where behaviour that the schema
+      # cannot express goes.
       description: |
         Validates the input against the service's declared input schema, calls
         the provider, and validates the response against the declared output
@@ -45,21 +131,31 @@ paths:
 
         Requires an agent key. A developer API key is rejected with `403`.
       tags: [Gateway]
+      # Overrides the top-level default. Here it happens to match, but stating
+      # it explicitly means changing the global default later cannot silently
+      # change this operation.
       security:
         - agentKey: []
+      # Inputs that are NOT the body: headers, query strings, path segments.
+      # This one is a $ref because the same header appears on future endpoints.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
+      # The request body. Generators turn this into the method's argument type.
       requestBody:
         required: true
         content:
+          # The media type. Everything under it describes a JSON body.
           application/json:
             schema:
               type: object
+              # Fields the caller MUST send. Everything else is optional.
+              # Generators mark non-required fields as optional in TypeScript.
               required: [service_id, input]
               properties:
                 service_id:
                   type: string
                   description: The service to invoke.
+                  # Shows up in docs and in the "try it" playground.
                   example: var_serv_ydZfZ9gKKe1tQe
                 input:
                   type: object
@@ -68,10 +164,22 @@ paths:
                     service's `input_schema`. A malformed input fails the
                     invocation without calling the provider and without
                     creating a transaction.
+                  # Allows arbitrary keys. Without this, a strict validator
+                  # rejects anything not listed under `properties`, and here
+                  # the shape is defined by the service, not by Varis.
                   additionalProperties: true
+      # Every status code this operation can return, each with its body shape.
+      #
+      # Status codes are quoted because YAML would otherwise read 200 as a
+      # number and the spec requires string keys.
+      #
+      # This block is what makes the generated SDK's error handling typed. An
+      # undocumented status code becomes an untyped surprise for callers.
       responses:
         "200":
+          # Required on every response. Docs show it beside the status code.
           description: The provider returned output matching its declared schema.
+          # Response headers worth documenting. Most are not.
           headers:
             X-Varis-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -82,6 +190,8 @@ paths:
                 required: [request_id, invocation_id, output]
                 properties:
                   request_id:
+                    # A $ref inside properties: reuse one definition everywhere
+                    # the field appears, so changing it changes all of them.
                     $ref: "#/components/schemas/RequestId"
                   invocation_id:
                     type: string
@@ -90,6 +200,8 @@ paths:
                     type: object
                     description: The provider's response, verbatim.
                     additionalProperties: true
+              # A whole-body example, as opposed to per-field `example:` keys.
+              # Worth writing for the happy path; skip it elsewhere.
               example:
                 request_id: var_req_fc8e8702-6a7f-4f3f-9147-748936e5fee1
                 invocation_id: var_invk_HgD8njwg3gkTca
@@ -105,6 +217,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+              # `examples` (plural) holds several named cases. `example`
+              # (singular) holds one. Note the extra `value:` nesting the
+              # plural form requires; forgetting it is the usual mistake.
               examples:
                 inputSchemaViolation:
                   value:
@@ -116,6 +231,8 @@ paths:
                           message: must be string
                     request_id: var_req_fc8e8702-6a7f-4f3f-9147-748936e5fee1
         "401":
+          # The entire response is a $ref, not just its schema. Use this when
+          # the description and body are identical across operations.
           $ref: "#/components/responses/Unauthorized"
         "402":
           description: |
@@ -126,6 +243,9 @@ paths:
           content:
             application/json:
               schema:
+                # allOf merges schemas: take the standard Error shape and add
+                # fields to it. The alternative is copying the whole Error
+                # definition and editing it, which then drifts.
                 allOf:
                   - $ref: "#/components/schemas/Error"
                   - type: object
@@ -139,6 +259,8 @@ paths:
                             example: 150
                           funding_url:
                             type: string
+                            # `format` is a hint. Most validators ignore it
+                            # unless configured; docs tools display it.
                             format: uri
                             description: Short-lived, scoped to the owner.
               example:
@@ -197,6 +319,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  # ---------------------------------------------------------------------------
+  # One path, two methods. GET searches, POST publishes. They share a URL
+  # because they act on the same collection.
+  # ---------------------------------------------------------------------------
   /v1/services:
     get:
       operationId: searchServices
@@ -204,9 +330,12 @@ paths:
       description: |
         Returns published services only. Accepts either credential type.
       tags: [Discovery]
+      # Two entries means OR: an agent key works, or a developer key works.
       security:
         - agentKey: []
         - developerKey: []
+      # Query-string parameters. `in: query` puts them after the ?; `in: header`
+      # makes them headers; `in: path` fills a {placeholder} in the URL.
       parameters:
         - name: q
           in: query
@@ -217,6 +346,8 @@ paths:
           in: query
           description: Filter by category slug. Repeat for several.
           schema:
+            # An array in a query string. The default serialisation repeats the
+            # key: ?category=a&category=b
             type: array
             items:
               type: string
@@ -225,6 +356,8 @@ paths:
           description: Exclude services priced above this, in US cents.
           schema:
             type: integer
+            # Constraints. Generators emit them as runtime validation and docs
+            # tools display them.
             minimum: 0
         - name: limit
           in: query
@@ -232,6 +365,8 @@ paths:
             type: integer
             minimum: 1
             maximum: 100
+            # Documents the server's behaviour when the caller omits it. It
+            # does NOT make the server apply it; your handler still must.
             default: 20
         - name: cursor
           in: query
@@ -249,9 +384,13 @@ paths:
                 properties:
                   data:
                     type: array
+                    # Every element is a Service. This is where one $ref
+                    # defines the shape of an entire list.
                     items:
                       $ref: "#/components/schemas/Service"
                   next_cursor:
+                    # A 3.1 union type. In 3.0 this was `nullable: true`, which
+                    # no longer exists. Generators emit `string | null`.
                     type: [string, "null"]
                     description: Null on the last page.
         "401":
@@ -278,18 +417,25 @@ paths:
         content:
           application/json:
             schema:
+              # ServiceInput plus one extra field. Keeps the shared definition
+              # shared while letting this one operation add to it.
               allOf:
                 - $ref: "#/components/schemas/ServiceInput"
                 - type: object
                   properties:
                     on_conflict:
                       type: string
+                      # A closed set. Generators turn this into a union type,
+                      # so adding a value later is a minor version bump and
+                      # renaming one is breaking.
                       enum: [update, abort]
                       default: update
                       description: |
                         What to do when a service with this slug already
                         exists. `abort` returns `409` instead of updating.
       responses:
+        # Two success codes with different meanings. The SDK can distinguish
+        # create from update without a flag in the body.
         "200":
           description: An existing service was updated.
           content:
@@ -325,10 +471,16 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  # ---------------------------------------------------------------------------
+  # A templated path. {service_id} is filled from a path parameter.
+  # ---------------------------------------------------------------------------
   /v1/services/{service_id}:
+    # Parameters declared HERE, above the methods, apply to every method on
+    # this path. Saves repeating the path parameter on both get and patch.
     parameters:
       - name: service_id
         in: path
+        # Path parameters are always required. Omitting this is invalid.
         required: true
         schema:
           type: string
@@ -372,6 +524,8 @@ paths:
         content:
           application/json:
             schema:
+              # A separate schema from ServiceInput because PATCH has no
+              # required fields and allows `status`, which publish does not.
               $ref: "#/components/schemas/ServiceUpdate"
       responses:
         "200":
@@ -401,9 +555,39 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+# =============================================================================
+# components: the glossary.
+#
+# NOTHING HERE IS ACTIVE ON ITS OWN. A definition only takes effect where a
+# path $refs it. You can delete an unreferenced component with no effect, and
+# an unused one is dead weight.
+#
+# The $ref syntax is a path through this document:
+#   "#/components/schemas/Error"  ->  # is this file
+#                                     then components, then schemas, then Error
+#
+# Five sub-sections are used below. Each exists because a DIFFERENT part of an
+# operation is being reused:
+#
+#   securitySchemes  how callers authenticate
+#   parameters       whole request parameters (header, query, path)
+#   headers          response headers
+#   responses        whole responses, description and body together
+#   schemas          data shapes
+# =============================================================================
 components:
+  # ---------------------------------------------------------------------------
+  # How callers authenticate. Referenced by name from every `security:` key.
+  #
+  # OpenAPI cannot express "bearer token starting with var_ak_", so the two
+  # schemes look identical to a generator and the distinction lives in the
+  # descriptions and in your handler.
+  # ---------------------------------------------------------------------------
   securitySchemes:
     agentKey:
+      # `http` + `bearer` means the Authorization: Bearer <token> header.
+      # Other options include apiKey (custom header or query) and oauth2,
+      # which weekend 7 adds for the MCP server.
       type: http
       scheme: bearer
       description: An agent key, prefixed `var_ak_`. Invokes and spends.
@@ -412,6 +596,9 @@ components:
       scheme: bearer
       description: A developer API key, prefixed `var_sk_`. Publishes and reads.
 
+  # ---------------------------------------------------------------------------
+  # Reusable REQUEST parameters. Referenced from an operation's `parameters:`.
+  # ---------------------------------------------------------------------------
   parameters:
     IdempotencyKey:
       name: Idempotency-Key
@@ -426,12 +613,23 @@ components:
         maxLength: 255
       example: 8f1a0c2e-3b4d-4f5a-9c6e-7d8f9a0b1c2d
 
+  # ---------------------------------------------------------------------------
+  # Reusable RESPONSE headers. A different section from `parameters` above
+  # because these travel outbound, not inbound.
+  # ---------------------------------------------------------------------------
   headers:
     RequestId:
       description: Present on every response, including errors. Quote it in support requests.
       schema:
         type: string
 
+  # ---------------------------------------------------------------------------
+  # Whole reusable responses: description, headers, and body together.
+  #
+  # Use these when the same response appears identically across operations.
+  # A 401 is the same everywhere; a 404 is not, because its description
+  # differs per resource, which is why 404 is written out each time above.
+  # ---------------------------------------------------------------------------
   responses:
     Unauthorized:
       description: The credential is missing, malformed, expired, or revoked.
@@ -451,12 +649,24 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
 
+  # ---------------------------------------------------------------------------
+  # schemas: data shapes. The section that becomes your TypeScript types.
+  #
+  # Each top-level key here becomes an exported type with that name, so
+  # `Service` becomes `interface Service`. Renaming one is a breaking change
+  # for anyone importing the type.
+  # ---------------------------------------------------------------------------
   schemas:
+    # A named scalar. Worth extracting because the field appears in four
+    # places and the description should only be written once.
     RequestId:
       type: string
       description: Unique to this request. Present on every response.
       example: var_req_fc8e8702-6a7f-4f3f-9147-748936e5fee1
 
+    # The error envelope, shared by every failure response in the document.
+    # Nesting the code and message under `error` leaves room to add sibling
+    # fields such as `invocation_id` without collision.
     Error:
       type: object
       required: [error, request_id]
@@ -470,6 +680,9 @@ components:
               description: |
                 Stable and machine-readable. Branch on this, never on
                 `message`.
+              # This closed list becomes a union type in the SDK. Callers
+              # switch on it exhaustively, so adding a member is a minor bump
+              # and renaming one breaks every installed SDK.
               enum:
                 - invalid_request
                 - input_schema_violation
@@ -502,13 +715,30 @@ components:
           type: string
           description: Present when the failure occurred after the invocation was accepted.
 
+    # THREE SERVICE SHAPES, and the split is deliberate:
+    #
+    #   ServiceInput   what you send to create one. Most fields required.
+    #   ServiceUpdate  what you send to change one. Nothing required.
+    #   Service        what comes back. Includes server-generated fields.
+    #
+    # Collapsing them into one schema would mean either `id` is required on
+    # create (it is not) or optional on read (it never is).
     ServiceInput:
       type: object
-      required: [slug, name, endpoint_url, input_schema, output_schema, price_cents]
+      required: [
+        slug,
+        name,
+        endpoint_url,
+        input_schema,
+        output_schema,
+        price_cents,
+      ]
       properties:
         slug:
           type: string
           description: Unique within your ownership. Permanent.
+          # A regex constraint. Generators emit it as runtime validation.
+          # This one allows lowercase words joined by single hyphens.
           pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
           maxLength: 64
           example: weather-with-rainfall
@@ -549,6 +779,7 @@ components:
           description: |
             JSON Schema. Validated before the provider is called, so a
             malformed input never reaches you.
+          # The provider defines this shape, not Varis, so anything goes.
           additionalProperties: true
         output_schema:
           type: object
@@ -560,6 +791,7 @@ components:
     ServiceUpdate:
       type: object
       description: Every field optional. Omitted fields are unchanged. `slug` is immutable.
+      # No `required` key at all, which is what makes this a PATCH shape.
       properties:
         name:
           type: string
@@ -593,7 +825,18 @@ components:
 
     Service:
       type: object
-      required: [id, slug, name, price_cents, input_schema, output_schema, status]
+      # `required` on a RESPONSE schema is a promise you make to the caller:
+      # these fields are always present. Generators mark everything else
+      # optional, forcing callers to null-check. Promise only what you deliver.
+      required: [
+        id,
+        slug,
+        name,
+        price_cents,
+        input_schema,
+        output_schema,
+        status,
+      ]
       properties:
         id:
           type: string
@@ -626,9 +869,12 @@ components:
         endpoint_url:
           type: string
           format: uri
+          # Not in `required` above, precisely because it is conditional.
           description: Returned only to the service's own owner.
         created_at:
           type: string
+          # date-time means RFC 3339. Generators may emit `string` or `Date`
+          # depending on configuration.
           format: date-time
         updated_at:
           type: string
