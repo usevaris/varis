@@ -1,0 +1,242 @@
+"use client";
+
+import { type ReactNode, useCallback, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  DataTable,
+  type DataTableColumn,
+} from "@/app/_shared/components/data-table";
+import { Skeleton } from "@/app/_shared/components/skeleton";
+import { TransactionStatusBadge } from "@/app/_shared/components/transaction-status";
+import { formatDateTime } from "@/lib/format";
+import { formatSignedCredits } from "@/lib/money";
+import {
+  TRANSACTION_TYPE_LABELS,
+  type TransactionCursor,
+  type TransactionFilters,
+  type TransactionRow,
+  transactionDescription,
+  transactionsPageQuery,
+} from "@/lib/queries/transactions";
+import { TransactionPanel } from "./transaction-panel";
+import {
+  parseStatus,
+  parseType,
+  STATUS_PARAM,
+  TransactionFiltersBar,
+  TYPE_PARAM,
+} from "./transaction-filters";
+
+const TX_PARAM = "tx";
+
+const columns: DataTableColumn<TransactionRow>[] = [
+  {
+    key: "created",
+    header: "Date",
+    width: "1fr",
+    render: (row) => (
+      <p className="text-sm text-fg/90">{formatDateTime(row.created_at)}</p>
+    ),
+  },
+  {
+    key: "type",
+    header: "Type",
+    width: "0.8fr",
+    render: (row) => (
+      <p className="text-sm text-fg/90">
+        {TRANSACTION_TYPE_LABELS[row.transaction_type]}
+      </p>
+    ),
+  },
+  {
+    key: "description",
+    header: "Description",
+    width: "1.6fr",
+    render: (row) => <p className="text-sm">{transactionDescription(row)}</p>,
+  },
+  {
+    key: "amount",
+    header: "Amount",
+    width: "0.8fr",
+    align: "right",
+    render: (row) => (
+      // Signed and coloured, so money in and money out are distinguishable
+      // before the number is read.
+      <p
+        className={`text-sm tabular-nums ${
+          row.credits > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-fg"
+        }`}
+      >
+        {formatSignedCredits(row.credits)}
+      </p>
+    ),
+  },
+  {
+    key: "status",
+    header: "Status",
+    width: "0.8fr",
+    render: (row) => <TransactionStatusBadge status={row.status} />,
+  },
+];
+
+export function TransactionsView() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const filters: TransactionFilters = {
+    type: parseType(searchParams.get(TYPE_PARAM)),
+    status: parseStatus(searchParams.get(STATUS_PARAM)),
+  };
+  const openTransactionId = searchParams.get(TX_PARAM);
+
+  // One cursor per page turned, so Previous is a pop rather than a second
+  // query. Page number is the stack depth.
+  const [cursors, setCursors] = useState<TransactionCursor[]>([]);
+
+  // Filters changing invalidates every cursor: they point into a differently
+  // filtered sequence. Derived during render rather than in an effect, so the
+  // first query after a filter change already starts from the top.
+  const filterKey = `${filters.type ?? ""}|${filters.status ?? ""}`;
+  const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
+  if (filterKey !== prevFilterKey) {
+    setPrevFilterKey(filterKey);
+    setCursors([]);
+  }
+
+  // Safe to read straight off: the reset above is a render-phase update, so
+  // React re-renders with the emptied stack before any of this commits.
+  const cursor = cursors.length > 0 ? cursors[cursors.length - 1] : null;
+  const { data, isPending, isError, isPlaceholderData } = transactionsPageQuery(
+    filters,
+    cursor,
+  );
+
+  const setParams = useCallback(
+    (next: Record<string, string | null>) => {
+      const params = new URLSearchParams(searchParams.toString());
+      for (const [key, value] of Object.entries(next)) {
+        if (value === null) params.delete(key);
+        else params.set(key, value);
+      }
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, {
+        scroll: false,
+      });
+    },
+    [pathname, router, searchParams],
+  );
+
+  const openTransaction = useCallback(
+    (transactionId: string) => setParams({ [TX_PARAM]: transactionId }),
+    [setParams],
+  );
+
+  function handleFiltersChange(next: TransactionFilters) {
+    setParams({
+      [TYPE_PARAM]: next.type,
+      [STATUS_PARAM]: next.status,
+      // A row open from the old filter set is not necessarily in the new one.
+      [TX_PARAM]: null,
+    });
+  }
+
+  let body: ReactNode;
+  if (isError) {
+    body = <p className="text-sm text-red-600">Could not load transactions.</p>;
+  } else if (isPending) {
+    body = (
+      <div className="mt-4 flex flex-col gap-2">
+        {Array.from({ length: 8 }, (_, i) => (
+          <Skeleton key={i} className="h-10 w-full rounded-lg" />
+        ))}
+      </div>
+    );
+  } else if (data.rows.length === 0) {
+    body = cursors.length === 0 && !filters.type && !filters.status
+      ? <EmptyState />
+      : <NoMatchesState />;
+  } else {
+    body = (
+      <>
+        <DataTable
+          className={`mt-4 ${isPlaceholderData ? "opacity-60" : ""}`}
+          columns={columns}
+          rows={data.rows}
+          rowKey={(row) => row.id}
+          onRowClick={(row) => openTransaction(row.id)}
+          divider
+        />
+        <div className="flex items-center justify-end gap-2 py-3 text-xs text-fg/60">
+          <span>Page {cursors.length + 1}</span>
+          <button
+            type="button"
+            aria-label="Previous page"
+            disabled={cursors.length === 0 || isPlaceholderData}
+            onClick={() => setCursors((prev) => prev.slice(0, -1))}
+            className="rounded-full p-1.5 hover:bg-fg/5 cursor-pointer disabled:pointer-events-none disabled:opacity-40"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <button
+            type="button"
+            aria-label="Next page"
+            disabled={!data.hasNextPage || isPlaceholderData}
+            onClick={() =>
+              setCursors((prev) =>
+                data.nextCursor ? [...prev, data.nextCursor] : prev
+              )}
+            className="rounded-full p-1.5 hover:bg-fg/5 cursor-pointer disabled:pointer-events-none disabled:opacity-40"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <TransactionFiltersBar
+        filters={filters}
+        onChange={handleFiltersChange}
+      />
+      {body}
+      <TransactionPanel
+        transactionId={openTransactionId}
+        open={openTransactionId !== null}
+        onClose={() => setParams({ [TX_PARAM]: null })}
+        onOpenTransaction={openTransaction}
+      />
+    </>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="h-full w-full mt-8 flex flex-col gap-2 justify-between">
+      <p className="text-sm text-fg/70">No transactions yet.</p>
+      <div className="waitlist-arc shadow-sm max-w-md w-full flex flex-col gap-2 mb-6 self-end p-4 rounded-2xl">
+        <p className="text-sm font-semibold">About Transactions</p>
+        <p className="text-xs text-fg/70">
+          Every movement of money lands here: the credits you were granted at
+          signup, each call your agents make, and what you earn when someone
+          calls a service you publish.
+        </p>
+        <p className="text-xs text-fg/70">
+          Connect an agent and let it invoke a service, or publish a service of
+          your own, and the first rows will appear.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function NoMatchesState() {
+  return (
+    <p className="mt-8 text-sm text-fg/70">
+      No transactions match these filters.
+    </p>
+  );
+}

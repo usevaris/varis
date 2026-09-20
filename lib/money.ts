@@ -7,6 +7,8 @@
 // fine: credits at $0.0001 each. The 100:1 gap is what lets a 20% platform fee
 // on a one cent call come out as an exact integer instead of rounding.
 
+import { CREDITS_PER_USD } from "@/lib/constants";
+
 /** One US cent is 100 credits. One credit is $0.0001. */
 export const CREDITS_PER_CENT = 100;
 
@@ -28,4 +30,37 @@ export function creditsToCents(credits: number): number {
 
 export function creditToUsd(credits: number): number {
   return credits / (CREDITS_PER_CENT * 100);
+}
+
+/**
+ * Credits as US dollars, for anything a user reads.
+ *
+ * INTEGER ARITHMETIC ONLY. Ledger amounts land between cents — a 20% fee on a
+ * five cent call is 100 credits, a tenth of a cent — so dividing into a float
+ * and calling toFixed would round real money away. Both halves here stay
+ * exact: `abs % CREDITS_PER_USD` is exact, and the numerator of the division
+ * is an exact multiple of CREDITS_PER_USD, so the quotient is exact too.
+ *
+ * Two decimals normally, four only when the value needs them:
+ * 10,000 credits is "$1.00", 15 credits is "$0.0015". Negatives read "-$0.05".
+ */
+export function formatCredits(credits: number): string {
+  const whole = Math.trunc(credits);
+  const negative = whole < 0;
+  const abs = Math.abs(whole);
+
+  const remainder = abs % CREDITS_PER_USD;
+  const dollars = (abs - remainder) / CREDITS_PER_USD;
+
+  // Four digits, so 15 credits reads 0015 and not 15.
+  const fraction = String(remainder).padStart(4, "0");
+  // Sub-cent digits only when there is something in them.
+  const shown = fraction.endsWith("00") ? fraction.slice(0, 2) : fraction;
+
+  return `${negative ? "-" : ""}$${dollars.toLocaleString("en-US")}.${shown}`;
+}
+
+/** Same as formatCredits, with an explicit + on anything that adds credits. */
+export function formatSignedCredits(credits: number): string {
+  return credits > 0 ? `+${formatCredits(credits)}` : formatCredits(credits);
 }

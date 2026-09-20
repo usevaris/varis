@@ -1,0 +1,206 @@
+"use client";
+
+import type { ReactNode } from "react";
+import {
+  CopyableText,
+  MetadataItem,
+} from "@/app/_shared/components/metadata-item";
+import { SidePanel } from "@/app/_shared/components/side-panel";
+import { Skeleton } from "@/app/_shared/components/skeleton";
+import { TransactionStatusBadge } from "@/app/_shared/components/transaction-status";
+import { InvocationStatusCell } from "@/app/_shared/components/invocation-status";
+import { formatDateTime } from "@/lib/format";
+import { formatCredits, formatSignedCredits } from "@/lib/money";
+import {
+  TRANSACTION_TYPE_LABELS,
+  type TransactionRow,
+  transactionDescription,
+  transactionDetailQuery,
+} from "@/lib/queries/transactions";
+
+// One ledger row in a SidePanel, same two-column grid as the invocation panel
+// so the two read as one family.
+//
+// An earning shows all three numbers, because "you earned $0.04" on a five
+// cent call is only comprehensible next to what the consumer paid and what the
+// platform kept. A reversal shows why it happened and links to the row it
+// undoes — a refund that does not point at the charge is just another
+// unexplained line.
+
+function SectionHeading({ children }: { children: ReactNode }) {
+  return (
+    <h3 className="mb-5 pr-10 mt-3 text-base font-medium text-fg">
+      {children}
+    </h3>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <SectionHeading>{title}</SectionHeading>
+      <div className="grid grid-cols-2 gap-x-6 gap-y-6">{children}</div>
+    </section>
+  );
+}
+
+function Copyable({ value }: { value: string | null | undefined }) {
+  return value ? <CopyableText value={value} /> : <>—</>;
+}
+
+function EarningBreakdown({ row }: { row: TransactionRow }) {
+  if (row.gross_credits === null || row.fee_credits === null) return null;
+
+  const reversed = row.transaction_type === "reversal";
+
+  return (
+    <Section title={reversed ? "Reversed breakdown" : "Breakdown"}>
+      <MetadataItem label="Consumer paid">
+        {formatCredits(row.gross_credits)}
+      </MetadataItem>
+      <MetadataItem label="Platform fee">
+        {formatCredits(row.fee_credits)}
+      </MetadataItem>
+      <MetadataItem label={reversed ? "Taken back" : "You received"}>
+        {formatCredits(row.credits)}
+      </MetadataItem>
+    </Section>
+  );
+}
+
+function TransactionDetails({
+  row,
+  onOpenTransaction,
+}: {
+  row: TransactionRow;
+  onOpenTransaction: (transactionId: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-10">
+      <Section title="Transaction">
+        <MetadataItem label="Transaction ID">
+          <Copyable value={row.id} />
+        </MetadataItem>
+        <MetadataItem label="Type">
+          {TRANSACTION_TYPE_LABELS[row.transaction_type]}
+        </MetadataItem>
+        <MetadataItem label="Description">
+          {transactionDescription(row)}
+        </MetadataItem>
+        <MetadataItem label="Amount">
+          <span
+            className={row.credits > 0 ? "text-emerald-600 dark:text-emerald-400" : undefined}
+          >
+            {formatSignedCredits(row.credits)}
+          </span>
+        </MetadataItem>
+        <MetadataItem label="Status">
+          <TransactionStatusBadge status={row.status} />
+        </MetadataItem>
+        <MetadataItem label="Created">
+          {formatDateTime(row.created_at)}
+        </MetadataItem>
+        <MetadataItem label="Held">{formatDateTime(row.held_at)}</MetadataItem>
+        <MetadataItem label="Completed">
+          {formatDateTime(row.completed_at)}
+        </MetadataItem>
+      </Section>
+
+      <EarningBreakdown row={row} />
+
+      {row.transaction_type === "reversal" && (
+        <Section title="Reversal">
+          <MetadataItem label="Reason">
+            {row.reversal_reason ?? "—"}
+          </MetadataItem>
+          <MetadataItem label="Reverses">
+            {row.parent
+              ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenTransaction(row.parent!.id)}
+                  className="cursor-pointer text-left underline underline-offset-2 hover:text-fg/70"
+                >
+                  {TRANSACTION_TYPE_LABELS[row.parent.transaction_type]}
+                  {" · "}
+                  {row.parent.id}
+                </button>
+              )
+              : "—"}
+          </MetadataItem>
+        </Section>
+      )}
+
+      {row.invocation_id && (
+        <Section title="Call">
+          <MetadataItem label="Invocation ID">
+            <Copyable value={row.invocation_id} />
+          </MetadataItem>
+          <MetadataItem label="Call status">
+            {row.invocation
+              ? <InvocationStatusCell status={row.invocation.status} />
+              : "—"}
+          </MetadataItem>
+          <MetadataItem label="Service">
+            {/* Null when the service is no longer published and the viewer
+                does not own it — RLS hides the row, not just the name. */}
+            {row.invocation?.service?.name ?? "No longer available"}
+          </MetadataItem>
+        </Section>
+      )}
+    </div>
+  );
+}
+
+function DetailsSkeleton() {
+  return (
+    <div className="flex flex-col gap-10">
+      {[8, 3].map((rows, i) => (
+        <div key={i} className="flex flex-col gap-5">
+          <Skeleton className="h-5 w-24" />
+          <div className="grid grid-cols-2 gap-x-6 gap-y-6">
+            {Array.from({ length: rows }, (_, j) => (
+              <div key={j} className="flex flex-col gap-1.5">
+                <Skeleton className="h-2.5 w-16" />
+                <Skeleton className="h-4 w-28" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function TransactionPanel({
+  transactionId,
+  open,
+  onClose,
+  onOpenTransaction,
+}: {
+  transactionId: string | null;
+  open: boolean;
+  onClose: () => void;
+  onOpenTransaction: (transactionId: string) => void;
+}) {
+  const { data, isPending, isError } = transactionDetailQuery(transactionId);
+
+  let body: ReactNode;
+  if (isError) {
+    body = (
+      <p className="text-sm text-red-600">Could not load this transaction.</p>
+    );
+  } else if (isPending || !data) {
+    body = <DetailsSkeleton />;
+  } else {
+    body = (
+      <TransactionDetails row={data} onOpenTransaction={onOpenTransaction} />
+    );
+  }
+
+  return (
+    <SidePanel open={open} onClose={onClose} label="Transaction details">
+      {body}
+    </SidePanel>
+  );
+}
