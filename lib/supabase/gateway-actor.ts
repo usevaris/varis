@@ -197,7 +197,7 @@ async function resolveDeveloperKey(token: string): Promise<ApiActorResult> {
   const admin = adminClient();
   const { data, error } = await admin
     .from("developer_keys")
-    .select("id, owner_id, scopes, revoked_at, expires_at")
+    .select("id, owner_id, scopes, revoked_at")
     .eq("secret_hash", hashSecret(token))
     .maybeSingle<DeveloperKeyRow>();
 
