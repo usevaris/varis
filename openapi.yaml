@@ -156,7 +156,7 @@ paths:
                   type: string
                   description: The service to invoke.
                   # Shows up in docs and in the "try it" playground.
-                  example: var_serv_ydZfZ9gKKe1tQe
+                  example: var_srvc_ydZfZ9gKKe1tQe
                 input:
                   type: object
                   description: |
@@ -393,6 +393,10 @@ paths:
                     # no longer exists. Generators emit `string | null`.
                     type: [string, "null"]
                     description: Null on the last page.
+                  next_url:
+                    # Called with ease by agents after each get request
+                    type: [string, "null"]
+                    description: Null on the last page.
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
@@ -484,7 +488,7 @@ paths:
         required: true
         schema:
           type: string
-        example: var_serv_ydZfZ9gKKe1tQe
+        example: var_srvc_ydZfZ9gKKe1tQe
 
     get:
       operationId: getService
@@ -728,6 +732,7 @@ components:
       required: [
         slug,
         name,
+        description,
         endpoint_url,
         input_schema,
         output_schema,
@@ -749,6 +754,7 @@ components:
         description:
           type: string
           description: Shown in discovery. Write it for an agent choosing between services.
+          minLength: 20
           maxLength: 1024
         endpoint_url:
           type: string
@@ -798,6 +804,7 @@ components:
           maxLength: 128
         description:
           type: string
+          minLength: 20
           maxLength: 1024
         endpoint_url:
           type: string
@@ -832,6 +839,7 @@ components:
         id,
         slug,
         name,
+        description,
         price_cents,
         input_schema,
         output_schema,
@@ -840,18 +848,22 @@ components:
       properties:
         id:
           type: string
-          example: var_serv_ydZfZ9gKKe1tQe
+          example: var_srvc_ydZfZ9gKKe1tQe
         slug:
           type: string
+          example: weather-with-rainfall
         name:
           type: string
+          example: Weather with rainfall data
         description:
           type: string
         provider_name:
           type: string
+          example: National Geographic
           description: The publishing owner's display name.
         price_cents:
           type: integer
+          example: 3
           description: The price per invocation, in US cents.
         categories:
           type: array
