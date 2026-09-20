@@ -1,6 +1,9 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { browserClient } from "@/lib/supabase/client";
-import type { FailureReason, InvocationStatus } from "@/lib/queries/invocations";
+import type {
+  FailureReason,
+  InvocationStatus,
+} from "@/lib/queries/invocations";
 
 // The ledger, read by the transactions page and by the recent-activity panel
 // on the dashboard home.
@@ -77,7 +80,7 @@ const TRANSACTION_SELECT = `
     id, status, failure_reason,
     service:services ( id, name )
   ),
-  parent:transactions!transactions_parent_transaction_id_fkey (
+  parent:transactions!parent_transaction_id (
     id, transaction_type
   )
 `;
@@ -171,7 +174,9 @@ async function fetchTransactionsPage(
   };
 }
 
-async function fetchRecentTransactions(limit: number): Promise<TransactionRow[]> {
+async function fetchRecentTransactions(
+  limit: number,
+): Promise<TransactionRow[]> {
   const supabase = browserClient();
   const { data, error } = await supabase
     .from("transactions")
@@ -226,7 +231,9 @@ export const transactionDetailQueryKey = (transactionId: string) =>
  * reverses — which is usually on a different page of a keyset list. Fetching
  * by id is what makes both work without holding the whole ledger in memory.
  */
-async function fetchTransaction(transactionId: string): Promise<TransactionRow> {
+async function fetchTransaction(
+  transactionId: string,
+): Promise<TransactionRow> {
   const supabase = browserClient();
   const { data, error } = await supabase
     .from("transactions")

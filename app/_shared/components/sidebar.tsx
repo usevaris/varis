@@ -60,11 +60,11 @@ const items = [
     href: "/services",
     icon: <Box size={16} />,
   },
-  {
-    title: "Balances",
-    href: "/balances",
-    icon: <CreditCardIcon size={16} />,
-  },
+  // {
+  //   title: "Balances",
+  //   href: "/balances",
+  //   icon: <CreditCardIcon size={16} />,
+  // },
   {
     title: "Transactions",
     href: "/transactions",

@@ -14,9 +14,9 @@ import { formatSignedCredits } from "@/lib/money";
 import {
   TRANSACTION_TYPE_LABELS,
   type TransactionCursor,
+  transactionDescription,
   type TransactionFilters,
   type TransactionRow,
-  transactionDescription,
   transactionsPageQuery,
 } from "@/lib/queries/transactions";
 import { TransactionPanel } from "./transaction-panel";
@@ -108,10 +108,11 @@ export function TransactionsView() {
   // Safe to read straight off: the reset above is a render-phase update, so
   // React re-renders with the emptied stack before any of this commits.
   const cursor = cursors.length > 0 ? cursors[cursors.length - 1] : null;
-  const { data, isPending, isError, isPlaceholderData } = transactionsPageQuery(
-    filters,
-    cursor,
-  );
+  const { data, isPending, isError, error, isPlaceholderData } =
+    transactionsPageQuery(
+      filters,
+      cursor,
+    );
 
   const setParams = useCallback(
     (next: Record<string, string | null>) => {
@@ -144,13 +145,18 @@ export function TransactionsView() {
 
   let body: ReactNode;
   if (isError) {
-    body = <p className="text-sm text-red-600">Could not load transactions.</p>;
+    body = (
+      <p className="text-sm text-red-600">
+        Could not load transactions: {error.message}
+      </p>
+    );
   } else if (isPending) {
     body = (
       <div className="mt-4 flex flex-col gap-2">
-        {Array.from({ length: 8 }, (_, i) => (
-          <Skeleton key={i} className="h-10 w-full rounded-lg" />
-        ))}
+        {Array.from(
+          { length: 8 },
+          (_, i) => <Skeleton key={i} className="h-10 w-full rounded-lg" />,
+        )}
       </div>
     );
   } else if (data.rows.length === 0) {
