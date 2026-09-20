@@ -8,6 +8,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
 import { centsToCredits, creditsToCents } from "@/lib/money";
 import { resolveApiActor } from "@/lib/supabase/gateway-actor";
+import { VARIS_API_BASE_URL } from "@/lib/constants";
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
@@ -149,10 +150,13 @@ export async function GET(request: Request) {
   const page = hasMore ? rows.slice(0, limit) : rows;
   const last = page.at(-1);
 
+  const nextCursor = hasMore && last ? encodeCursor(last.rank, last.id) : null;
+
   return apiSuccess(
     {
       data: page.map(toPublicService),
-      next_cursor: hasMore && last ? encodeCursor(last.rank, last.id) : null,
+      next_cursor: nextCursor,
+      next_url: nextCursor ? buildNextUrl(params, nextCursor) : null,
     },
     requestId,
   );
@@ -182,4 +186,20 @@ function toPublicService(row: SearchRow) {
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
+}
+
+/**
+ * The next page as a URL the caller can GET directly, so an agent never has to
+ * reassemble the filters it searched with.
+ *
+ * Built from VARIS_API_BASE_URL rather than request.url. A proxy can rewrite
+ * the host header, and a response that echoes it back hands the caller an
+ * origin you do not control.
+ */
+function buildNextUrl(params: URLSearchParams, cursor: string): string {
+  const next = new URLSearchParams(params);
+  // The incoming cursor is stale by definition. set() replaces rather than
+  // appends, so paging four deep does not accumulate four cursor parameters.
+  next.set("cursor", cursor);
+  return `${VARIS_API_BASE_URL}/v1/services?${next.toString()}`;
 }
