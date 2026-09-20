@@ -20,8 +20,12 @@ import {
   checkStatus,
   checkVersion,
   FieldErrors,
-} from "./fields";
-import { SERVICE_COLUMNS, type ServiceRow, toOwnerService } from "./serialise";
+} from "../../_lib/fields";
+import {
+  SERVICE_COLUMNS,
+  type ServiceRow,
+  toOwnerService,
+} from "../../_lib/serialise";
 import { requireDeveloperActor, SCOPES } from "@/lib/supabase/gateway-actor";
 
 /** Mirrors ServiceUpdate in openapi.yaml. Every field optional. */
