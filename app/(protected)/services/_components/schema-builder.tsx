@@ -8,7 +8,8 @@ import {
   type SegmentedControlOption,
 } from "@/app/_shared/components/segmented-control";
 import {
-  PRIMITIVE_TYPES,
+  ARRAY_ITEM_TYPES,
+  type ArrayItemType,
   SCHEMA_FIELD_TYPES,
   type SchemaField,
   type SchemaFieldType,
@@ -19,10 +20,16 @@ const TYPE_OPTIONS = SCHEMA_FIELD_TYPES.map((type) => ({
   label: type,
 }));
 
-const ITEM_TYPE_OPTIONS = PRIMITIVE_TYPES.map((type) => ({
+const ITEM_TYPE_OPTIONS = ARRAY_ITEM_TYPES.map((type) => ({
   value: type,
-  label: type,
+  label: type === "object" ? "object (list of records)" : type,
 }));
+
+/** JSON keys with whitespace are legal but a trap — callers can't reach them
+ * with dot access and most SDK-generated clients mangle them. The builder
+ * refuses them outright rather than silently rewriting what was typed. */
+const KEY_HAS_WHITESPACE = /\s/;
+const KEY_WHITESPACE_ERROR = "Keys can't contain spaces.";
 
 type Requiredness = "optional" | "required";
 
@@ -62,18 +69,20 @@ export function SchemaBuilder({
 }: SchemaBuilderProps) {
   const [newKey, setNewKey] = useState("");
   const [newType, setNewType] = useState<SchemaFieldType>("string");
-  const [newItemType, setNewItemType] = useState<
-    typeof PRIMITIVE_TYPES[number]
-  >(
-    "string",
-  );
+  const [newItemType, setNewItemType] = useState<ArrayItemType>("string");
   const [newRequired, setNewRequired] = useState<Requiredness>("required");
   const [addError, setAddError] = useState<string | null>(null);
+
+  const keyInvalid = KEY_HAS_WHITESPACE.test(newKey);
 
   function addField() {
     const key = newKey.trim();
     if (!key) {
       setAddError("Give the field a key.");
+      return;
+    }
+    if (KEY_HAS_WHITESPACE.test(key)) {
+      setAddError(KEY_WHITESPACE_ERROR);
       return;
     }
     if (fields.some((f) => f.key === key)) {
@@ -166,13 +175,18 @@ export function SchemaBuilder({
             </div>
 
             <div className="flex flex-col gap-2 rounded-3xl bg-fg/2 border border-fg/8 p-3 pt-4">
-              <div className="flex gap-2">
+              <div className="flex items-start gap-2">
                 <TextField
                   placeholder="field_key"
                   value={newKey}
-                  onChange={(e) => setNewKey(e.target.value)}
+                  onChange={(e) => {
+                    setNewKey(e.target.value);
+                    setAddError(null);
+                  }}
                   wrapperClassName="flex-1"
                   className="!px-3 !py-1.5"
+                  error={keyInvalid ? KEY_WHITESPACE_ERROR : addError ??
+                    undefined}
                 />
                 <SelectField
                   options={TYPE_OPTIONS}
@@ -189,9 +203,7 @@ export function SchemaBuilder({
                   options={ITEM_TYPE_OPTIONS}
                   value={newItemType}
                   onChange={(e) =>
-                    setNewItemType(
-                      e.target.value as typeof PRIMITIVE_TYPES[number],
-                    )}
+                    setNewItemType(e.target.value as ArrayItemType)}
                   className="!px-3 !py-1.5"
                 />
               )}
@@ -214,7 +226,6 @@ export function SchemaBuilder({
                   Add field
                 </button>
               </div>
-              {addError && <p className="text-xs text-red-500">{addError}</p>}
             </div>
           </>
         )}

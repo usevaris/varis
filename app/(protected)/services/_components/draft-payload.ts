@@ -47,20 +47,22 @@ export interface DraftFormState {
   outputSchema: SchemaState;
 }
 
-export function priceCreditsFromText(text: string): number {
-  const value = parseFloat(text);
-  return Number.isFinite(value) ? Math.round(value * 100) : 0;
-}
+// export function priceCreditsFromText(text: string): number {
+//   const value = parseFloat(text);
+//   return Number.isFinite(value) ? Math.round(value * 100) : 0;
+// }
 
 /** The full payload, shaped like what actually gets persisted/published. */
-export function buildPayloadJson(state: DraftFormState): Record<string, unknown> {
+export function buildPayloadJson(
+  state: DraftFormState,
+): Record<string, unknown> {
   return {
     name: state.name,
     slug: state.slug,
     description: state.description,
     service_type: state.serviceType || null,
     endpoint_url: state.endpointUrl,
-    price_credits: priceCreditsFromText(state.priceCentsText),
+    price_cents: Number(state.priceCentsText),
     categories: Array.from(state.categorySlugs).sort(),
     input_schema: schemaStateToJson(state.inputSchema),
     output_schema: schemaStateToJson(state.outputSchema),
@@ -96,11 +98,18 @@ export function extractPayload(parsed: unknown): ExtractedPayload {
   if (typeof obj.name === "string") result.name = obj.name;
   if (typeof obj.slug === "string") result.slug = obj.slug.toLowerCase();
   if (typeof obj.description === "string") result.description = obj.description;
-  if (typeof obj.service_type === "string" && SERVICE_TYPE_SET.includes(obj.service_type)) {
+  if (
+    typeof obj.service_type === "string" &&
+    SERVICE_TYPE_SET.includes(obj.service_type)
+  ) {
     result.serviceType = obj.service_type as ServiceType;
   }
-  if (typeof obj.endpoint_url === "string") result.endpointUrl = obj.endpoint_url;
-  if (typeof obj.price_credits === "number" && Number.isFinite(obj.price_credits)) {
+  if (typeof obj.endpoint_url === "string") {
+    result.endpointUrl = obj.endpoint_url;
+  }
+  if (
+    typeof obj.price_credits === "number" && Number.isFinite(obj.price_credits)
+  ) {
     result.priceCentsText = (obj.price_credits / 100).toString();
   }
   if (

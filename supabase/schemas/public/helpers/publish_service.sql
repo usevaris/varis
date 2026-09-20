@@ -26,7 +26,7 @@ create function public.publish_service(
   arg_input_schema jsonb,
   arg_output_schema jsonb,
   arg_endpoint_url text,
-  arg_price_credits integer,
+  arg_price_cents integer,
   arg_version text default '1.0.0',
   arg_status text default 'published'
 )
@@ -34,7 +34,7 @@ returns table (service_id text, created boolean, unchanged boolean)
 language plpgsql
 volatile
 security definer
-set search_path = public, extensions, private
+set search_path = public, extensions, private, pg_temp
 as $$
 declare
   let_service_id text;
@@ -42,7 +42,8 @@ declare
   let_content_hash text;
   let_existing_hash text;
   let_description text;
-  let_sorted_slugs text[];
+  let_categories text[];
+ let_price_credits integer := arg_price_cents * 100;
 begin
   if arg_input_schema->>'type' is null or arg_output_schema->>'type' is null then
     raise exception 'input_schema and output_schema must declare a type'
@@ -58,32 +59,26 @@ begin
 
   -- Sort the slugs so ['media','finance'] and ['finance','media'] hash the
   -- same. Without this, reordering a list in varis.json reads as a change.
-  select array_agg(s order by s) into let_sorted_slugs
+   select array_agg(distinct s) into let_categories
   from unnest(arg_category_slugs) as s;
 
-  -- jsonb normalizes key order, so two schemas written in a different order
-  -- hash identically. Array order inside a schema is not normalized: a
-  -- `required` list reordered by hand still reads as a change. That is a known
-  -- false positive and it is cheaper than canonicalizing JSON Schema.
-  let_content_hash := encode(
-    digest(
-      concat_ws(
-        E'\n',
-        trim(arg_name),
-        let_description,
-        arg_service_type,
-        arg_input_schema::text,
-        arg_output_schema::text,
-        arg_endpoint_url,
-        arg_price_credits::text,
-        arg_version,
-        arg_status,
-        array_to_string(let_sorted_slugs, ',')
-      ),
-      'sha256'
-    ),
-    'hex'
+
+  -- Shared with update_service. Two functions hashing the same service
+  -- differently would make an update look like a change to one and a no-op to
+  -- the other, which is a very hard bug to see.
+  let_content_hash := private.service_content_hash(
+    arg_name,
+    let_description,
+    arg_service_type,
+    arg_input_schema,
+    arg_output_schema,
+    arg_endpoint_url,
+    let_price_credits,
+    arg_version,
+    arg_status,
+    let_categories
   );
+ 
 
   select id, content_hash into let_service_id, let_existing_hash
   from public.services
@@ -104,7 +99,7 @@ begin
   values (
     arg_owner_id, arg_slug, trim(arg_name), let_description, arg_service_type,
     arg_input_schema, arg_output_schema, arg_endpoint_url,
-    arg_price_credits, arg_version, arg_status,
+    let_price_credits, arg_version, arg_status,
     let_content_hash, now()
   )
   on conflict (owner_id, slug) do update set
@@ -135,7 +130,7 @@ begin
 
   -- The foreign key rejects any slug that is not a real category.
   insert into public.service_category_assignments (service_id, category_slug)
-  select let_service_id, unnest(let_sorted_slugs)
+  select let_service_id, unnest(let_categories)
   on conflict do nothing;
 
   return query select let_service_id, let_created, false;

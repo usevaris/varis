@@ -1,12 +1,13 @@
 -- services: what a provider publishes.
 --
 -- slug is unique per owner, not globally. Invocations carry the service id;
--- slug exists so the CLI can diff varis.json against what is live.
+-- slug is the stable handle the SDK registry and `varis publish` key on, so a
+-- republish updates a service rather than creating a second one.
 --
 -- Categories live in service_category_assignments. A service can belong to
 -- several at once, so there is no category column here.
 create table public.services (
-  id text primary key default private.generate_id('serv'),
+  id text primary key default private.generate_id('srvc'),
   owner_id text not null references public.owners(id) on delete cascade,
   slug text not null,
   name text not null,
@@ -18,8 +19,8 @@ create table public.services (
   --
   -- A constraint rather than a lookup table: this is a closed platform
   -- taxonomy, not a list providers extend. Once the SDK ships, this value sits
-  -- in every published varis.json, so adding a value is safe and renaming one
-  -- is not.
+  -- in every published service definition, so adding a value is safe and
+  -- renaming one is not.
   service_type text not null,
 
   input_schema jsonb not null,
@@ -33,7 +34,7 @@ create table public.services (
 
   -- Digest of the fields that define the service. publish_service compares
   -- against it and returns early when nothing changed, which is what makes
-  -- `varis publish` a no-op on an unchanged varis.json.
+  -- `varis publish` a no-op when nothing in the service definition moved.
   --
   -- This is also the key a version-history table would archive on, if one gets
   -- built after the MVP. Storing it now costs one column and keeps that door
@@ -43,6 +44,24 @@ create table public.services (
   -- moves on any write.
   published_at timestamptz,
 
+  -- Full-text search over name and description, maintained by Postgres.
+  --
+  -- `generated always as ... stored` means this is recomputed on every insert
+  -- and update and can never be written directly, so it cannot drift from the
+  -- text it indexes.
+  --
+  -- setweight is why this beats `ilike`: a hit in name ranks above a hit in
+  -- description, so a service CALLED "Weather with rainfall" outranks a trip
+  -- planner that merely mentions weather. Weights run A to D; two are enough.
+  --
+  -- The 'english' config is baked in because a generated column must be
+  -- immutable. Changing it later drops and recreates the column, rebuilding
+  -- every row.
+  search_vector tsvector generated always as (
+    setweight(to_tsvector('english', coalesce(name, '')), 'A')
+    || setweight(to_tsvector('english', coalesce(description, '')), 'B')
+  ) stored,
+
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
 
@@ -50,7 +69,7 @@ create table public.services (
   constraint services_price_non_negative check (price_credits >= 0),
   constraint services_status_valid
     check (status in ('draft', 'published', 'disabled')),
-   constraint services_type_valid
+  constraint services_type_valid
     check (service_type in (
       'data', 'content', 'tool', 'skill', 'compute',
       'memory', 'storage', 'model', 'messaging'
@@ -77,5 +96,17 @@ create index services_published_idx on public.services (id)
 create index services_type_idx on public.services (service_type)
   where status = 'published';
 
+-- GIN, not btree. A btree indexes whole values in sorted order, which is
+-- useless when one row holds forty words. GIN indexes each stem separately and
+-- points back at the rows containing it.
+--
+-- GIN writes are slower than btree writes, which does not matter here:
+-- services are written on publish and read on every search.
+create index services_search_vector_idx
+  on public.services using gin (search_vector);
+
 comment on table public.services is
   'Published capabilities. One endpoint, one price, one input and output schema.';
+
+comment on column public.services.search_vector is
+  'Generated from name (weight A) and description (weight B). Never written directly.';

@@ -29,7 +29,7 @@ export type PublishServiceInput = {
   inputSchemaText: string;
   outputSchemaText: string;
   endpointUrl: string;
-  priceCredits: number;
+  priceCents: number;
   version: string;
   status: "draft" | "published" | "disabled";
 };

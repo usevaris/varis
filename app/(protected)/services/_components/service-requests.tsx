@@ -4,11 +4,12 @@ import { useState } from "react";
 import type { DataTableColumn } from "@/app/_shared/components/data-table";
 import { InvocationStatusCell } from "@/app/_shared/components/invocation-status";
 import { RequestsTable } from "@/app/_shared/components/requests-table";
-import { formatCreditsAsUsd, formatDateTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import {
-  serviceRequestsQuery,
   type ServiceRequestRow,
+  serviceRequestsQuery,
 } from "@/lib/queries/services";
+import { creditToUsd } from "@/lib/money";
 
 const columns: DataTableColumn<ServiceRequestRow>[] = [
   {
@@ -19,10 +20,12 @@ const columns: DataTableColumn<ServiceRequestRow>[] = [
   },
   {
     key: "price",
-    header: "Price",
+    header: "Price (USD)",
     width: "0.7fr",
     render: (row) => (
-      <p className="text-sm text-fg/90">{formatCreditsAsUsd(row.price_credits)}</p>
+      <p className="text-sm text-fg/90">
+        {creditToUsd(row.price_credits)}
+      </p>
     ),
   },
   {
@@ -43,7 +46,9 @@ const columns: DataTableColumn<ServiceRequestRow>[] = [
     key: "started",
     header: "Started",
     render: (row) => (
-      <p className="text-sm text-fg/90">{formatDateTime(row.provider_started_at)}</p>
+      <p className="text-sm text-fg/90">
+        {formatDateTime(row.provider_started_at)}
+      </p>
     ),
   },
   {

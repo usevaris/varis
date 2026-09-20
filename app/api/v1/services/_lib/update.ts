@@ -1,0 +1,218 @@
+// app/api/v1/services/_lib/update-service.ts
+//
+// PATCH /v1/services/{service_id}
+//
+// Partial update. Only the fields present in the body are validated and sent,
+// and update_service treats a null argument as "not supplied". slug is
+// immutable: republishing under a new slug creates a second service, which is
+// the behaviour a CLI diffing against a codebase needs.
+
+import { adminClient } from "@/lib/supabase/admin";
+import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
+import {
+  checkCategories,
+  checkDescription,
+  checkEndpointUrl,
+  checkName,
+  checkPriceCents,
+  checkSchema,
+  checkServiceType,
+  checkStatus,
+  checkVersion,
+  FieldErrors,
+} from "./fields";
+import { SERVICE_COLUMNS, type ServiceRow, toOwnerService } from "./serialise";
+import { requireDeveloperActor, SCOPES } from "@/lib/supabase/gateway-actor";
+
+/** Mirrors ServiceUpdate in openapi.yaml. Every field optional. */
+type UpdateBody = Record<string, unknown>;
+
+const UPDATABLE = [
+  "name",
+  "description",
+  "service_type",
+  "categories",
+  "input_schema",
+  "output_schema",
+  "endpoint_url",
+  "price_cents",
+  "version",
+  "status",
+] as const;
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ service_id: string }> },
+) {
+  const requestId = newRequestId();
+
+  const auth = await requireDeveloperActor(
+    request.headers.get("authorization"),
+    [SCOPES.servicesWrite],
+  );
+  if (!auth.ok) {
+    const code = auth.status === 403
+      ? "forbidden"
+      : auth.status === 500
+      ? "internal_error"
+      : "unauthorized";
+    return apiError(auth.status, code, auth.message, requestId);
+  }
+
+  const { service_id: serviceId } = await context.params;
+
+  let body: UpdateBody;
+  try {
+    body = await request.json();
+  } catch {
+    return apiError(
+      400,
+      "invalid_request",
+      "The body is not valid JSON.",
+      requestId,
+    );
+  }
+
+  // `in` rather than a truthiness check: an explicit null is a caller error
+  // worth reporting, not a field to silently skip.
+  const present = UPDATABLE.filter((field) => field in body);
+
+  if (present.length === 0) {
+    return apiError(
+      400,
+      "invalid_request",
+      "Send at least one field to update.",
+      requestId,
+    );
+  }
+
+  if ("slug" in body) {
+    return apiError(
+      400,
+      "invalid_request",
+      "slug is immutable. Publish under a new slug to create a second service.",
+      requestId,
+    );
+  }
+
+  const errors = new FieldErrors();
+
+  // Only what was sent gets validated. That is the whole difference between
+  // this and publish, and why the checks live in service-fields.ts.
+  if ("name" in body) checkName(body.name, errors);
+  if ("description" in body) checkDescription(body.description, errors);
+  if ("service_type" in body) checkServiceType(body.service_type, errors);
+  if ("categories" in body) checkCategories(body.categories, errors);
+  if ("input_schema" in body) {
+    checkSchema(body.input_schema, "input_schema", errors);
+  }
+  if ("output_schema" in body) {
+    checkSchema(body.output_schema, "output_schema", errors);
+  }
+  if ("endpoint_url" in body) checkEndpointUrl(body.endpoint_url, errors);
+  if ("price_cents" in body) checkPriceCents(body.price_cents, errors);
+  if ("version" in body) checkVersion(body.version, errors);
+  if ("status" in body) checkStatus(body.status, errors);
+
+  if (!errors.ok) {
+    return apiError(
+      400,
+      "invalid_request",
+      "The update is invalid.",
+      requestId,
+      { details: errors.items },
+    );
+  }
+
+  // null for anything absent. update_service reads null as "leave it alone".
+  const arg = <T>(field: string): T | null =>
+    field in body ? (body[field] as T) : null;
+
+  const { data, error } = await adminClient().rpc("update_service", {
+    arg_owner_id: auth.actor.ownerId,
+    arg_service_id: serviceId,
+    arg_name: arg<string>("name"),
+    arg_description: arg<string>("description"),
+    arg_service_type: arg<string>("service_type"),
+    arg_category_slugs: arg<string[]>("categories"),
+    arg_input_schema: arg<Record<string, unknown>>("input_schema"),
+    arg_output_schema: arg<Record<string, unknown>>("output_schema"),
+    arg_endpoint_url: arg<string>("endpoint_url"),
+    arg_price_cents: arg<number>("price_cents"),
+    arg_version: arg<string>("version"),
+    arg_status: arg<string>("status"),
+  });
+
+  if (error) {
+    // The function raises distinct codes so a missing service and someone
+    // else's service get different answers.
+    if (
+      error.message?.includes("service_not_found") || error.code === "P0002"
+    ) {
+      return apiError(404, "not_found", "No such service.", requestId);
+    }
+    if (
+      error.message?.includes("service_not_owned") || error.code === "42501"
+    ) {
+      return apiError(
+        403,
+        "forbidden",
+        "This service belongs to another owner.",
+        requestId,
+      );
+    }
+    // 22023 is the function's own raise for an invalid argument. 23503 is a
+    // foreign key violation, which here means an unknown category slug.
+    if (error.code === "22023" || error.code === "23503") {
+      return apiError(400, "invalid_request", error.message, requestId);
+    }
+
+    console.error("[api] update_service failed", {
+      requestId,
+      serviceId,
+      error,
+    });
+    return apiError(
+      500,
+      "internal_error",
+      "Could not update the service.",
+      requestId,
+    );
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row?.service_id) {
+    console.error("[api] update_service returned no row", { requestId, data });
+    return apiError(
+      500,
+      "internal_error",
+      "Could not update the service.",
+      requestId,
+    );
+  }
+
+  const { data: updated, error: readError } = await adminClient()
+    .from("services")
+    .select(SERVICE_COLUMNS)
+    .eq("id", serviceId)
+    .maybeSingle<ServiceRow>();
+
+  if (readError || !updated) {
+    console.error("[api] updated service not readable", {
+      requestId,
+      serviceId,
+      readError,
+    });
+    return apiError(
+      500,
+      "internal_error",
+      "The service was updated but could not be read back.",
+      requestId,
+    );
+  }
+
+  return apiSuccess(
+    { ...toOwnerService(updated), unchanged: row.unchanged === true },
+    requestId,
+  );
+}

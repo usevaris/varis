@@ -4,6 +4,7 @@ import {
   DataTable,
   type DataTableColumn,
 } from "@/app/_shared/components/data-table";
+import { creditToUsd } from "@/lib/money";
 import type { ServiceListRow } from "@/lib/queries/services";
 
 function formatPrice(priceCredits: number): string {
@@ -51,15 +52,19 @@ const columns: DataTableColumn<ServiceListRow>[] = [
     header: "Type",
     align: "left",
     render: (service) => (
-      <p className="text-sm text-fg/90 capitalize">{service.service_type}</p>
+      <p className="text-sm text-fg capitalize">
+        {service.service_type.replace("_", " ")}
+      </p>
     ),
   },
   {
     key: "price",
-    header: "Price (cents)",
+    header: "Price (USD)",
     align: "left",
     render: (service) => (
-      <p className="text-sm text-fg/90">{formatPrice(service.price_credits)}</p>
+      <p className="text-sm text-fg">
+        {creditToUsd(service.price_credits)}
+      </p>
     ),
   },
   {
@@ -68,12 +73,13 @@ const columns: DataTableColumn<ServiceListRow>[] = [
     align: "left",
     render: (service) => {
       const url = service.endpoint_url.replace("https://", "");
+      const stripped = url.replace("www.", "");
       return (
         <p
           className="truncate text-sm text-fg/90"
           title={service.endpoint_url}
         >
-          {url}
+          {stripped}
         </p>
       );
     },

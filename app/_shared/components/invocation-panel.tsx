@@ -8,7 +8,7 @@ import {
 } from "@/app/_shared/components/metadata-item";
 import { SidePanel } from "@/app/_shared/components/side-panel";
 import { Skeleton } from "@/app/_shared/components/skeleton";
-import { formatCreditsAsUsd, formatDateTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { serviceCategoriesQuery } from "@/lib/queries/agent";
 import {
   type FailureReason,
@@ -16,6 +16,7 @@ import {
   invocationDetailQuery,
 } from "@/lib/queries/invocations";
 import { toTitleCase } from "@/app/(protected)/services/_components/create-service-modal";
+import { creditToUsd } from "@/lib/money";
 
 // Invocation details in a SidePanel, opened from either Requests table. Every
 // section is the same two-column grid, so values line up down the whole panel;
@@ -85,8 +86,8 @@ function InvocationDetails({ invocation }: { invocation: InvocationDetail }) {
         <MetadataItem label="Idempotency key">
           <Copyable value={invocation.idempotency_key} />
         </MetadataItem>
-        <MetadataItem label="Price">
-          {formatCreditsAsUsd(invocation.price_credits)}
+        <MetadataItem label="Price (USD)">
+          {creditToUsd(invocation.price_credits)}
         </MetadataItem>
         <MetadataItem label="Created">
           {formatDateTime(invocation.created_at)}

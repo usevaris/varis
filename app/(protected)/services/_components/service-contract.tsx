@@ -119,27 +119,51 @@ function SchemaFieldList({
         : (
           <div className="flex flex-col divide-y divide-fg/5">
             {fields.map((field) => (
-              <div
-                key={field.key}
-                className="flex items-center justify-between gap-3 py-2 text-sm"
-              >
-                <p className="flex-1">
-                  <span className="truncate text-fg/90">
-                    {field.key}
-                  </span>
-                  {!field.required && (
-                    <span className="rounded-full ml-2 bg-fg/8 px-1.5 py-0.5 text-[10px] text-fg/60">
-                      optional
+              <div key={field.key} className="flex flex-col gap-1 py-2">
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <p className="flex-1">
+                    <span className="truncate text-fg/90">
+                      {field.key}
                     </span>
-                  )}
-                </p>
-                <span className="flex shrink-0 items-center gap-2">
-                  <span className="text-xs italic text-fg/50">
-                    {field.type === "array"
-                      ? `array<${field.itemType}>`
-                      : field.type}
+                    {!field.required && (
+                      <span className="rounded-full ml-2 bg-fg/8 px-1.5 py-0.5 text-[10px] text-fg/60">
+                        optional
+                      </span>
+                    )}
+                  </p>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="text-xs italic text-fg/50">
+                      {field.type === "array"
+                        ? `array<${field.itemType}>`
+                        : field.type}
+                    </span>
                   </span>
-                </span>
+                </div>
+
+                {field.type === "array" && field.itemType === "object" &&
+                  (field.itemFields?.length
+                    ? (
+                      <div className="flex flex-wrap gap-1.5 pl-3">
+                        {field.itemFields.map((item) => (
+                          <span
+                            key={item.key}
+                            className="flex items-center gap-1.5 rounded-full border border-fg/8 px-2 py-0.5 text-[11px] text-fg/70"
+                          >
+                            {item.key}
+                            <span className="italic text-fg/45">
+                              {item.type === "array"
+                                ? `array<${item.itemType}>`
+                                : item.type}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    )
+                    : (
+                      <p className="pl-3 text-[11px] text-fg/45">
+                        Unconstrained item keys.
+                      </p>
+                    ))}
               </div>
             ))}
           </div>

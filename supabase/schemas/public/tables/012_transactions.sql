@@ -1,0 +1,223 @@
+-- Every movement of credits, of every kind, in one table.
+--
+-- ONE TABLE, NOT THREE. Separate tables for credits, earnings, and payouts
+-- would each need their own status machine, their own reversal path, and their
+-- own reconciliation query, and the day two of them disagree there is no way
+-- to say which is right. Typing rows by transaction_type keeps one status
+-- machine, one reversal function, one sum.
+--
+-- NO BALANCE COLUMN ANYWHERE. Balances derive from these rows, every time, via
+-- public.balances. A stored balance is a second source of truth that drifts
+-- silently the first time a write path forgets to update it.
+--
+-- WHEN A ROW EXISTS: when credits were ever COMMITTED, not when money moved.
+-- A free invocation commits nothing and writes no row. A failed hold committed
+-- credits and released them, so it keeps its row: the consumer saw their
+-- available balance dip, and the ledger has to explain that.
+--
+-- AMOUNTS ARE WRITTEN ONCE. Only status and its timestamps ever change, and
+-- transactions_immutable_amounts enforces it. The forward-only status column
+-- is the one place this table edits a row, and it is safe only because the
+-- numbers underneath it cannot move.
+create table public.transactions (
+  id text primary key default private.generate_id('txn'),
+
+  -- Whose balance this moves. For an earning or a payout, the provider. For an
+  -- invocation, the agent's owner, never the agent: agents spend against the
+  -- owner's pool and never hold money of their own.
+  owner_id text not null references public.owners(id) on delete restrict,
+
+  transaction_type text not null,
+
+  -- THE SIGNED AMOUNT THAT MOVES THE BALANCE. Negative takes credits away.
+  --
+  -- For an earning this is NET, after fees. Storing gross here would mean
+  -- every balance query had to subtract fees, and the one query that forgets
+  -- is a reconciliation failure found three months later.
+  credits integer not null,
+
+  -- Informational, earnings only. The detail view shows these; no balance
+  -- query touches them. credits = gross_credits - fee_credits, enforced below.
+  --
+  -- A fee is not its own row because it has no independent lifecycle: it is
+  -- created by one earning, sized from it, and reversed with it. As a column
+  -- it cannot be half-reversed.
+  gross_credits integer,
+  fee_credits integer,
+
+  -- Forward only: hold -> settled, or hold -> failed. Both terminal.
+  --
+  -- A reversal is a NEW row, not a status. A row that said "reversed" without
+  -- pointing at what it reversed is incoherent to a consumer reading their
+  -- history, and a hold that never settled has nothing to reverse.
+  status text not null,
+
+  -- The call this belongs to. Set on invocation, earning, and reversal rows.
+  -- Copied onto reversals even though the parent carries it, so every query
+  -- about one call filters on one column.
+  invocation_id text references public.invocations(id) on delete restrict,
+
+  -- Reversals only: the row being reversed.
+  parent_transaction_id text references public.transactions(id) on delete restrict,
+
+  -- Reversals only. An automatic reversal records the gateway and why; a
+  -- manual one records the human. Without this, the first reversal you make in
+  -- month two is unexplainable by month three.
+  reversal_reason text,
+  reversed_by text,
+
+  -- Write-once, one per transition. These are what let you reconstruct the
+  -- balance as it stood at any past moment, which a bare status column
+  -- destroys.
+  created_at timestamptz not null default now(),
+  held_at timestamptz,
+  -- One column, because settled and failed are both terminal: status says
+  -- which, this says when. Two nullable timestamps would only ever have one
+  -- of them set.
+  completed_at timestamptz,
+
+  constraint transactions_type_valid check (
+    transaction_type in (
+      'topup',         -- credits bought with real money
+      'grant',         -- signup credits, given
+      'invocation',    -- a consumer paying to call a service
+      'earning',       -- a provider being paid when that call settles
+      'payout',        -- earnings leaving for a bank account
+      'transfer_out',  -- earnings converted away, to credits
+      'transfer_in',   -- the credits side of that same conversion
+      'reversal'       -- undoes exactly one row above
+    )
+  ),
+
+  constraint transactions_status_valid check (
+    status in ('hold', 'settled', 'failed')
+  ),
+
+  -- Zero never belongs here. A free invocation writes no row at all, so a
+  -- zero-credit row means a bug upstream.
+  constraint transactions_credits_non_zero check (credits <> 0),
+
+  -- Sign by type. A positive invocation row is an unpayable bug that surfaces
+  -- only as a balance that will not reconcile, so it is rejected at write
+  -- time. A reversal's sign is the opposite of its parent's, which cannot be
+  -- checked from this row alone; reverse_transaction enforces it.
+  constraint transactions_credits_sign check (
+    case transaction_type
+      when 'topup' then credits > 0
+      when 'grant' then credits > 0
+      when 'earning' then credits > 0
+      when 'invocation' then credits < 0
+      when 'payout' then credits < 0
+      when 'transfer_in' then credits > 0
+      when 'transfer_out' then credits < 0
+      else true
+    end
+  ),
+
+  -- Fees exist on earnings and nowhere else, and they always add up.
+  constraint transactions_fees_shape check (
+    case
+      when transaction_type = 'earning' then
+        gross_credits is not null
+        and fee_credits is not null
+        and gross_credits > 0
+        and fee_credits >= 0
+        and credits = gross_credits - fee_credits
+      else gross_credits is null and fee_credits is null
+    end
+  ),
+
+  -- Which rows carry which references. Without this a grant can arrive
+  -- carrying an invocation_id, or a reversal with no parent, and neither is
+  -- caught until reconciliation.
+  constraint transactions_references_shape check (
+    case transaction_type
+      when 'invocation' then invocation_id is not null and parent_transaction_id is null
+      when 'earning' then invocation_id is not null and parent_transaction_id is null
+      when 'reversal' then parent_transaction_id is not null
+      -- transfer_in points at the transfer_out it came from, so the pair is
+      -- provably one conversion and neither half can exist alone.
+      when 'transfer_in' then parent_transaction_id is not null and invocation_id is null
+      when 'transfer_out' then parent_transaction_id is null and invocation_id is null
+      else invocation_id is null and parent_transaction_id is null
+    end
+  ),
+
+  constraint transactions_reversal_reason_shape check (
+    case
+      when transaction_type = 'reversal' then reversal_reason is not null
+      else reversal_reason is null and reversed_by is null
+    end
+  ),
+
+  -- Only an invocation is ever held. Everything else is settled on insert, or
+  -- in the case of a payout, held until the transfer confirms.
+  constraint transactions_status_by_type check (
+    case transaction_type
+      when 'invocation' then true
+      when 'payout' then true
+      else status = 'settled'
+    end
+  ),
+
+  -- Timestamps match the status they record.
+  constraint transactions_timestamps_shape check (
+    case status
+      when 'hold' then held_at is not null and completed_at is null
+      else completed_at is not null
+    end
+  )
+);
+
+-- One invocation row and one earning row per call, at most. The gateway is
+-- idempotent upstream, but a retry that slipped past it would otherwise
+-- double-charge, and that is the one bug worth making impossible rather than
+-- unlikely.
+create unique index transactions_one_per_invocation_idx
+  on public.transactions (invocation_id, transaction_type)
+  where transaction_type in ('invocation', 'earning');
+
+-- One reversal per row reversed. Two reversals of one charge is a refund paid
+-- twice.
+create unique index transactions_one_reversal_idx
+  on public.transactions (parent_transaction_id)
+  where transaction_type = 'reversal';
+
+-- One credits-side row per conversion. Without this a retry could credit the
+-- same converted earnings twice.
+create unique index transactions_one_transfer_in_idx
+  on public.transactions (parent_transaction_id)
+  where transaction_type = 'transfer_in';
+
+-- Drives public.balances, which is read on every single invocation. The
+-- included columns let the balance sum come straight from the index without
+-- touching the table.
+create index transactions_balance_idx
+  on public.transactions (owner_id, status)
+  include (transaction_type, credits);
+
+create index transactions_owner_created_idx
+  on public.transactions (owner_id, created_at desc);
+
+create index transactions_invocation_idx
+  on public.transactions (invocation_id);
+
+-- Sweeping abandoned holds. Partial, so it stays small.
+create index transactions_open_holds_idx
+  on public.transactions (held_at)
+  where status = 'hold';
+
+alter table public.transactions enable row level security;
+
+-- Reads only. Every write goes through a security definer function, so there
+-- are deliberately no insert, update, or delete policies. Nothing can write a
+-- money row by accident.
+create policy transactions_select_own on public.transactions
+  for select to authenticated
+  using (public.is_member(owner_id));
+
+comment on table public.transactions is
+  'Every credit movement. Append-only in effect: amounts are immutable, status moves forward once, reversals are new rows.';
+
+comment on column public.transactions.credits is
+  'Signed amount that moves the balance. NET of fees on an earning. Sum this and nothing else.';

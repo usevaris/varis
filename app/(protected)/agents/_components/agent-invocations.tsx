@@ -4,8 +4,9 @@ import { useState } from "react";
 import type { DataTableColumn } from "@/app/_shared/components/data-table";
 import { InvocationStatusCell } from "@/app/_shared/components/invocation-status";
 import { RequestsTable } from "@/app/_shared/components/requests-table";
-import { formatCreditsAsUsd, formatDateTime } from "@/lib/format";
-import { agentRequestsQuery, type AgentRequestRow } from "@/lib/queries/agent";
+import { formatDateTime } from "@/lib/format";
+import { type AgentRequestRow, agentRequestsQuery } from "@/lib/queries/agent";
+import { creditToUsd } from "@/lib/money";
 
 const columns: DataTableColumn<AgentRequestRow>[] = [
   {
@@ -28,10 +29,12 @@ const columns: DataTableColumn<AgentRequestRow>[] = [
   },
   {
     key: "price",
-    header: "Price",
+    header: "Price (USD)",
     width: "0.7fr",
     render: (row) => (
-      <p className="text-sm text-fg/90">{formatCreditsAsUsd(row.price_credits)}</p>
+      <p className="text-sm text-fg/90">
+        {creditToUsd(row.price_credits)}
+      </p>
     ),
   },
   {
@@ -66,7 +69,7 @@ export function AgentInvocations({
       page={page}
       onPageChange={setPage}
       emptyState={
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 justify-between min-h-[60vh]">
           <p className="text-sm text-fg/60">No requests made by this agent.</p>
 
           <div className="waitlist-arc shadow-sm max-w-md w-full flex flex-col gap-2 my-6 self-end p-4 rounded-2xl">
@@ -77,8 +80,8 @@ export function AgentInvocations({
               Requests.
             </p>
             <p className="text-xs text-fg/70">
-              You can track all the requests made by {agentName} here. For
-              now, this agent has made no request.
+              You can track all the requests made by {agentName}{" "}
+              here. For now, this agent has made no request.
             </p>
           </div>
         </div>

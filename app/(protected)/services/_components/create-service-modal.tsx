@@ -29,7 +29,7 @@ import {
   type DraftFormState,
   EMPTY_SCHEMA_STATE,
   extractPayload,
-  priceCreditsFromText,
+  // priceCreditsFromText,
   SchemaState,
   schemaStateFromJson,
   schemaStateToJson,
@@ -186,7 +186,9 @@ export function CreateServiceModal({
   if (isControlled && open !== prevOpen) {
     setPrevOpen(open);
     if (open) {
-      setState(editingService ? stateFromService(editingService) : initialState());
+      setState(
+        editingService ? stateFromService(editingService) : initialState(),
+      );
       setTypedCodeText(null);
       setCodeError(null);
     }
@@ -223,7 +225,7 @@ export function CreateServiceModal({
   });
 
   const priceValid = PRICE_PATTERN.test(priceCentsText.trim());
-  const priceCredits = priceCreditsFromText(priceCentsText);
+  const priceCents = Number(priceCentsText);
 
   const detailsValid = name.trim().length > 0 &&
     slugFormatValid &&
@@ -250,7 +252,7 @@ export function CreateServiceModal({
         description: description.trim(),
         serviceType: serviceType as ServiceType,
         endpointUrl: endpointUrl.trim(),
-        priceCredits,
+        priceCents,
         categorySlugs: Array.from(categorySlugs),
         inputSchema: schemaStateToJson(inputSchema),
         outputSchema: schemaStateToJson(outputSchema),
@@ -287,7 +289,7 @@ export function CreateServiceModal({
         patch.slug = slug;
         patch.serviceType = serviceType as ServiceType;
         patch.endpointUrl = endpointUrl.trim();
-        patch.priceCredits = priceCredits;
+        patch.priceCents = priceCents;
       }
 
       mutationsRef.current.updateService.mutate(patch, {
@@ -318,7 +320,7 @@ export function CreateServiceModal({
     inputSchema,
     outputSchema,
     detailsValid,
-    priceCredits,
+    priceCents,
   ]);
 
   function reset() {
@@ -419,7 +421,7 @@ export function CreateServiceModal({
         inputSchemaText: JSON.stringify(schemaStateToJson(inputSchema)),
         outputSchemaText: JSON.stringify(schemaStateToJson(outputSchema)),
         endpointUrl: endpointUrl.trim(),
-        priceCredits,
+        priceCents,
         version: "1.0.0",
         status,
       });
@@ -743,7 +745,11 @@ function FormPanel(
               </div>
             )
             : (
-              <div className={`flex ${canDelete ? "justify-between" : "justify-end"}`}>
+              <div
+                className={`flex ${
+                  canDelete ? "justify-between" : "justify-end"
+                }`}
+              >
                 {canDelete && (
                   <Button
                     variant="ghost"

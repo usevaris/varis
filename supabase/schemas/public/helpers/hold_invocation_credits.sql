@@ -1,0 +1,92 @@
+-- supabase/schemas/helpers/hold_invocation_credits.sql
+--
+-- Reserves credits for an accepted invocation.
+--
+-- Called after begin_invocation and before the provider is touched. A free
+-- service writes no row and returns null: nothing was committed, so there is
+-- nothing for the ledger to explain.
+--
+-- THE AUTHORITATIVE CHECK. check_invocation_allowed already rejected the
+-- common case without writing a row, but it holds no lock, so two concurrent
+-- calls can both pass it. Everything below runs under `for update` on the
+-- owner, which is what actually prevents a negative balance.
+--
+-- A raise here therefore means one of two things: a real race that the
+-- pre-check could not catch, or the gateway skipped the pre-check. Both are
+-- worth failing loudly for.
+create or replace function public.hold_invocation_credits (
+  arg_invocation_id text
+)
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = public, private, pg_temp
+as $$
+declare
+  let_invocation public.invocations;
+  let_available bigint;
+  let_credits integer;
+  let_violation text;
+  let_transaction_id text;
+begin
+  select * into let_invocation
+  from public.invocations
+  where id = arg_invocation_id;
+
+  if let_invocation.id is null then
+    raise exception 'invocation_not_found' using errcode = 'P0002';
+  end if;
+
+  let_credits := let_invocation.price_credits;
+
+  -- Free service. No commitment, no row.
+  if let_credits = 0 then
+    return null;
+  end if;
+
+  -- THE LOCK. Serializes every credit-spending call for this owner.
+  --
+  -- Without it two concurrent invocations each read a balance that covers
+  -- them, neither sees the other's hold, both pass, and the owner goes
+  -- negative. Held until the surrounding transaction commits.
+  perform 1 from public.owners where id = let_invocation.agent_owner_id for update;
+
+  let_violation := private.agent_spend_limit_violation(
+    let_invocation.agent_id, let_credits
+  );
+  if let_violation is not null then
+    raise exception using
+      errcode = '22023',
+      message = let_violation,
+      detail = 'Re-checked under lock after the pre-check passed.';
+  end if;
+
+  select available_credits into let_available
+  from public.balances
+  where owner_id = let_invocation.agent_owner_id;
+
+  if coalesce(let_available, 0) < let_credits then
+    raise exception 'insufficient_funds'
+      using errcode = '22023',
+            detail = (let_credits - coalesce(let_available, 0))::text;
+  end if;
+
+  insert into public.transactions (
+    owner_id, transaction_type, credits, status, invocation_id, held_at
+  )
+  values (
+    let_invocation.agent_owner_id, 'invocation', -let_credits, 'hold',
+    arg_invocation_id, now()
+  )
+  returning id into let_transaction_id;
+
+  return let_transaction_id;
+end;
+$$;
+
+revoke all on function public.hold_invocation_credits (text) from public, anon, authenticated;
+grant execute on function public.hold_invocation_credits (text) to service_role;
+
+comment on function public.hold_invocation_credits is
+  'Reserves credits under lock. Null for a free service. Raises insufficient_funds with the shortfall in DETAIL.';
