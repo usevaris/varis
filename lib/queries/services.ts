@@ -13,12 +13,9 @@ import {
   type RequestsPage,
   toRequestsPage,
 } from "@/lib/queries/invocations";
+import { centsToCredits } from "../money";
 
 const FIVE_MINUTES = 5 * 60 * 1000;
-
-export function centsToVarisCredits(cents: number) {
-  return (cents * 100);
-}
 
 // --- Types -------------------------------------------------------------------
 
@@ -238,7 +235,7 @@ export function useCreateDraftService() {
           description: input.description ?? "",
           service_type: input.serviceType,
           endpoint_url: input.endpointUrl,
-          price_credits: centsToVarisCredits(input.priceCents),
+          price_credits: centsToCredits(input.priceCents),
           input_schema: input.inputSchema ?? EMPTY_OBJECT_SCHEMA,
           output_schema: input.outputSchema ?? EMPTY_OBJECT_SCHEMA,
           status: "draft",
@@ -303,7 +300,7 @@ export function useUpdateService(serviceId: string | null) {
             endpoint_url: patch.endpointUrl,
           }),
           ...(patch.priceCents !== undefined && {
-            price_credits: centsToVarisCredits(patch.priceCents),
+            price_credits: centsToCredits(patch.priceCents),
           }),
           ...(patch.inputSchema !== undefined && {
             input_schema: patch.inputSchema,
