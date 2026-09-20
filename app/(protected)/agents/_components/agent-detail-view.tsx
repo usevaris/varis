@@ -19,8 +19,8 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
   }
 
   return (
-    <div className="px-6 h-full flex flex-col">
-      <div className="py-3 flex items-center justify-between gap-4">
+    <div className="px-6 h-full overflow-y-auto flex flex-col">
+      <div className="sticky top-0 z-50 bg-bg pt-3 pb-1 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <h1 className="text-lg font-semibold truncate">{agent.name}</h1>
           {agent.revoked_at && (
