@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { resolveGatewayActor } from "@/lib/supabase/gateway-actor";
 import { VARIS_API_BASE_URL } from "@/lib/constants";
 import { signRequest } from "@/lib/crypto/signing";
 import { describeErrors, validatorsFor } from "@/lib/gateway/validators";
 import { adminClient } from "@/lib/supabase/admin";
+import { requireAgentActor } from "@/lib/supabase/gateway-actor";
 
 /**
  * The execution gateway. One agent call becomes one invocations row and at
@@ -222,7 +222,7 @@ export async function POST(request: Request) {
 
   // 2. Authenticate -------------------------------------------------------
 
-  const auth = await resolveGatewayActor(request.headers.get("authorization"));
+  const auth = await requireAgentActor(request.headers.get("authorization"));
   if (!auth.ok) {
     return errorResponse(requestId, null, auth.status, auth.code, auth.message);
   }
@@ -311,7 +311,7 @@ export async function POST(request: Request) {
       arg_agent_id: actor.agentId,
       arg_service_id: serviceId,
       arg_idempotency_key: idempotencyKey,
-      arg_request_id: requestId, 
+      arg_request_id: requestId,
     })
     .single<InvocationRow>();
 
