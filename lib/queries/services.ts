@@ -25,6 +25,7 @@ export interface ServiceListRow {
   id: string;
   slug: string;
   name: string;
+  description: string;
   service_type: ServiceType;
   price_credits: number;
   endpoint_url: string;
@@ -80,7 +81,7 @@ async function fetchServicesList(): Promise<ServiceListRow[]> {
   const { data, error } = await supabase
     .from("services")
     .select(
-      "id, slug, name, service_type, price_credits, endpoint_url, status, updated_at",
+      "id, slug, name, service_type, description, price_credits, endpoint_url, status, updated_at",
     )
     .order("updated_at", { ascending: false });
 

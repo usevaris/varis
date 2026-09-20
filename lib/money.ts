@@ -25,3 +25,7 @@ export function centsToCredits(cents: number): number {
 export function creditsToCents(credits: number): number {
   return credits / CREDITS_PER_CENT;
 }
+
+export function creditToUsd(credits: number): number {
+  return credits / (CREDITS_PER_CENT * 100);
+}

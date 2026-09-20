@@ -4,8 +4,9 @@ import { useState } from "react";
 import type { DataTableColumn } from "@/app/_shared/components/data-table";
 import { InvocationStatusCell } from "@/app/_shared/components/invocation-status";
 import { RequestsTable } from "@/app/_shared/components/requests-table";
-import { formatCreditsAsUsd, formatDateTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { type AgentRequestRow, agentRequestsQuery } from "@/lib/queries/agent";
+import { creditToUsd } from "@/lib/money";
 
 const columns: DataTableColumn<AgentRequestRow>[] = [
   {
@@ -28,11 +29,11 @@ const columns: DataTableColumn<AgentRequestRow>[] = [
   },
   {
     key: "price",
-    header: "Price",
+    header: "Price (USD)",
     width: "0.7fr",
     render: (row) => (
       <p className="text-sm text-fg/90">
-        {formatCreditsAsUsd(row.price_credits)}
+        {creditToUsd(row.price_credits)}
       </p>
     ),
   },
