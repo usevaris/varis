@@ -9,6 +9,8 @@ import {
   type TransactionType,
 } from "@/lib/queries/transactions";
 import { TRANSACTION_STATUS_LABELS } from "@/app/_shared/components/transaction-status";
+import { SelectField } from "@/app/_shared/components/inputs";
+import { Button } from "@/app/_shared/components/button";
 
 // Filters are URL state, not component state: a filtered view has to survive a
 // refresh and be shareable — "here is the call that charged you" is a link
@@ -29,38 +31,6 @@ export function parseStatus(value: string | null): TransactionStatus | null {
     : null;
 }
 
-function Select<T extends string>({
-  label,
-  value,
-  options,
-  allLabel,
-  onChange,
-}: {
-  label: string;
-  value: T | null;
-  options: { value: T; label: string }[];
-  allLabel: string;
-  onChange: (value: T | null) => void;
-}) {
-  return (
-    <label className="flex items-center gap-2 text-xs text-fg/60">
-      {label}
-      <select
-        value={value ?? ""}
-        onChange={(e) => onChange((e.target.value || null) as T | null)}
-        className="cursor-pointer rounded-full border border-fg/8 bg-bg px-3 py-1.5 text-xs text-fg outline-none hover:bg-fg/5 focus:border-fg/20"
-      >
-        <option value="">{allLabel}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 export function TransactionFiltersBar({
   filters,
   onChange,
@@ -69,36 +39,52 @@ export function TransactionFiltersBar({
   onChange: (filters: TransactionFilters) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <Select
-        label="Type"
-        value={filters.type}
-        allLabel="All types"
-        options={TRANSACTION_TYPES.map((type) => ({
-          value: type,
-          label: TRANSACTION_TYPE_LABELS[type],
-        }))}
-        onChange={(type) => onChange({ ...filters, type })}
-      />
-      <Select
-        label="Status"
-        value={filters.status}
-        allLabel="All statuses"
-        options={TRANSACTION_STATUSES.map((status) => ({
-          value: status,
-          label: TRANSACTION_STATUS_LABELS[status],
-        }))}
-        onChange={(status) => onChange({ ...filters, status })}
-      />
+    <div className="flex flex-wrap items-end gap-3">
       {(filters.type || filters.status) && (
-        <button
+        <Button
           type="button"
+          variant="ghost"
           onClick={() => onChange({ type: null, status: null })}
-          className="cursor-pointer text-xs text-fg/60 underline underline-offset-2 hover:text-fg"
+          className="py-2! text-fg/70 hover:text-fg"
         >
-          Clear
-        </button>
+          Clear filter
+        </Button>
       )}
+      
+      <SelectField
+        // label="Type"
+        wrapperClassName="w-32"
+        className="py-2!"
+        value={filters.type ?? ""}
+        // "All" is a real option, not SelectField's placeholder: the
+        // placeholder renders disabled, and no filter is a choice the user
+        // needs to be able to come back to.
+        options={[
+          { value: "", label: "All types" },
+          ...TRANSACTION_TYPES.map((type) => ({
+            value: type,
+            label: TRANSACTION_TYPE_LABELS[type],
+          })),
+        ]}
+        onChange={(e) =>
+          onChange({ ...filters, type: parseType(e.target.value) })}
+      />
+
+      <SelectField
+        // label="Status"
+        wrapperClassName="w-32"
+        className="py-2!"
+        value={filters.status ?? ""}
+        options={[
+          { value: "", label: "All statuses" },
+          ...TRANSACTION_STATUSES.map((status) => ({
+            value: status,
+            label: TRANSACTION_STATUS_LABELS[status],
+          })),
+        ]}
+        onChange={(e) =>
+          onChange({ ...filters, status: parseStatus(e.target.value) })}
+      />
     </div>
   );
 }

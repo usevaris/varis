@@ -203,11 +203,14 @@ export function TransactionsView() {
   }
 
   return (
-    <>
-      <TransactionFiltersBar
-        filters={filters}
-        onChange={handleFiltersChange}
-      />
+    <div className="px-6 h-full overflow-y-auto flex flex-col">
+      <div className="pt-3 pb-1 sticky top-0 bg-bg flex items-center justify-between">
+        <h1 className="text-xl font-semibold">Transactions</h1>
+        <TransactionFiltersBar
+          filters={filters}
+          onChange={handleFiltersChange}
+        />
+      </div>
       {body}
       <TransactionPanel
         transactionId={openTransactionId}
@@ -215,7 +218,7 @@ export function TransactionsView() {
         onClose={() => setParams({ [TX_PARAM]: null })}
         onOpenTransaction={openTransaction}
       />
-    </>
+    </div>
   );
 }
 
@@ -226,13 +229,12 @@ function EmptyState() {
       <div className="waitlist-arc shadow-sm max-w-md w-full flex flex-col gap-2 mb-6 self-end p-4 rounded-2xl">
         <p className="text-sm font-semibold">About Transactions</p>
         <p className="text-xs text-fg/70">
-          Every movement of money lands here: the credits you were granted at
-          signup, each call your agents make, and what you earn when someone
-          calls a service you publish.
+          A transactions is recorded every time your agents invoke paid
+          services, you earn from published services, and you receive a grant.
         </p>
         <p className="text-xs text-fg/70">
-          Connect an agent and let it invoke a service, or publish a service of
-          your own, and the first rows will appear.
+          Let your agents invoke services, or publish a service of your own, to
+          start completing transactions.
         </p>
       </div>
     </div>
