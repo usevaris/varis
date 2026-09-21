@@ -36,7 +36,18 @@ const columns: DataTableColumn<TransactionRow>[] = [
     header: "Date",
     width: "1fr",
     render: (row) => (
-      <p className="text-sm text-fg/90">{formatDateTime(row.created_at)}</p>
+      <p className="text-sm flex items-center text-fg">
+        <span
+          className={`mr-2 h-2 w-2 rounded-full ${
+            row.status === "hold"
+              ? "bg-amber-500"
+              : row.status === "settled"
+              ? "bg-emerald-500"
+              : "bg-red-500"
+          }`}
+        />{" "}
+        {formatDateTime(row.created_at)}
+      </p>
     ),
   },
   {
@@ -44,7 +55,7 @@ const columns: DataTableColumn<TransactionRow>[] = [
     header: "Type",
     width: "0.8fr",
     render: (row) => (
-      <p className="text-sm text-fg/90">
+      <p className="text-sm text-fg">
         {TRANSACTION_TYPE_LABELS[row.transaction_type]}
       </p>
     ),
@@ -63,20 +74,10 @@ const columns: DataTableColumn<TransactionRow>[] = [
     render: (row) => (
       // Signed and coloured, so money in and money out are distinguishable
       // before the number is read.
-      <p
-        className={`text-sm tabular-nums ${
-          row.credits > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-fg"
-        }`}
-      >
+      <p className={`text-sm tabular-nums text-fg`}>
         {formatSignedCredits(row.credits)}
       </p>
     ),
-  },
-  {
-    key: "status",
-    header: "Status",
-    width: "0.8fr",
-    render: (row) => <TransactionStatusBadge status={row.status} />,
   },
 ];
 

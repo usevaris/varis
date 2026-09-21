@@ -7,10 +7,11 @@ import { formatDateTime } from "@/lib/format";
 import { formatSignedCredits } from "@/lib/money";
 import {
   recentTransactionsQuery,
-  type TransactionRow,
   transactionDescription,
+  type TransactionRow,
 } from "@/lib/queries/transactions";
 import { Section, SectionError } from "./stat-card";
+import { Button } from "@/app/_shared/components/button";
 
 const RECENT_COUNT = 5;
 
@@ -22,7 +23,7 @@ export function RecentTransactions() {
 
   return (
     <Section title="Recent activity">
-      <div className="rounded-2xl border border-fg/8">
+      <div className="rounded-2xl overflow-hidden border border-fg/8">
         {isError
           ? (
             <div className="p-4">
@@ -32,31 +33,38 @@ export function RecentTransactions() {
           : isPending
           ? (
             <div className="flex flex-col gap-2 p-4">
-              {Array.from({ length: RECENT_COUNT }, (_, i) => (
-                <Skeleton key={i} className="h-8 w-full rounded-lg" />
-              ))}
+              {Array.from(
+                { length: RECENT_COUNT },
+                (_, i) => (
+                  <Skeleton
+                    key={i}
+                    className="h-8 w-full rounded-lg"
+                  />
+                ),
+              )}
             </div>
           )
           : data.length === 0
           ? (
-            <p className="p-4 text-sm text-fg/60">
+            <p className="p-4 text-xs text-fg/60">
               Nothing yet. Calls your agents make and money you earn will show
               up here.
             </p>
           )
           : (
-            <div className="divide-y divide-fg/5">
+            <div className="divide-y divide-fg/5 overflow-hidden">
               {data.map((row) => <RecentRow key={row.id} row={row} />)}
             </div>
           )}
       </div>
 
-      <Link
+      <Button
         href="/transactions"
-        className="self-start text-xs text-fg/60 underline underline-offset-2 hover:text-fg"
+        variant="ghost"
+        className="self-start py-1.5!"
       >
         View all transactions
-      </Link>
+      </Button>
     </Section>
   );
 }
@@ -65,17 +73,26 @@ function RecentRow({ row }: { row: TransactionRow }) {
   return (
     <Link
       href={`/transactions?tx=${row.id}`}
-      className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-fg/5"
+      className="flex items-center gap-2 px-4 py-3 transition-colors hover:bg-fg/5"
     >
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm">{transactionDescription(row)}</p>
-        <p className="text-xs text-fg/60">{formatDateTime(row.created_at)}</p>
-      </div>
-      <TransactionStatusBadge status={row.status} />
-      <p
-        className={`w-24 shrink-0 text-right text-sm tabular-nums ${
-          row.credits > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-fg"
+      <span
+        className={`w-2 h-2 rounded-full ${
+          row.status === "hold"
+            ? "bg-amber-500"
+            : row.status === "settled"
+            ? "bg-emerald-500"
+            : "bg-red-500"
         }`}
+      />
+      <p className="min-w-0 flex-1">
+        <span className="truncate text-sm">{transactionDescription(row)}</span>
+        <span className="text-sm ml-3 text-fg/60">
+          {formatDateTime(row.created_at)}
+        </span>
+      </p>
+      {/* <TransactionStatusBadge status={row.status} /> */}
+      <p
+        className={`w-24 shrink-0 text-right text-sm tabular-nums text-fg`}
       >
         {formatSignedCredits(row.credits)}
       </p>

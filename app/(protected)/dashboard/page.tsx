@@ -9,6 +9,8 @@ import { ConsumerSection } from "./_components/consumer-section";
 import { ProviderSection } from "./_components/provider-section";
 import { RecentTransactions } from "./_components/recent-transactions";
 import { Section, SectionError } from "./_components/stat-card";
+import React from "react";
+import { Bot, BoxIcon, KeyRound } from "lucide-react";
 
 // Home is organised by role, not by table. An owner is a consumer, a provider,
 // or both, and most are only one — so which sections exist is decided by what
@@ -83,20 +85,25 @@ function RolesSkeleton() {
  */
 function GettingStarted() {
   return (
-    <Section
-      title="Get started"
-      description="Two ways in. You can do either, or both."
-    >
-      <div className="grid gap-3 sm:grid-cols-2">
+    <Section title="Get started">
+      <div className="grid gap-4 sm:grid-cols-3">
         <StartCard
           href="/agents"
+          icon={<Bot size={24} className="text-fg/60" />}
           title="Connect an agent"
-          body="Agents spend your credits to call services they need — data, tools, compute. Connect an AI client or create an agent key for a headless one."
+          body="Agents invoke services to complete tasks. Connect your AI client or create an agent key to connect headless agents."
         />
         <StartCard
           href="/services"
+          icon={<BoxIcon size={24} className="text-fg/60" />}
           title="Publish a service"
-          body="One endpoint, one price, one input and output shape. Agents discover it by category and you earn each time one calls it."
+          body="Create services for autonomous agents everywhere. Make agents use your service for free or charge a fee per request."
+        />
+        <StartCard
+          href="/developer"
+          icon={<KeyRound size={24} className="text-fg/60" />}
+          title="Create an API key"
+          body="Publish services directly from the CLI, with SDKs that helps you push services from within your codebase."
         />
       </div>
     </Section>
@@ -106,17 +113,20 @@ function GettingStarted() {
 function StartCard({
   href,
   title,
+  icon,
   body,
 }: {
   href: string;
   title: string;
   body: string;
+  icon: React.ReactNode;
 }) {
   return (
     <Link
       href={href}
-      className="flex flex-col gap-1.5 rounded-2xl border border-fg/8 p-4 transition-colors hover:bg-fg/5"
+      className="flex flex-col gap-3 rounded-2xl border border-fg/8 p-4 transition-colors hover:bg-fg/5"
     >
+      {icon}
       <p className="text-sm font-semibold">{title}</p>
       <p className="text-xs text-fg/70">{body}</p>
     </Link>
