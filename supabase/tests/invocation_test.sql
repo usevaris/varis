@@ -1,10 +1,17 @@
--- supabase/tests/invocations_test.sql
+-- supabase/tests/invocation_test.sql
+--
+-- throws_ok takes (sql, errcode, message, description). The three-argument
+-- form reads the second argument as the expected MESSAGE, so passing a
+-- description there compares it against the real error text and fails even
+-- when the right exception was raised. Every call below uses the four-argument
+-- form with an explicit ::text cast, because pgTAP overloads on both text and
+-- int4 and an untyped null cannot resolve between them.
 
 begin;
 
-select plan (22);
+select plan (23);
 
--- Structure
+-- Structure ------------------------------------------------------------------
 
 select has_table ('public', 'invocations', 'invocations table exists');
 
@@ -38,10 +45,14 @@ select has_function (
   'expire_stale_invocations exists'
 );
 
--- Fixtures
+-- Fixtures -------------------------------------------------------------------
+--
 -- One consumer owner with an agent, one provider owner with a published
--- service. Adjust the auth.users inserts if weekend 1 tests already expose a
--- fixture helper.
+-- service. Owners come from handle_new_user, so the fixtures exercise the real
+-- signup path and owner ids cannot be hardcoded.
+--
+-- Ids are 4-letter code plus exactly 14 characters. Getting that wrong fails
+-- on the format check, not on anything the test is about.
 
 insert into auth.users (id, email)
 values
@@ -58,26 +69,30 @@ select
     where m.user_id = '00000000-0000-0000-0000-000000000002') as provider_owner_id;
 
 insert into public.agents (id, owner_id, name)
-select 'var_agnt_testagent0001', consumer_owner_id, 'Test agent' from let_fixtures;
+select 'var_agnt_testagent00001', consumer_owner_id, 'Test agent' from let_fixtures;
 
-insert into public.services (id, owner_id, name, slug, status, price_credits, endpoint_url, input_schema, output_schema)
+insert into public.services (
+  id, owner_id, name, slug, status, service_type, price_credits,
+  endpoint_url, input_schema, output_schema
+)
 select
-  'var_svrc_testservice01',
+  'var_serv_testservice001',
   provider_owner_id,
   'Test service',
   'test-service',
   'published',
+  'tool',
   250,
   'https://example.test/invoke',
   '{"type":"object"}'::jsonb,
   '{"type":"object"}'::jsonb
 from let_fixtures;
 
--- begin_invocation
+-- begin_invocation -----------------------------------------------------------
 
 select is (
   (select status from public.begin_invocation (
-    'var_agnt_testagent0001', 'var_svrc_testservice01', 'idem-1', 'req-1'
+    'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-1', 'req-1'
   )),
   'processing',
   'a new invocation starts in processing'
@@ -95,9 +110,12 @@ select is (
   'the provider owner is denormalised onto the row'
 );
 
+-- Replay detection: the caller compares the returned request_id against the
+-- one it passed. Different means replay, and the gateway returns the recorded
+-- outcome instead of calling the provider again.
 select is (
   (select request_id from public.begin_invocation (
-    'var_agnt_testagent0001', 'var_svrc_testservice01', 'idem-1', 'req-2'
+    'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-1', 'req-2'
   )),
   'req-1',
   'a replay returns the original row, not the new request id'
@@ -113,18 +131,20 @@ select is (
 -- these raise before any row exists.
 
 select throws_ok (
-  $test$ select public.begin_invocation ('var_agnt_nosuchagent0', 'var_svrc_testservice01', 'idem-x', 'req-x') $test$,
-  'agent_not_found',
+  $test$ select public.begin_invocation ('var_agnt_nosuchagent001', 'var_serv_testservice001', 'idem-x', 'req-x') $test$,
+  'P0002'::text,
+  null::text,
   'an unknown agent is rejected'
 );
 
 select throws_ok (
-  $test$ select public.begin_invocation ('var_agnt_testagent0001', 'var_svrc_nosuchsvc01', 'idem-x', 'req-x') $test$,
-  'service_not_found',
+  $test$ select public.begin_invocation ('var_agnt_testagent00001', 'var_serv_nosuchsvc0001', 'idem-x', 'req-x') $test$,
+  'P0002'::text,
+  null::text,
   'an unknown service is rejected'
 );
 
--- complete_invocation
+-- complete_invocation --------------------------------------------------------
 
 select is (
   (select status from public.complete_invocation (
@@ -145,6 +165,7 @@ select isnt (
   'completing stamps completed_at'
 );
 
+-- A gateway retry after a dropped connection must not raise.
 select is (
   (select status from public.complete_invocation (
     (select id from public.invocations where request_id = 'req-1'), 'success'
@@ -153,6 +174,7 @@ select is (
   'completing twice with the same status is a safe retry'
 );
 
+-- Completing twice with DIFFERENT statuses is a bug, not a retry.
 select throws_ok (
   $test$
     select public.complete_invocation (
@@ -161,7 +183,8 @@ select throws_ok (
       'provider_error'
     )
   $test$,
-  'invocation_already_completed',
+  'P0001'::text,
+  null::text,
   'completing twice with a different status raises'
 );
 
@@ -171,7 +194,8 @@ select throws_ok (
       (select id from public.invocations where request_id = 'req-1'), 'processing'
     )
   $test$,
-  'invalid_terminal_status',
+  '22023'::text,
+  null::text,
   'processing is not a terminal status'
 );
 
@@ -183,14 +207,19 @@ select throws_ok (
     set status = 'failed', failure_reason = null, completed_at = now()
     where request_id = 'req-1'
   $test$,
-  '23514',
+  '23514'::text,
+  null::text,
   'a failed row without a failure reason violates the pairing check'
 );
 
--- expire_stale_invocations
+-- expire_stale_invocations ---------------------------------------------------
+--
+-- A crash between begin_invocation and complete_invocation leaves a row in
+-- processing forever. Without this sweeper, weekend 5 turns that into a hold
+-- pinned against a real balance.
 
 select public.begin_invocation (
-  'var_agnt_testagent0001', 'var_svrc_testservice01', 'idem-stale', 'req-stale'
+  'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-stale', 'req-stale'
 );
 
 update public.invocations

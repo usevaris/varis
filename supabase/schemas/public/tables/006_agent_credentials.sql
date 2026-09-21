@@ -40,6 +40,9 @@ create table agent_credentials (
 
   -- OAuth only. Null means no expiry, which is every key.
   expires_at timestamptz,
+   constraint agent_credentials_expiry_shape check (
+    credential_type = 'oauth' or expires_at is null
+  ),
 
   revoked_at timestamptz,
 

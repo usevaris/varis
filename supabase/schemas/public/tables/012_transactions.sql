@@ -20,7 +20,7 @@
 -- is the one place this table edits a row, and it is safe only because the
 -- numbers underneath it cannot move.
 create table public.transactions (
-  id text primary key default private.generate_id('txn'),
+  id text primary key default private.generate_id('trxn'),
 
   -- Whose balance this moves. For an earning or a payout, the provider. For an
   -- invocation, the agent's owner, never the agent: agents spend against the

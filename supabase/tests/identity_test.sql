@@ -26,7 +26,7 @@ begin;
 -- Assertion count. pgTAP fails the file if this does not match exactly, so
 -- recount when you add or remove a test:
 --   grep -cE '^select (has_|col_|is\(|isnt\(|matches\(|throws_ok\(|lives_ok\()' identity_test.sql
-select plan(42);
+select plan(44);
 
 -- Structure ------------------------------------------------------------------
 
@@ -268,7 +268,7 @@ select is (
   (select count(*)::integer
    from public.transactions t
    join public.members m on m.owner_id = t.owner_id
-   where m.user_id = '00000000-0000-0000-0000-000000000001'
+   where m.user_id = '11111111-1111-1111-1111-111111111111'
      and t.transaction_type = 'grant'),
   1,
   'signup writes exactly one grant'
@@ -278,8 +278,8 @@ select is (
   (select b.available_credits
    from public.balances b
    join public.members m on m.owner_id = b.owner_id
-   where m.user_id = '00000000-0000-0000-0000-000000000001'),
-  20000::bigint,
+   where m.user_id = '11111111-1111-1111-1111-111111111111'),
+  50000::bigint,
   'the grant shows up as available credits'
 );
 

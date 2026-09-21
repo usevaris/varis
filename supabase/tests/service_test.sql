@@ -1,3 +1,14 @@
+-- supabase/tests/service_test.sql
+--
+-- publish_service takes the price in US CENTS and stores credits, at 100
+-- credits per cent. Every assertion against services.price_credits is
+-- therefore the argument times 100. Mixing the two units up is the easiest
+-- mistake to make in this file.
+--
+-- Price literals are cast to integer. A bare -5 parses as numeric, which
+-- cannot resolve the overload, and the resulting "function does not exist"
+-- error aborts the rest of the file.
+
 begin;
 select plan(18);
 
@@ -33,7 +44,7 @@ select is(
     (select alice from t_owner), 'weather-lookup', 'Weather lookup',
     'Current conditions', 'data', array[(select c1 from t_cat)],
     '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-    'https://example.com/weather', 50)),
+    'https://example.com/weather', 50::integer)),
   true,
   'publishing a new slug creates a service'
 );
@@ -43,7 +54,7 @@ select is(
     (select alice from t_owner), 'weather-lookup', 'Weather lookup v2',
     'Now with forecasts', 'data', array[(select c1 from t_cat)],
     '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-    'https://example.com/weather', 75)),
+    'https://example.com/weather', 75::integer)),
   false,
   'republishing the same slug updates in place'
 );
@@ -55,11 +66,12 @@ select is(
   'republishing does not duplicate the row'
 );
 
+-- 75 cents is 7500 credits. The argument is cents; the column is credits.
 select is(
   (select price_credits from public.services
    where owner_id = (select alice from t_owner)),
-  75,
-  'republishing applies the new price'
+  7500,
+  'republishing applies the new price, converted to credits'
 );
 
 -- Multiple categories ---------------------------------------------------------
@@ -68,7 +80,7 @@ select public.publish_service(
   (select alice from t_owner), 'market-news', 'Market news',
   'Cross-cutting feed', 'data', array[(select c1 from t_cat), (select c2 from t_cat), (select c3 from t_cat)],
   '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-  'https://example.com/news', 20);
+  'https://example.com/news', 20::integer);
 
 select is(
   (select count(*)::int
@@ -83,7 +95,7 @@ select public.publish_service(
   (select alice from t_owner), 'market-news', 'Market news',
   'Narrower now', 'data', array[(select c1 from t_cat)],
   '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-  'https://example.com/news', 20);
+  'https://example.com/news', 20::integer);
 
 select is(
   (select count(*)::int
@@ -98,9 +110,9 @@ select throws_ok(
   format($$ select public.publish_service(
        %L, 'bad-category', 'Bad category', '', 'data', array['finanace'],
        '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-       'https://example.com/x', 10) $$, (select alice from t_owner)),
-  '23503',
-  null,
+       'https://example.com/x', 10::integer) $$, (select alice from t_owner)),
+  '23503'::text,
+  null::text,
   'a misspelled category slug is rejected'
 );
 
@@ -108,9 +120,9 @@ select throws_ok(
   format($$ select public.publish_service(
        %L, 'no-category', 'No category', '', 'data', array[]::text[],
        '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-       'https://example.com/x', 10) $$, (select alice from t_owner)),
-  '22023',
-  null,
+       'https://example.com/x', 10::integer) $$, (select alice from t_owner)),
+  '22023'::text,
+  null::text,
   'a service with no categories is rejected'
 );
 
@@ -120,7 +132,7 @@ select lives_ok(
   format($$ select public.publish_service(
        %L, 'weather-lookup', 'Bob weather', '', 'data', array[(select c2 from t_cat)],
        '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-       'https://example.com/bob', 10) $$, (select bob from t_owner)),
+       'https://example.com/bob', 10::integer) $$, (select bob from t_owner)),
   'slugs are unique per owner, not globally'
 );
 
@@ -130,9 +142,9 @@ select throws_ok(
   format($$ select public.publish_service(
        %L, 'insecure', 'Insecure', '', 'data', array[(select c2 from t_cat)],
        '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-       'http://example.com/x', 10) $$, (select alice from t_owner)),
-  '23514',
-  null,
+       'http://example.com/x', 10::integer) $$, (select alice from t_owner)),
+  '23514'::text,
+  null::text,
   'a non-https endpoint is rejected'
 );
 
@@ -140,9 +152,9 @@ select throws_ok(
   format($$ select public.publish_service(
        %L, 'negative', 'Negative', '', 'data', array[(select c2 from t_cat)],
        '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-       'https://example.com/x', -5) $$, (select alice from t_owner)),
-  '23514',
-  null,
+       'https://example.com/x', -5::integer) $$, (select alice from t_owner)),
+  '23514'::text,
+  null::text,
   'a negative price is rejected'
 );
 
@@ -150,7 +162,7 @@ select lives_ok(
   format($$ select public.publish_service(
        %L, 'free-thing', 'Free thing', '', 'data', array[(select c2 from t_cat)],
        '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-       'https://example.com/free', 0) $$, (select alice from t_owner)),
+       'https://example.com/free', 0::integer) $$, (select alice from t_owner)),
   'a zero-credit service is allowed'
 );
 
@@ -167,20 +179,23 @@ select throws_ok(
   format($$ select public.publish_service(
        %L, 'bad-type', 'Bad type', '', 'nonsense', array[(select c2 from t_cat)],
        '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-       'https://example.com/x', 10) $$, (select alice from t_owner)),
-  '23514',
-  null,
+       'https://example.com/x', 10::integer) $$, (select alice from t_owner)),
+  '23514'::text,
+  null::text,
   'an unknown service type is rejected'
 );
 
 -- Content hashing and no-op republish -------------------------------------------
+--
+-- This is what makes `varis publish` safe to run on every deploy: an unchanged
+-- definition writes nothing and leaves updated_at where it was.
 
 select is(
   (select unchanged from public.publish_service(
     (select alice from t_owner), 'weather-lookup', 'Weather lookup v2',
     'Now with forecasts', 'data', array[(select c1 from t_cat)],
     '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-    'https://example.com/weather', 75)),
+    'https://example.com/weather', 75::integer)),
   true,
   'republishing identical content is a no-op'
 );
@@ -189,14 +204,14 @@ select public.publish_service(
   (select alice from t_owner), 'multi-cat', 'Multi category', '',
   'data', array[(select c1 from t_cat), (select c2 from t_cat)],
   '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-  'https://example.com/multi', 10);
+  'https://example.com/multi', 10::integer);
 
 select is(
   (select unchanged from public.publish_service(
     (select alice from t_owner), 'multi-cat', 'Multi category', '',
     'data', array[(select c2 from t_cat), (select c1 from t_cat)],
     '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-    'https://example.com/multi', 10)),
+    'https://example.com/multi', 10::integer)),
   true,
   'reordering the category list does not count as a change'
 );
@@ -206,7 +221,7 @@ select is(
     (select alice from t_owner), 'multi-cat', 'Multi category', '',
     'data', array[(select c2 from t_cat), (select c1 from t_cat)],
     '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-    'https://example.com/multi', 25)),
+    'https://example.com/multi', 25::integer)),
   false,
   'a price change is detected as a change'
 );

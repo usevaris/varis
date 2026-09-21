@@ -254,7 +254,9 @@ select throws_ok(
     select public.create_agent(
       (select owner_id from public.members
        where user_id = '11111111-1111-1111-1111-111111111111'),
-      'Bad category agent', null, null, null, array['nonexistent_category']
+      'Bad category agent',
+      '11111111-1111-1111-1111-111111111111'::uuid,
+      null, null, array['nonexistent_category']
     )
   $test$,
   '23503'::text,
