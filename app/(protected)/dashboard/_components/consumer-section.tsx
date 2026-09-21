@@ -26,9 +26,8 @@ export function ConsumerSection({
   return (
     <Section
       title="Your agents"
-      description={`Calls your agents made in the last ${ACTIVITY_WINDOW_DAYS} days.`}
     >
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-3">
         {isError
           ? <SectionError>Could not load agent activity.</SectionError>
           : isPending
@@ -43,7 +42,7 @@ export function ConsumerSection({
                   ? "No completed calls yet."
                   : `${data.successCount} succeeded, ${data.failedCount} failed.`}
               />
-              <StatCard label="Agents" value={agentCount} href="/agents" />
+              <StatCard label="Active agents" value={agentCount} href="/agents" />
             </>
           )}
       </div>

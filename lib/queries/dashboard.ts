@@ -50,7 +50,10 @@ async function fetchBalance(): Promise<BalanceSummary> {
 
   // settled excludes open holds, available subtracts them, so the difference
   // is exactly what is reserved right now.
-  return { ...data, held_credits: data.settled_credits - data.available_credits };
+  return {
+    ...data,
+    held_credits: data.settled_credits - data.available_credits,
+  };
 }
 
 /** Balances move on every call, so this refetches on a short poll. */
@@ -80,7 +83,8 @@ async function fetchRoleCounts(ownerId: string): Promise<RoleCounts> {
     supabase
       .from("agents")
       .select("id", { count: "exact", head: true })
-      .eq("owner_id", ownerId),
+      .eq("owner_id", ownerId)
+      .is("revoked_at", null),
     supabase
       .from("services")
       .select("id", { count: "exact", head: true })

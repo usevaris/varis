@@ -21,17 +21,19 @@ export default function DashboardPage() {
 
   return (
     <div className="px-6 h-full overflow-y-auto flex flex-col">
-      <div className="py-3 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Dashboard</h1>
+      <div className="sticky top-0 bg-bg pt-3 pb-1 flex items-center justify-between">
+        <h1 className="text-lg font-semibold">Dashboard</h1>
       </div>
 
-      <div className="flex flex-col gap-8 pb-10">
+      <div className="flex flex-col gap-12 pt-4 pb-24">
         <BalancePanel />
 
         {roles.isError
           ? (
             <Section title="Activity">
-              <SectionError>Could not load your workspace activity.</SectionError>
+              <SectionError>
+                Could not load your workspace activity.
+              </SectionError>
             </Section>
           )
           : roles.isPending
@@ -65,9 +67,10 @@ function RolesSkeleton() {
     <div className="flex flex-col gap-3">
       <Skeleton className="h-4 w-28" />
       <div className="grid gap-3 sm:grid-cols-3">
-        {Array.from({ length: 3 }, (_, i) => (
-          <Skeleton key={i} className="h-24 w-full rounded-2xl" />
-        ))}
+        {Array.from(
+          { length: 3 },
+          (_, i) => <Skeleton key={i} className="h-24 w-full rounded-2xl" />,
+        )}
       </div>
     </div>
   );

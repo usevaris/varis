@@ -11,12 +11,7 @@ import {
 } from "@/lib/queries/dashboard";
 import type { FailureReason } from "@/lib/queries/invocations";
 import { Skeleton } from "@/app/_shared/components/skeleton";
-import {
-  Section,
-  SectionError,
-  StatCard,
-  StatCardSkeleton,
-} from "./stat-card";
+import { Section, SectionError, StatCard, StatCardSkeleton } from "./stat-card";
 
 // Shown only to owners with at least one published service.
 //
@@ -33,12 +28,9 @@ const FAILURE_LABELS: Record<FailureReason, string> = {
 // Each reason is a different fix, which is the whole reason this breakdown
 // exists rather than one failure count.
 const FAILURE_HINTS: Record<FailureReason, string> = {
-  provider_error:
-    "Your endpoint returned an error. Check its logs and how it handles bad input.",
-  timeout:
-    "Your endpoint did not answer in time. Look at cold starts and slow dependencies.",
-  schema_violation:
-    "Your response did not match the output schema you published. Check the shape you return.",
+  provider_error: "Your endpoint errored. Check your logs to learn more.",
+  timeout: "APIs didn't answer in time. Optimise for quicker response.",
+  schema_violation: "Response did not match the output schema you promised.",
 };
 
 export function ProviderSection({
@@ -54,10 +46,9 @@ export function ProviderSection({
 
   return (
     <Section
-      title="Your services"
-      description={`Calls to your services in the last ${ACTIVITY_WINDOW_DAYS} days.`}
+      title={`Your services (last ${ACTIVITY_WINDOW_DAYS} days)`}
     >
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {balance.isError
           ? <SectionError>Could not load earnings.</SectionError>
           : balance.isPending
@@ -66,7 +57,7 @@ export function ProviderSection({
             <StatCard
               label="Accrued earnings"
               value={formatCredits(balance.data.available_earnings)}
-              hint="Accrued, not yet payable. Payouts are coming soon."
+              hint="Payouts are coming soon."
             />
           )}
 
@@ -82,7 +73,10 @@ export function ProviderSection({
           ? <StatCardSkeleton count={2} />
           : (
             <>
-              <StatCard label="Calls received" value={activity.data.totalCalls} />
+              <StatCard
+                label="Invocations"
+                value={activity.data.totalCalls}
+              />
               <StatCard
                 label="Success rate"
                 value={formatSuccessRate(activity.data.successRate)}
@@ -106,10 +100,15 @@ function FailureBreakdown({
 }) {
   const { data, isPending, isError } = query;
 
+  if (
+    !isError && !isPending &&
+    FAILURE_REASONS.every((reason) => data[reason] === 0)
+  ) return null;
+
   return (
-    <div className="rounded-2xl border border-fg/8 p-4">
-      <p className="text-xs font-medium text-fg/60">
-        Why calls failed, last {ACTIVITY_WINDOW_DAYS} days
+    <div className="rounded-2xl mt-6 border border-amber-500/20 bg-amber-500/3 p-4">
+      <p className="text-sm font-medium text-fg/80">
+        Why invocations failed, last {ACTIVITY_WINDOW_DAYS} days
       </p>
 
       {isError
@@ -126,21 +125,20 @@ function FailureBreakdown({
             ))}
           </div>
         )
-        : FAILURE_REASONS.every((reason) => data[reason] === 0)
-        ? (
-          <p className="mt-3 text-sm text-fg/60">
-            No failed calls in this window.
-          </p>
-        )
         : (
-          <ul className="mt-3 flex flex-col gap-3">
-            {/* All three, including the zeroes: "4 timeouts, 0 schema
-                violations" is the comparison a provider is making. */}
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            {
+              /* All three, including the zeroes: "4 timeouts, 0 schema
+                violations" is the comparison a provider is making. */
+            }
             {FAILURE_REASONS.map(
               (reason) => (
-                <li key={reason} className="flex items-start gap-3">
+                <div
+                  key={reason}
+                  className="flex flex-col items-start gap-2 rounded-xl border border-fg/10 p-3"
+                >
                   <span
-                    className={`w-8 shrink-0 text-sm font-medium tabular-nums ${
+                    className={`shrink-0 text-base font-medium tabular-nums ${
                       data[reason] === 0 ? "text-fg/40" : ""
                     }`}
                   >
@@ -154,12 +152,14 @@ function FailureBreakdown({
                     >
                       {FAILURE_LABELS[reason]}
                     </p>
-                    <p className="text-xs text-fg/60">{FAILURE_HINTS[reason]}</p>
+                    <p className="text-xs mt-2 text-fg/60">
+                      {FAILURE_HINTS[reason]}
+                    </p>
                   </div>
-                </li>
+                </div>
               ),
             )}
-          </ul>
+          </div>
         )}
     </div>
   );

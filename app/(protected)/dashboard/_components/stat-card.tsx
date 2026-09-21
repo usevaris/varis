@@ -42,7 +42,10 @@ export function StatCard({
 
   if (href) {
     return (
-      <Link href={href} className={`${className} transition-colors hover:bg-fg/5`}>
+      <Link
+        href={href}
+        className={`${className} transition-colors hover:bg-fg/5`}
+      >
         {body}
       </Link>
     );
@@ -72,14 +75,14 @@ export function Section({
   description,
   children,
 }: {
-  title: string;
+  title?: string;
   description?: string;
   children: ReactNode;
 }) {
   return (
     <section className="flex flex-col gap-3">
       <div>
-        <h2 className="text-sm font-semibold text-fg">{title}</h2>
+        {title && <h2 className="text-sm font-semibold text-fg">{title}</h2>}
         {description && <p className="text-xs text-fg/60">{description}</p>}
       </div>
       {children}
