@@ -1,0 +1,248 @@
+import { useQuery } from "@tanstack/react-query";
+import { browserClient } from "@/lib/supabase/client";
+import {
+  activityWindowStart,
+  type OwnerRoles,
+  resolveRoles,
+  successRate,
+} from "@/lib/dashboard/metrics";
+import type { FailureReason } from "@/lib/queries/invocations";
+
+// Everything the dashboard home reads. One query per section, so a section
+// that fails leaves the rest of the page standing.
+//
+// EVERY COUNT IS FILTERED BY OWNER, even where RLS would already do it.
+// services_select_member exposes every *published* service on the platform to
+// every signed-in user, so an unfiltered count of published services would
+// report the whole marketplace as this owner's. invocations are readable from
+// both sides of a call, so the consumer and provider counts have to name which
+// side they mean rather than relying on the policy.
+//
+// No sums and no group-by anywhere: PostgREST aggregates are off, so these are
+// head counts with filters. Anything needing a total over a date range needs
+// SQL and is deliberately absent.
+
+const ONE_MINUTE = 60 * 1000;
+
+// --- Balances ----------------------------------------------------------------
+
+export interface BalanceSummary {
+  available_credits: number;
+  settled_credits: number;
+  available_earnings: number;
+  settled_earnings: number;
+  /** Credits promised to calls in flight. Never negative. */
+  held_credits: number;
+}
+
+export const balanceQueryKey = ["balances", "summary"] as const;
+
+async function fetchBalance(): Promise<BalanceSummary> {
+  const supabase = browserClient();
+  const { data, error } = await supabase
+    .from("balances")
+    .select(
+      "available_credits, settled_credits, available_earnings, settled_earnings",
+    )
+    .single();
+
+  if (error) throw error;
+
+  // settled excludes open holds, available subtracts them, so the difference
+  // is exactly what is reserved right now.
+  return {
+    ...data,
+    held_credits: data.settled_credits - data.available_credits,
+  };
+}
+
+/** Balances move on every call, so this refetches on a short poll. */
+export function balanceQuery() {
+  return useQuery({
+    queryKey: balanceQueryKey,
+    queryFn: fetchBalance,
+    staleTime: 15 * 1000,
+    refetchInterval: 30 * 1000,
+  });
+}
+
+// --- Roles -------------------------------------------------------------------
+
+export interface RoleCounts extends OwnerRoles {
+  agentCount: number;
+  publishedServiceCount: number;
+}
+
+export const rolesQueryKey = (ownerId: string) =>
+  ["dashboard", ownerId, "roles"] as const;
+
+async function fetchRoleCounts(ownerId: string): Promise<RoleCounts> {
+  const supabase = browserClient();
+
+  const [agents, services] = await Promise.all([
+    supabase
+      .from("agents")
+      .select("id", { count: "exact", head: true })
+      .eq("owner_id", ownerId)
+      .is("revoked_at", null),
+    supabase
+      .from("services")
+      .select("id", { count: "exact", head: true })
+      .eq("owner_id", ownerId)
+      .eq("status", "published"),
+  ]);
+
+  if (agents.error) throw agents.error;
+  if (services.error) throw services.error;
+
+  const agentCount = agents.count ?? 0;
+  const publishedServiceCount = services.count ?? 0;
+
+  return {
+    agentCount,
+    publishedServiceCount,
+    ...resolveRoles({ agentCount, publishedServiceCount }),
+  };
+}
+
+export function rolesQuery(ownerId: string | undefined) {
+  return useQuery({
+    queryKey: rolesQueryKey(ownerId ?? ""),
+    queryFn: () => fetchRoleCounts(ownerId!),
+    enabled: ownerId !== undefined,
+    staleTime: ONE_MINUTE,
+  });
+}
+
+// --- Activity ----------------------------------------------------------------
+
+export interface ActivitySummary {
+  totalCalls: number;
+  successCount: number;
+  failedCount: number;
+  /** Null when nothing has completed yet; see successRate. */
+  successRate: number | null;
+}
+
+export type FailureBreakdown = Record<FailureReason, number>;
+
+export const FAILURE_REASONS: FailureReason[] = [
+  "provider_error",
+  "timeout",
+  "schema_violation",
+];
+
+/** Which side of the call an owner is being counted on. */
+type Side = "agent_owner_id" | "provider_owner_id";
+
+async function fetchActivity(
+  ownerId: string,
+  side: Side,
+): Promise<ActivitySummary> {
+  const supabase = browserClient();
+  const since = activityWindowStart();
+
+  function scoped(status?: string) {
+    const query = supabase
+      .from("invocations")
+      .select("id", { count: "exact", head: true })
+      .eq(side, ownerId)
+      .gte("created_at", since);
+    return status ? query.eq("status", status) : query;
+  }
+
+  const [total, succeeded, failed] = await Promise.all([
+    scoped(),
+    scoped("success"),
+    scoped("failed"),
+  ]);
+
+  if (total.error) throw total.error;
+  if (succeeded.error) throw succeeded.error;
+  if (failed.error) throw failed.error;
+
+  const successCount = succeeded.count ?? 0;
+  const failedCount = failed.count ?? 0;
+
+  return {
+    totalCalls: total.count ?? 0,
+    successCount,
+    failedCount,
+    successRate: successRate({ successCount, failedCount }),
+  };
+}
+
+export const consumerActivityQueryKey = (ownerId: string) =>
+  ["dashboard", ownerId, "activity", "consumer"] as const;
+
+export const providerActivityQueryKey = (ownerId: string) =>
+  ["dashboard", ownerId, "activity", "provider"] as const;
+
+export function consumerActivityQuery(
+  ownerId: string | undefined,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: consumerActivityQueryKey(ownerId ?? ""),
+    queryFn: () => fetchActivity(ownerId!, "agent_owner_id"),
+    enabled: enabled && ownerId !== undefined,
+    staleTime: ONE_MINUTE,
+  });
+}
+
+export function providerActivityQuery(
+  ownerId: string | undefined,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: providerActivityQueryKey(ownerId ?? ""),
+    queryFn: () => fetchActivity(ownerId!, "provider_owner_id"),
+    enabled: enabled && ownerId !== undefined,
+    staleTime: ONE_MINUTE,
+  });
+}
+
+// --- Failure breakdown -------------------------------------------------------
+
+export const failureBreakdownQueryKey = (ownerId: string) =>
+  ["dashboard", ownerId, "failures"] as const;
+
+/** Three filtered counts. A group-by would need SQL, which this layer has not. */
+async function fetchFailureBreakdown(
+  ownerId: string,
+): Promise<FailureBreakdown> {
+  const supabase = browserClient();
+  const since = activityWindowStart();
+
+  const results = await Promise.all(
+    FAILURE_REASONS.map((reason) =>
+      supabase
+        .from("invocations")
+        .select("id", { count: "exact", head: true })
+        .eq("provider_owner_id", ownerId)
+        .eq("status", "failed")
+        .eq("failure_reason", reason)
+        .gte("created_at", since)
+    ),
+  );
+
+  const breakdown = {} as FailureBreakdown;
+  results.forEach((result, i) => {
+    if (result.error) throw result.error;
+    breakdown[FAILURE_REASONS[i]] = result.count ?? 0;
+  });
+
+  return breakdown;
+}
+
+export function failureBreakdownQuery(
+  ownerId: string | undefined,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: failureBreakdownQueryKey(ownerId ?? ""),
+    queryFn: () => fetchFailureBreakdown(ownerId!),
+    enabled: enabled && ownerId !== undefined,
+    staleTime: ONE_MINUTE,
+  });
+}

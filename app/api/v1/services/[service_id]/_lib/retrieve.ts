@@ -13,7 +13,7 @@ import {
   type ServiceRow,
   toOwnerService,
   toPublicService,
-} from "./serialise";
+} from "../../_lib/serialise";
 import { resolveApiActor } from "@/lib/supabase/gateway-actor";
 
 export async function GET(

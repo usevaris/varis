@@ -17,9 +17,14 @@ const { publicKeyPem } = vi.hoisted(() => {
 
 // --- In-memory database -----------------------------------------------------
 //
-// Mirrors the rules of begin_invocation and complete_invocation that the route
-// depends on: idempotency on (agent_id, idempotency_key), replay returning the
-// original row, and single terminal transition.
+// Mirrors the rules the route depends on: idempotency on
+// (agent_id, idempotency_key), replay returning the original row, single
+// terminal transition, and the ledger's hold/settle/release cycle.
+//
+// The ledger mock is deliberately simple. It is here to prove the ROUTE calls
+// the right functions in the right order with the right arguments. Whether the
+// SQL itself is correct is the pgTAP suite's job, and duplicating that logic
+// here would only test the duplicate.
 
 type Row = Record<string, unknown>;
 
@@ -28,14 +33,23 @@ const db = vi.hoisted(() => ({
   agents: [] as Row[],
   services: [] as Row[],
   invocations: [] as Row[],
+  transactions: [] as Row[],
+  /** owner_id -> available credits. */
+  balances: {} as Record<string, number>,
   rpcCalls: [] as { name: string; args: Row }[],
   fromCalls: [] as string[],
   failComplete: false,
+  failSettle: false,
+  /** Set to a reason code to make hold_invocation_credits raise. */
+  holdRaises: null as string | null,
   afterCallbacks: [] as (() => unknown)[],
   seq: 0,
 }));
 
-function rpcResult(data: unknown, error: { message: string } | null) {
+function rpcResult(
+  data: unknown,
+  error: { message: string; details?: string } | null,
+) {
   const result = { data, error };
   return {
     single: async () => result,
@@ -49,8 +63,9 @@ function beginInvocation(args: Row) {
   if (agent.revoked_at) return rpcResult(null, { message: "agent_revoked" });
   const service = db.services.find((s) => s.id === args.arg_service_id);
   if (!service) return rpcResult(null, { message: "service_not_found" });
-  if (service.status !== "published")
+  if (service.status !== "published") {
     return rpcResult(null, { message: "service_not_invocable" });
+  }
 
   const existing = db.invocations.find(
     (i) =>
@@ -58,14 +73,15 @@ function beginInvocation(args: Row) {
       i.idempotency_key === args.arg_idempotency_key,
   );
   if (existing) {
-    if (existing.service_id !== args.arg_service_id)
+    if (existing.service_id !== args.arg_service_id) {
       return rpcResult(null, { message: "idempotency_key_reuse" });
+    }
     return rpcResult({ ...existing }, null);
   }
 
   const row: Row = {
     id: `var_invk_${String(++db.seq).padStart(14, "0")}`,
-    agent_owner_id: agent.owner_id,
+    owner_id: agent.owner_id,
     agent_id: agent.id,
     service_id: service.id,
     provider_owner_id: service.owner_id,
@@ -87,8 +103,9 @@ function completeInvocation(args: Row) {
   if (db.failComplete) throw new Error("connection reset");
   const row = db.invocations.find((i) => i.id === args.arg_invocation_id);
   if (!row) return rpcResult(null, { message: "invocation_not_found" });
-  if (row.status !== "processing")
+  if (row.status !== "processing") {
     return rpcResult(null, { message: "invocation_already_completed" });
+  }
   Object.assign(row, {
     status: args.arg_status,
     failure_reason: args.arg_failure_reason ?? null,
@@ -98,6 +115,140 @@ function completeInvocation(args: Row) {
     completed_at: new Date().toISOString(),
   });
   return rpcResult({ ...row }, null);
+}
+
+// --- Ledger -----------------------------------------------------------------
+
+function checkInvocationAllowed(args: Row) {
+  const agent = db.agents.find((a) => a.id === args.arg_agent_id);
+  const service = db.services.find((s) => s.id === args.arg_service_id);
+  if (!agent) return rpcResult(null, { message: "agent_not_found" });
+  if (!service) return rpcResult(null, { message: "service_not_found" });
+
+  const price = service.price_credits as number;
+  if (price === 0) {
+    return rpcResult(
+      [{ allowed: true, reason: null, price_credits: 0, shortfall_credits: 0 }],
+      null,
+    );
+  }
+
+  const perCall = agent.per_call_credit_limit as number | null;
+  if (perCall !== null && perCall !== undefined && price > perCall) {
+    return rpcResult(
+      [{
+        allowed: false,
+        reason: "per_call_limit_exceeded",
+        price_credits: price,
+        shortfall_credits: 0,
+      }],
+      null,
+    );
+  }
+
+  const available = db.balances[agent.owner_id as string] ?? 0;
+  if (available < price) {
+    return rpcResult(
+      [{
+        allowed: false,
+        reason: "insufficient_funds",
+        price_credits: price,
+        shortfall_credits: price - available,
+      }],
+      null,
+    );
+  }
+
+  return rpcResult(
+    [{
+      allowed: true,
+      reason: null,
+      price_credits: price,
+      shortfall_credits: 0,
+    }],
+    null,
+  );
+}
+
+function holdInvocationCredits(args: Row) {
+  if (db.holdRaises) {
+    const price = db.invocations.find((i) => i.id === args.arg_invocation_id)
+      ?.price_credits as number;
+    return rpcResult(null, {
+      message: db.holdRaises,
+      details: db.holdRaises === "insufficient_funds"
+        ? String(price)
+        : undefined,
+    });
+  }
+
+  const invocation = db.invocations.find((i) =>
+    i.id === args.arg_invocation_id
+  );
+  if (!invocation) return rpcResult(null, { message: "invocation_not_found" });
+
+  const price = invocation.price_credits as number;
+  if (price === 0) return rpcResult(null, null);
+
+  const id = `var_txn_${String(++db.seq).padStart(14, "0")}`;
+  db.transactions.push({
+    id,
+    owner_id: invocation.owner_id,
+    transaction_type: "invocation",
+    credits: -price,
+    status: "hold",
+    invocation_id: invocation.id,
+  });
+  db.balances[invocation.owner_id as string] -= price;
+  return rpcResult(id, null);
+}
+
+function settleInvocation(args: Row) {
+  if (db.failSettle) throw new Error("connection reset");
+  const hold = db.transactions.find(
+    (t) =>
+      t.invocation_id === args.arg_invocation_id &&
+      t.transaction_type === "invocation",
+  );
+  if (!hold) return rpcResult([], null);
+
+  hold.status = "settled";
+
+  const invocation = db.invocations.find((i) =>
+    i.id === args.arg_invocation_id
+  );
+  const gross = -(hold.credits as number);
+  const fee = Math.floor((gross * 20) / 100);
+  const earningId = `var_txn_${String(++db.seq).padStart(14, "0")}`;
+  db.transactions.push({
+    id: earningId,
+    owner_id: invocation?.provider_owner_id,
+    transaction_type: "earning",
+    credits: gross - fee,
+    gross_credits: gross,
+    fee_credits: fee,
+    status: "settled",
+    invocation_id: args.arg_invocation_id,
+  });
+  return rpcResult([{
+    invocation_transaction_id: hold.id,
+    earning_transaction_id: earningId,
+  }], null);
+}
+
+function failInvocationCredits(args: Row) {
+  if (db.failSettle) throw new Error("connection reset");
+  const hold = db.transactions.find(
+    (t) =>
+      t.invocation_id === args.arg_invocation_id &&
+      t.transaction_type === "invocation",
+  );
+  if (!hold) return rpcResult(null, null);
+
+  hold.status = "failed";
+  // Releasing the hold returns the credits to the available pool.
+  db.balances[hold.owner_id as string] += -(hold.credits as number);
+  return rpcResult(hold.id, null);
 }
 
 function fakeAdmin() {
@@ -111,8 +262,8 @@ function fakeAdmin() {
               return {
                 async maybeSingle() {
                   if (table === "agent_credentials") {
-                    const cred = db.credentials.find(
-                      (c) => c[column] === value,
+                    const cred = db.credentials.find((c) =>
+                      c[column] === value
                     );
                     if (!cred) return { data: null, error: null };
                     const agent = db.agents.find((a) => a.id === cred.agent_id);
@@ -143,6 +294,16 @@ function fakeAdmin() {
       db.rpcCalls.push({ name, args });
       if (name === "begin_invocation") return beginInvocation(args);
       if (name === "complete_invocation") return completeInvocation(args);
+      if (name === "check_invocation_allowed") {
+        return checkInvocationAllowed(args);
+      }
+      if (name === "hold_invocation_credits") {
+        return holdInvocationCredits(args);
+      }
+      if (name === "settle_invocation") return settleInvocation(args);
+      if (name === "fail_invocation_credits") {
+        return failInvocationCredits(args);
+      }
       throw new Error(`unexpected rpc ${name}`);
     },
   };
@@ -164,21 +325,42 @@ const REVOKED_CRED_KEY = "var_ak_" + "b".repeat(40);
 const EXPIRED_CRED_KEY = "var_ak_" + "c".repeat(40);
 const REVOKED_AGENT_KEY = "var_ak_" + "d".repeat(40);
 const DEV_KEY = "var_sk_" + "e".repeat(40);
+const LIMITED_AGENT_KEY = "var_ak_" + "f".repeat(40);
 
+const CONSUMER = "var_ownr_consumer";
 const SERVICE_ID = "var_serv_00000000000001";
+const FREE_SERVICE_ID = "var_serv_00000000000002";
 const ENDPOINT = "https://provider.example.com/run";
+const PRICE = 5;
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
 function seed() {
   db.agents.push(
-    { id: "var_agnt_00000000000001", owner_id: "var_ownr_consumer", revoked_at: null },
+    {
+      id: "var_agnt_00000000000001",
+      owner_id: CONSUMER,
+      revoked_at: null,
+      per_call_credit_limit: null,
+      daily_credit_limit: null,
+    },
     {
       id: "var_agnt_00000000000002",
-      owner_id: "var_ownr_consumer",
+      owner_id: CONSUMER,
       revoked_at: "2026-09-01T00:00:00Z",
+      per_call_credit_limit: null,
+      daily_credit_limit: null,
+    },
+    {
+      id: "var_agnt_00000000000003",
+      owner_id: CONSUMER,
+      revoked_at: null,
+      // Below the service price, so every paid call trips it.
+      per_call_credit_limit: 1,
+      daily_credit_limit: null,
     },
   );
+
   const cred = (id: string, key: string, agent: string, extra: Row = {}) => ({
     id,
     agent_id: agent,
@@ -189,26 +371,44 @@ function seed() {
     last_used_at: null,
     ...extra,
   });
+
   db.credentials.push(
     cred("var_cred_00000000000001", AGENT_KEY, "var_agnt_00000000000001"),
-    cred("var_cred_00000000000002", REVOKED_CRED_KEY, "var_agnt_00000000000001", {
-      revoked_at: "2026-09-01T00:00:00Z",
-    }),
-    cred("var_cred_00000000000003", EXPIRED_CRED_KEY, "var_agnt_00000000000001", {
-      expires_at: "2026-01-01T00:00:00Z",
-    }),
-    cred("var_cred_00000000000004", REVOKED_AGENT_KEY, "var_agnt_00000000000002"),
+    cred(
+      "var_cred_00000000000002",
+      REVOKED_CRED_KEY,
+      "var_agnt_00000000000001",
+      {
+        revoked_at: "2026-09-01T00:00:00Z",
+      },
+    ),
+    cred(
+      "var_cred_00000000000003",
+      EXPIRED_CRED_KEY,
+      "var_agnt_00000000000001",
+      {
+        expires_at: "2026-01-01T00:00:00Z",
+      },
+    ),
+    cred(
+      "var_cred_00000000000004",
+      REVOKED_AGENT_KEY,
+      "var_agnt_00000000000002",
+    ),
+    cred(
+      "var_cred_00000000000005",
+      LIMITED_AGENT_KEY,
+      "var_agnt_00000000000003",
+    ),
   );
-  db.services.push({
-    id: SERVICE_ID,
-    owner_id: "var_ownr_provider",
-    status: "published",
-    endpoint_url: ENDPOINT,
-    price_credits: 5,
-    content_hash: "hash-v1",
+
+  const schemas = {
     input_schema: {
       type: "object",
-      properties: { city: { type: "string" }, email: { type: "string", format: "email" } },
+      properties: {
+        city: { type: "string" },
+        email: { type: "string", format: "email" },
+      },
       required: ["city"],
     },
     output_schema: {
@@ -216,7 +416,30 @@ function seed() {
       properties: { temp_c: { type: "number" } },
       required: ["temp_c"],
     },
-  });
+  };
+
+  db.services.push(
+    {
+      id: SERVICE_ID,
+      owner_id: "var_ownr_provider",
+      status: "published",
+      endpoint_url: ENDPOINT,
+      price_credits: PRICE,
+      content_hash: "hash-v1",
+      ...schemas,
+    },
+    {
+      id: FREE_SERVICE_ID,
+      owner_id: "var_ownr_provider",
+      status: "published",
+      endpoint_url: ENDPOINT,
+      price_credits: 0,
+      content_hash: "free-v1",
+      ...schemas,
+    },
+  );
+
+  db.balances[CONSUMER] = 1_000;
 }
 
 const fetchMock = vi.fn();
@@ -226,7 +449,9 @@ function invoke({
   idempotencyKey = "idem-1" as string | null,
   body = { service_id: SERVICE_ID, input: { city: "Lagos" } } as unknown,
 } = {}) {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
   if (key) headers.Authorization = `Bearer ${key}`;
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   return POST(
@@ -251,10 +476,14 @@ beforeEach(() => {
   db.agents = [];
   db.services = [];
   db.invocations = [];
+  db.transactions = [];
+  db.balances = {};
   db.rpcCalls = [];
   db.fromCalls = [];
   db.afterCallbacks = [];
   db.failComplete = false;
+  db.failSettle = false;
+  db.holdRaises = null;
   seed();
   clearValidatorCache();
   fetchMock.mockReset();
@@ -269,11 +498,15 @@ afterEach(() => {
 });
 
 const rpcNames = () => db.rpcCalls.map((c) => c.name);
+const txnOfType = (type: string) =>
+  db.transactions.filter((t) => t.transaction_type === type);
 
 // --- Tests ------------------------------------------------------------------
 
 describe("POST /api/v1/invoke", () => {
-  it("invokes the provider and records success", async () => {
+  // --- The happy path -------------------------------------------------------
+
+  it("invokes the provider, records success, and settles the ledger", async () => {
     providerReturns(200, { temp_c: 31 });
 
     const res = await invoke();
@@ -312,6 +545,52 @@ describe("POST /api/v1/invoke", () => {
     expect(valid).toBe(true);
   });
 
+  // The order is the whole design: nothing is charged before the row exists,
+  // nothing is called before the credits are reserved, and money is final
+  // before the row is.
+  it("runs the ledger in order: allowed, begin, hold, provider, settle, complete", async () => {
+    providerReturns(200, { temp_c: 31 });
+    await invoke();
+
+    expect(rpcNames()).toEqual([
+      "check_invocation_allowed",
+      "begin_invocation",
+      "hold_invocation_credits",
+      "settle_invocation",
+      "complete_invocation",
+    ]);
+
+    // The hold was taken before the provider was called.
+    const holdIndex = rpcNames().indexOf("hold_invocation_credits");
+    const settleIndex = rpcNames().indexOf("settle_invocation");
+    expect(holdIndex).toBeLessThan(settleIndex);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("settles the consumer charge and writes the provider earning net of fee", async () => {
+    providerReturns(200, { temp_c: 31 });
+    await invoke();
+
+    const charge = txnOfType("invocation")[0];
+    expect(charge).toMatchObject({
+      owner_id: CONSUMER,
+      credits: -PRICE,
+      status: "settled",
+      invocation_id: db.invocations[0].id,
+    });
+
+    const earning = txnOfType("earning")[0];
+    expect(earning).toMatchObject({
+      owner_id: "var_ownr_provider",
+      gross_credits: PRICE,
+      fee_credits: 1, // floor(5 * 20 / 100)
+      credits: 4,
+      status: "settled",
+    });
+
+    expect(db.balances[CONSUMER]).toBe(995);
+  });
+
   it("updates last_used_at after the response, without blocking it", async () => {
     providerReturns(200, { temp_c: 31 });
     await invoke();
@@ -322,24 +601,103 @@ describe("POST /api/v1/invoke", () => {
     expect(db.credentials[0].last_used_at).toEqual(expect.any(String));
   });
 
-  it("rejects an input schema violation without writing a row or calling the provider", async () => {
-    const res = await invoke({
-      body: { service_id: SERVICE_ID, input: { city: 42, email: "nope" } },
-    });
+  // --- Funding --------------------------------------------------------------
+
+  it("returns 402 with the shortfall and writes NOTHING when the balance is short", async () => {
+    db.balances[CONSUMER] = 2;
+
+    const res = await invoke();
     const json = await res.json();
 
-    expect(res.status).toBe(400);
-    expect(json.error.code).toBe("input_schema_violation");
-    expect(json.request_id).toMatch(/^var_req_/);
-    expect(json.invocation_id).toBeNull();
-    // ajv-formats is active: the email format is enforced, not ignored.
-    expect(json.error.details.map((d: { path: string }) => d.path)).toEqual(
-      expect.arrayContaining(["/city", "/email"]),
+    expect(res.status).toBe(402);
+    expect(json.error.code).toBe("insufficient_funds");
+    expect(json.error.shortfall_credits).toBe(3);
+    expect(json.error.funding_url).toEqual(expect.stringContaining("http"));
+
+    // The point of the pre-check: an unfundable call leaves no trace anywhere.
+    // Invocations are visible to the PROVIDER, and a consumer's empty balance
+    // has no business in a provider's service log.
+    expect(db.invocations).toHaveLength(0);
+    expect(db.transactions).toHaveLength(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(rpcNames()).toEqual(["check_invocation_allowed"]);
+  });
+
+  it("returns 403 and writes nothing when a spend limit blocks the call", async () => {
+    const res = await invoke({ key: LIMITED_AGENT_KEY });
+    const json = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(json.error.code).toBe("forbidden");
+    expect(json.error.message).toEqual(
+      expect.stringContaining("per-call limit"),
     );
 
-    expect(rpcNames()).not.toContain("begin_invocation");
     expect(db.invocations).toHaveLength(0);
+    expect(db.transactions).toHaveLength(0);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  // The pre-check holds no lock, so a concurrent call can take the credits
+  // between the two. Rare, real, and the hold is the authoritative check.
+  it("returns 402 when the hold loses a race the pre-check passed", async () => {
+    db.holdRaises = "insufficient_funds";
+
+    const res = await invoke();
+    const json = await res.json();
+
+    expect(res.status).toBe(402);
+    expect(json.error.code).toBe("insufficient_funds");
+    expect(json.error.shortfall_credits).toBe(PRICE);
+
+    // The row exists because begin_invocation already ran, and it is left
+    // processing for the sweeper: no failure_reason describes "could not fund
+    // it", and inventing one would corrupt the provider's success rate for a
+    // call the provider never saw.
+    expect(db.invocations).toHaveLength(1);
+    expect(db.invocations[0].status).toBe("processing");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(rpcNames()).not.toContain("settle_invocation");
+  });
+
+  it("charges nothing and touches no ledger function for a free service", async () => {
+    providerReturns(200, { temp_c: 31 });
+
+    const res = await invoke({
+      body: { service_id: FREE_SERVICE_ID, input: { city: "Lagos" } },
+    });
+
+    expect(res.status).toBe(200);
+    expect(db.transactions).toHaveLength(0);
+    expect(db.balances[CONSUMER]).toBe(1_000);
+    // The functions are still called; they decide to write nothing.
+    expect(rpcNames()).toContain("hold_invocation_credits");
+  });
+
+  // --- Provider failures ----------------------------------------------------
+
+  it("releases the hold and writes no earning when the provider fails", async () => {
+    providerReturns(500, { stack: "at db.query (/srv/app.js:12)" });
+
+    const res = await invoke();
+    const json = await res.json();
+
+    expect(res.status).toBe(502);
+    expect(json.error.code).toBe("provider_error");
+    expect(JSON.stringify(json)).not.toContain("db.query");
+
+    expect(rpcNames()).toContain("fail_invocation_credits");
+    expect(rpcNames()).not.toContain("settle_invocation");
+    expect(txnOfType("invocation")[0].status).toBe("failed");
+    expect(txnOfType("earning")).toHaveLength(0);
+    // The consumer gets their credits back.
+    expect(db.balances[CONSUMER]).toBe(1_000);
+
+    expect(db.invocations[0]).toMatchObject({
+      status: "failed",
+      failure_reason: "provider_error",
+      provider_status_code: 500,
+    });
   });
 
   it("records schema_violation when the provider output does not match", async () => {
@@ -350,8 +708,8 @@ describe("POST /api/v1/invoke", () => {
 
     expect(res.status).toBe(502);
     expect(json.error.code).toBe("schema_violation");
-    expect(json.invocation_id).toBe(db.invocations[0].id);
     expect(JSON.stringify(json)).not.toContain("secret_trace");
+    expect(txnOfType("earning")).toHaveLength(0);
     expect(db.invocations[0]).toMatchObject({
       status: "failed",
       failure_reason: "schema_violation",
@@ -368,27 +726,12 @@ describe("POST /api/v1/invoke", () => {
     expect(db.invocations[0].failure_reason).toBe("schema_violation");
   });
 
-  it("records provider_error on a 500 and never returns the raw body", async () => {
-    providerReturns(500, { stack: "at db.query (/srv/app.js:12)" });
-
-    const res = await invoke();
-    const json = await res.json();
-
-    expect(res.status).toBe(502);
-    expect(json.error.code).toBe("provider_error");
-    expect(json.request_id).toMatch(/^var_req_/);
-    expect(json.invocation_id).toBe(db.invocations[0].id);
-    expect(JSON.stringify(json)).not.toContain("db.query");
-    expect(db.invocations[0]).toMatchObject({
-      status: "failed",
-      failure_reason: "provider_error",
-      provider_status_code: 500,
-    });
-  });
-
   it("records timeout when the provider request aborts on the timeout signal", async () => {
     fetchMock.mockRejectedValueOnce(
-      new DOMException("The operation was aborted due to timeout", "TimeoutError"),
+      new DOMException(
+        "The operation was aborted due to timeout",
+        "TimeoutError",
+      ),
     );
 
     const res = await invoke();
@@ -403,6 +746,21 @@ describe("POST /api/v1/invoke", () => {
     });
   });
 
+  // A provider saying "I ran out of time" is a timeout however it is
+  // delivered. The distinction matters because failure reasons drive
+  // automatic reversal.
+  it.each([408, 504])(
+    "maps a provider %i to timeout, not provider_error",
+    async (status) => {
+      providerReturns(status, { error: "too slow" });
+
+      const res = await invoke();
+      expect(res.status).toBe(504);
+      expect((await res.json()).error.code).toBe("timeout");
+      expect(db.invocations[0].failure_reason).toBe("timeout");
+    },
+  );
+
   it("records provider_error on a network failure", async () => {
     fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
 
@@ -411,7 +769,9 @@ describe("POST /api/v1/invoke", () => {
     expect(db.invocations[0].failure_reason).toBe("provider_error");
   });
 
-  it("replays the recorded outcome for a repeated Idempotency-Key without calling the provider again", async () => {
+  // --- Idempotency ----------------------------------------------------------
+
+  it("replays the recorded outcome without calling the provider or the ledger again", async () => {
     providerReturns(200, { temp_c: 31 });
 
     const first = await (await invoke()).json();
@@ -427,7 +787,12 @@ describe("POST /api/v1/invoke", () => {
       status: "success",
       replayed: true,
     });
-    expect(rpcNames().filter((n) => n === "complete_invocation")).toHaveLength(1);
+
+    // The charge is not taken twice.
+    expect(txnOfType("invocation")).toHaveLength(1);
+    expect(txnOfType("earning")).toHaveLength(1);
+    expect(db.balances[CONSUMER]).toBe(995);
+    expect(rpcNames().filter((n) => n === "settle_invocation")).toHaveLength(1);
   });
 
   it("replays a recorded failure with the same error code", async () => {
@@ -454,6 +819,7 @@ describe("POST /api/v1/invoke", () => {
       service_id: SERVICE_ID,
       request_id: "req_original",
       idempotency_key: "idem-1",
+      price_credits: PRICE,
       status: "processing",
       failure_reason: null,
     });
@@ -474,85 +840,112 @@ describe("POST /api/v1/invoke", () => {
       service_id: "var_serv_someotherserv1",
       request_id: "req_original",
       idempotency_key: "idem-1",
+      price_credits: PRICE,
       status: "success",
       failure_reason: null,
     });
 
     const res = await invoke();
     expect(res.status).toBe(409);
-    expect((await res.json()).error.code).toBe("idempotency_key_reuse");
+    expect((await res.json()).error.code).toBe("conflict");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  // --- Credentials ----------------------------------------------------------
+  //
+  // Every auth failure is 401 or 403 with a code from the closed enum. The
+  // database raises a richer vocabulary (agent_revoked, credential_expired)
+  // and that stays in the logs: a caller branches on a small stable set, and
+  // an agent's response to all of these is identical anyway.
 
   it("rejects a developer API key with 403 before any lookup", async () => {
     const res = await invoke({ key: DEV_KEY });
     const json = await res.json();
 
     expect(res.status).toBe(403);
-    expect(json.error.code).toBe("developer_key_not_allowed");
+    expect(json.error.code).toBe("forbidden");
+    expect(json.error.message).toEqual(expect.stringContaining("agent key"));
     expect(json.request_id).toMatch(/^var_req_/);
     expect(db.fromCalls).toHaveLength(0);
     expect(db.rpcCalls).toHaveLength(0);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("rejects a revoked agent with 401", async () => {
-    const res = await invoke({ key: REVOKED_AGENT_KEY });
-    const json = await res.json();
-
-    expect(res.status).toBe(401);
-    expect(json.error.code).toBe("agent_revoked");
-    expect(json.request_id).toMatch(/^var_req_/);
-    expect(db.invocations).toHaveLength(0);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
   it.each([
-    ["revoked credential", REVOKED_CRED_KEY, "credential_revoked"],
-    ["expired credential", EXPIRED_CRED_KEY, "credential_expired"],
-    ["unknown agent key", "var_ak_" + "z".repeat(40), "invalid_credential"],
-    ["unknown prefix", "var_xx_" + "z".repeat(40), "invalid_credential"],
-    ["no bearer token", "", "missing_credential"],
-  ])("rejects a %s with 401", async (_label, key, code) => {
+    ["revoked agent", REVOKED_AGENT_KEY],
+    ["revoked credential", REVOKED_CRED_KEY],
+    ["expired credential", EXPIRED_CRED_KEY],
+    ["unknown agent key", "var_ak_" + "z".repeat(40)],
+    ["unknown prefix", "var_xx_" + "z".repeat(40)],
+    ["no bearer token", ""],
+  ])("rejects a %s with 401 and writes nothing", async (_label, key) => {
     const res = await invoke({ key });
     const json = await res.json();
 
     expect(res.status).toBe(401);
-    expect(json.error.code).toBe(code);
+    expect(json.error.code).toBe("unauthorized");
     expect(json.request_id).toMatch(/^var_req_/);
     expect(db.invocations).toHaveLength(0);
-    expect(db.afterCallbacks).toHaveLength(0);
+    expect(db.transactions).toHaveLength(0);
+    expect(db.rpcCalls).toHaveLength(0);
   });
+
+  // --- Request shape --------------------------------------------------------
 
   it("requires an Idempotency-Key header", async () => {
     const res = await invoke({ idempotencyKey: null });
     const json = await res.json();
 
     expect(res.status).toBe(400);
-    expect(json.error.code).toBe("idempotency_key_required");
-    expect(json.request_id).toMatch(/^var_req_/);
+    expect(json.error.code).toBe("invalid_request");
+    expect(json.error.message).toEqual(
+      expect.stringContaining("Idempotency-Key"),
+    );
     expect(db.rpcCalls).toHaveLength(0);
   });
 
   it.each([
-    ["invalid JSON", "{not json", "invalid_json"],
-    ["missing service_id", { input: {} }, "invalid_request"],
-    ["missing input", { service_id: SERVICE_ID }, "invalid_request"],
-  ])("rejects %s with 400", async (_label, body, code) => {
+    ["invalid JSON", "{not json"],
+    ["missing service_id", { input: {} }],
+    ["missing input", { service_id: SERVICE_ID }],
+  ])("rejects %s with 400", async (_label, body) => {
     const res = await invoke({ body });
     const json = await res.json();
 
     expect(res.status).toBe(400);
-    expect(json.error.code).toBe(code);
+    expect(json.error.code).toBe("invalid_request");
     expect(json.request_id).toMatch(/^var_req_/);
   });
 
+  it("rejects an input schema violation without writing a row or calling the provider", async () => {
+    const res = await invoke({
+      body: { service_id: SERVICE_ID, input: { city: 42, email: "nope" } },
+    });
+    const json = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(json.error.code).toBe("input_schema_violation");
+    expect(json.invocation_id).toBeUndefined();
+    // ajv-formats is active: the email format is enforced, not ignored.
+    expect(json.error.details.map((d: { path: string }) => d.path)).toEqual(
+      expect.arrayContaining(["/city", "/email"]),
+    );
+
+    expect(rpcNames()).not.toContain("begin_invocation");
+    expect(db.invocations).toHaveLength(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("returns 404 for an unknown service and writes no row", async () => {
-    const res = await invoke({ body: { service_id: "var_serv_missing000000", input: {} } });
+    const res = await invoke({
+      body: { service_id: "var_serv_missing000000", input: {} },
+    });
     expect(res.status).toBe(404);
-    expect((await res.json()).error.code).toBe("service_not_found");
+    expect((await res.json()).error.code).toBe("not_found");
     expect(db.invocations).toHaveLength(0);
   });
+
+  // --- Degraded paths -------------------------------------------------------
 
   it("still returns the true outcome when complete_invocation throws", async () => {
     providerReturns(200, { temp_c: 31 });
@@ -563,10 +956,31 @@ describe("POST /api/v1/invoke", () => {
 
     expect(res.status).toBe(200);
     expect(json.output).toEqual({ temp_c: 31 });
-    expect(json.invocation_id).toBe(db.invocations[0].id);
     expect(db.invocations[0].status).toBe("processing");
+    // Money settled before the row did, which is the order that matters: the
+    // provider is paid for work that was delivered even though the row is
+    // briefly inconsistent.
+    expect(txnOfType("earning")).toHaveLength(1);
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining("COMPLETE_INVOCATION FAILED"),
+      expect.anything(),
+    );
+  });
+
+  it("still returns the true outcome when the ledger settlement throws", async () => {
+    providerReturns(200, { temp_c: 31 });
+    db.failSettle = true;
+
+    const res = await invoke();
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.output).toEqual({ temp_c: 31 });
+    // The hold stays open for the sweeper. The consumer's credits are not
+    // lost, only briefly unavailable.
+    expect(txnOfType("invocation")[0].status).toBe("hold");
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining("LEDGER SETTLEMENT FAILED"),
       expect.anything(),
     );
   });

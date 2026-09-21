@@ -264,6 +264,25 @@ select is(
   'a sign-in does not disturb the projected row'
 );
 
+select is (
+  (select count(*)::integer
+   from public.transactions t
+   join public.members m on m.owner_id = t.owner_id
+   where m.user_id = '00000000-0000-0000-0000-000000000001'
+     and t.transaction_type = 'grant'),
+  1,
+  'signup writes exactly one grant'
+);
+
+select is (
+  (select b.available_credits
+   from public.balances b
+   join public.members m on m.owner_id = b.owner_id
+   where m.user_id = '00000000-0000-0000-0000-000000000001'),
+  20000::bigint,
+  'the grant shows up as available credits'
+);
+
 -- Constraints ------------------------------------------------------------------------------
 
 select throws_ok(

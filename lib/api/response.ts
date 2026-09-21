@@ -1,12 +1,17 @@
-// lib/api/response.ts
-//
 // One place that knows the wire format. Every public route returns through
 // here, so the envelope in openapi.yaml and the envelope on the wire cannot
 // drift apart.
 
 import { randomUUID } from "node:crypto";
 
-/** Mirrors the closed enum in openapi.yaml. Adding a member there adds one here. */
+/**
+ * Mirrors the closed enum in openapi.yaml. Adding a member there adds one
+ * here.
+ *
+ * A route NEVER invents a code outside this list. The SDK generates a union
+ * type from it, so an unlisted code is an unhandled case in every installed
+ * client. Specificity belongs in `message`, which callers do not parse.
+ */
 export type ErrorCode =
   | "invalid_request"
   | "input_schema_violation"
@@ -14,6 +19,8 @@ export type ErrorCode =
   | "forbidden"
   | "not_found"
   | "conflict"
+  | "invocation_in_progress"
+  | "service_not_invocable"
   | "insufficient_funds"
   | "rate_limited"
   | "provider_error"
@@ -42,12 +49,17 @@ export function apiSuccess(
     { status, headers: { "X-Varis-Request-Id": requestId } },
   );
 }
+
 export function apiError(
   status: number,
   code: ErrorCode,
   message: string,
   requestId: string,
-  options?: { details?: ErrorDetail[]; invocationId?: string },
+  options?: {
+    details?: ErrorDetail[];
+    invocationId?: string;
+    replayed?: boolean;
+  },
 ): Response {
   return Response.json(
     {
@@ -58,7 +70,33 @@ export function apiError(
       },
       request_id: requestId,
       ...(options?.invocationId ? { invocation_id: options.invocationId } : {}),
+      ...(options?.replayed ? { replayed: true } : {}),
     },
     { status, headers: { "X-Varis-Request-Id": requestId } },
+  );
+}
+
+/**
+ * The 402. Its own function because the extra fields nest INSIDE `error`,
+ * which apiError cannot express, and because this is the one error an agent is
+ * expected to recover from without a human: it says how short it is and where
+ * to top up.
+ */
+export function apiInsufficientFunds(
+  requestId: string,
+  shortfallCredits: number,
+  fundingUrl: string,
+): Response {
+  return Response.json(
+    {
+      error: {
+        code: "insufficient_funds" as const,
+        message: "The balance does not cover this call.",
+        shortfall_credits: shortfallCredits,
+        funding_url: fundingUrl,
+      },
+      request_id: requestId,
+    },
+    { status: 402, headers: { "X-Varis-Request-Id": requestId } },
   );
 }

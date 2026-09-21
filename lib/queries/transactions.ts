@@ -1,0 +1,309 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { browserClient } from "@/lib/supabase/client";
+import type {
+  FailureReason,
+  InvocationStatus,
+} from "@/lib/queries/invocations";
+
+// The ledger, read by the transactions page and by the recent-activity panel
+// on the dashboard home.
+//
+// Everything here goes through the user-scoped browser client. RLS
+// (transactions_select_own) is the only thing keeping one owner's money out of
+// another's dashboard, so nothing on this path may use the admin client.
+
+export const TRANSACTIONS_PAGE_SIZE = 25;
+
+export type TransactionType =
+  | "topup"
+  | "grant"
+  | "invocation"
+  | "earning"
+  | "payout"
+  | "transfer_in"
+  | "transfer_out"
+  | "reversal";
+
+export type TransactionStatus = "hold" | "settled" | "failed";
+
+export const TRANSACTION_TYPES: TransactionType[] = [
+  "topup",
+  "grant",
+  "invocation",
+  "earning",
+  "payout",
+  "transfer_in",
+  "transfer_out",
+  "reversal",
+];
+
+export const TRANSACTION_STATUSES: TransactionStatus[] = [
+  "hold",
+  "settled",
+  "failed",
+];
+
+/**
+ * The service embed is nullable on purpose. It is reached through the
+ * invocation, and services_select_member only exposes a service to non-owners
+ * while it is published — so a consumer reading history for a service that was
+ * since disabled gets null here, not a row. Callers fall back to a generic
+ * description rather than rendering an empty name.
+ */
+export interface TransactionRow {
+  id: string;
+  transaction_type: TransactionType;
+  credits: number;
+  gross_credits: number | null;
+  fee_credits: number | null;
+  status: TransactionStatus;
+  invocation_id: string | null;
+  parent_transaction_id: string | null;
+  reversal_reason: string | null;
+  created_at: string;
+  held_at: string | null;
+  completed_at: string | null;
+  invocation: {
+    id: string;
+    status: InvocationStatus;
+    failure_reason: FailureReason | null;
+    service: { id: string; name: string } | null;
+  } | null;
+  parent: { id: string; transaction_type: TransactionType } | null;
+}
+
+const TRANSACTION_SELECT = `
+  id, transaction_type, credits, gross_credits, fee_credits, status,
+  invocation_id, parent_transaction_id, reversal_reason,
+  created_at, held_at, completed_at,
+  invocation:invocations (
+    id, status, failure_reason,
+    service:services ( id, name )
+  ),
+  parent:transactions!parent_transaction_id (
+    id, transaction_type
+  )
+`;
+
+export interface TransactionFilters {
+  type: TransactionType | null;
+  status: TransactionStatus | null;
+}
+
+/** Where the next page starts. Keyset, so it is a row, not an offset. */
+export interface TransactionCursor {
+  created_at: string;
+  id: string;
+}
+
+export interface TransactionsPage {
+  rows: TransactionRow[];
+  hasNextPage: boolean;
+  /** Cursor for the page after this one, or null at the end of the ledger. */
+  nextCursor: TransactionCursor | null;
+}
+
+// --- Query keys --------------------------------------------------------------
+
+export const transactionsPageQueryKey = (
+  filters: TransactionFilters,
+  cursor: TransactionCursor | null,
+) =>
+  [
+    "transactions",
+    "list",
+    filters.type ?? "all",
+    filters.status ?? "all",
+    cursor?.id ?? "start",
+  ] as const;
+
+export const recentTransactionsQueryKey = ["transactions", "recent"] as const;
+
+// --- Fetchers ----------------------------------------------------------------
+
+/**
+ * KEYSET, NOT OFFSET. A user paging back through their history while their
+ * agents keep calling would otherwise see rows shift under them: every new
+ * transaction pushes the window down by one, so a row gets read twice or
+ * skipped entirely. Ordering by (created_at, id) and asking for everything
+ * strictly after the last row read is stable no matter what arrives meanwhile.
+ *
+ * created_at alone is not unique — two invocations can land in the same
+ * microsecond — so id breaks the tie and both go into the cursor.
+ */
+async function fetchTransactionsPage(
+  filters: TransactionFilters,
+  cursor: TransactionCursor | null,
+): Promise<TransactionsPage> {
+  const supabase = browserClient();
+
+  const query = supabase
+    .from("transactions")
+    .select(TRANSACTION_SELECT)
+    // One row past the page, so hasNextPage needs no count query.
+    .limit(TRANSACTIONS_PAGE_SIZE + 1);
+
+  if (filters.type) query.eq("transaction_type", filters.type);
+  if (filters.status) query.eq("status", filters.status);
+
+  if (cursor) {
+    // Values are quoted: a timestamptz carries characters PostgREST would
+    // otherwise read as filter syntax.
+    query.or(
+      `created_at.lt."${cursor.created_at}",` +
+        `and(created_at.eq."${cursor.created_at}",id.lt."${cursor.id}")`,
+    );
+  }
+
+  const { data, error } = await query
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
+
+  if (error) throw error;
+
+  const all = (data ?? []) as unknown as TransactionRow[];
+  const rows = all.slice(0, TRANSACTIONS_PAGE_SIZE);
+  const last = rows[rows.length - 1];
+
+  return {
+    rows,
+    hasNextPage: all.length > TRANSACTIONS_PAGE_SIZE,
+    nextCursor: all.length > TRANSACTIONS_PAGE_SIZE && last
+      ? { created_at: last.created_at, id: last.id }
+      : null,
+  };
+}
+
+async function fetchRecentTransactions(
+  limit: number,
+): Promise<TransactionRow[]> {
+  const supabase = browserClient();
+  const { data, error } = await supabase
+    .from("transactions")
+    .select(TRANSACTION_SELECT)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(limit);
+
+  if (error) throw error;
+  return (data ?? []) as unknown as TransactionRow[];
+}
+
+// --- Queries -----------------------------------------------------------------
+
+/**
+ * Holds settle within seconds, so the ledger is refetched on a slow poll while
+ * it is on screen. Keeping the previous page up during a fetch stops the table
+ * blanking every time the user changes a filter or turns a page.
+ */
+export function transactionsPageQuery(
+  filters: TransactionFilters,
+  cursor: TransactionCursor | null,
+) {
+  return useQuery({
+    queryKey: transactionsPageQueryKey(filters, cursor),
+    queryFn: () => fetchTransactionsPage(filters, cursor),
+    refetchInterval: 30 * 1000,
+    staleTime: 15 * 1000,
+    gcTime: 60 * 1000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function recentTransactionsQuery(limit: number) {
+  return useQuery({
+    queryKey: [...recentTransactionsQueryKey, limit] as const,
+    queryFn: () => fetchRecentTransactions(limit),
+    staleTime: 15 * 1000,
+    refetchInterval: 60 * 1000,
+  });
+}
+
+// --- Detail ------------------------------------------------------------------
+
+export const transactionDetailQueryKey = (transactionId: string) =>
+  ["transactions", transactionId, "detail"] as const;
+
+/**
+ * One row by id, for the detail panel.
+ *
+ * The panel is addressable by URL (?tx=…), and a reversal links to the row it
+ * reverses — which is usually on a different page of a keyset list. Fetching
+ * by id is what makes both work without holding the whole ledger in memory.
+ */
+async function fetchTransaction(
+  transactionId: string,
+): Promise<TransactionRow> {
+  const supabase = browserClient();
+  const { data, error } = await supabase
+    .from("transactions")
+    .select(TRANSACTION_SELECT)
+    .eq("id", transactionId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new Error("Transaction not found");
+  return data as unknown as TransactionRow;
+}
+
+/** A settled row never changes again, so this only polls while it is a hold. */
+export function transactionDetailQuery(transactionId: string | null) {
+  return useQuery({
+    queryKey: transactionDetailQueryKey(transactionId ?? ""),
+    queryFn: () => fetchTransaction(transactionId!),
+    enabled: transactionId !== null,
+    staleTime: 15 * 1000,
+    gcTime: 60 * 1000,
+    refetchInterval: (query) =>
+      query.state.data?.status === "hold" ? 5 * 1000 : false,
+  });
+}
+
+// --- Presentation ------------------------------------------------------------
+
+export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
+  topup: "Top-up",
+  grant: "Grant",
+  invocation: "Service call",
+  earning: "Earning",
+  payout: "Payout",
+  transfer_in: "Transfer in",
+  transfer_out: "Transfer out",
+  reversal: "Reversal",
+};
+
+/**
+ * What the row says it is, in words a user recognises.
+ *
+ * A reversal reads differently depending on which side it undoes: a consumer
+ * whose charge was reversed got a refund, a provider whose earning was clawed
+ * back did not. The parent row's type is the only thing that distinguishes
+ * them, which is why it is embedded.
+ */
+export function transactionDescription(row: TransactionRow): string {
+  const serviceName = row.invocation?.service?.name ?? null;
+
+  switch (row.transaction_type) {
+    case "topup":
+      return "Credits purchased";
+    case "grant":
+      return "Signup credits";
+    case "invocation":
+      return serviceName ?? "Service call";
+    case "earning":
+      return serviceName ? `Earned from ${serviceName}` : "Service earning";
+    case "payout":
+      return "Payout to bank account";
+    case "transfer_in":
+      return "Transferred in from earnings";
+    case "transfer_out":
+      return "Transferred out to credits";
+    case "reversal":
+      if (row.parent?.transaction_type === "earning") {
+        return serviceName
+          ? `Earning reversed — ${serviceName}`
+          : "Earning reversed";
+      }
+      return serviceName ? `Refund — ${serviceName}` : "Refund";
+  }
+}
