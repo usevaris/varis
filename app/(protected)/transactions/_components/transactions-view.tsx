@@ -8,7 +8,6 @@ import {
   type DataTableColumn,
 } from "@/app/_shared/components/data-table";
 import { Skeleton } from "@/app/_shared/components/skeleton";
-import { TransactionStatusBadge } from "@/app/_shared/components/transaction-status";
 import { formatDateTime } from "@/lib/format";
 import { formatSignedCredits } from "@/lib/money";
 import {

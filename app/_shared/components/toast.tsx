@@ -40,7 +40,7 @@ export function Toaster() {
       theme="system"
       toastOptions={{
         classNames: {
-          toast: "!bg-bg !text-fg !border !border-fg/10 !shadow-lg",
+          toast: "!bg-bg !text-fg !border !border-fg/10 !shadow-lg !rounded-2xl",
           description: "!text-fg/60",
         },
       }}
