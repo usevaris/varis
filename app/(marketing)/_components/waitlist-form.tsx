@@ -35,6 +35,8 @@ export function WaitlistForm({ className = "" }: { className?: string }) {
       <label htmlFor={inputId} className="sr-only">
         Email address
       </label>
+      {/* Stacked on mobile, so the field must not take `flex-1` until the
+          row direction makes that a width rather than a height. */}
       <div className="flex flex-col gap-px sm:flex-row">
         <input
           id={inputId}
@@ -44,7 +46,7 @@ export function WaitlistForm({ className = "" }: { className?: string }) {
           onChange={(e) => setEmail(e.target.value)}
           placeholder="a.lovelace@turing.com"
           autoComplete="email"
-          className="h-12 min-w-0 flex-1 border border-line bg-bg px-4 text-sm text-fg outline-none transition-colors placeholder:text-fg/40 focus:border-line-strong"
+          className="h-12 w-full min-w-0 border border-line bg-bg px-4 text-sm text-fg outline-none transition-colors placeholder:text-fg/40 focus:border-line-strong sm:flex-1"
         />
         <button
           type="submit"

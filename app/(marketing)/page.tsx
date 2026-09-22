@@ -203,7 +203,7 @@ function Waitlist() {
         </h2>
         <p className="mt-6 max-w-md text-[15px] leading-relaxed text-fg/65">
           We are taking on the first providers by hand. Leave an address and
-          we'll ping you when it's live.
+          we&rsquo;ll ping you when it&rsquo;s live.
         </p>
         <WaitlistForm className="mt-10 w-full max-w-md text-left" />
         <p className="mt-3 font-mono text-[11px] tracking-wide text-fg/40">
