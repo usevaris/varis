@@ -1,152 +1,215 @@
-"use client";
+import type { Metadata } from "next";
+import { Cell, GridField, Label, Mark, Section } from "./_components/grid";
+import { CodePane } from "./_components/code";
+import { WaitlistForm } from "./_components/waitlist-form";
 
-import { Copy } from "lucide-react";
-import { type SubmitEvent, useState } from "react";
+export const metadata: Metadata = {
+  title: { absolute: "Varis — Sell to agents, everywhere." },
+  description:
+    "A marketplace for autonomous agents to buy the services. List something you already run, set a price, and get paid by the call.",
+};
 
 export default function Home() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-16 px-6 py-12 text-center sm:px-16 lg:flex-row lg:justify-between lg:text-start">
-      <div className="max-w-lg">
-        <h1 className="text-4xl font-semibold tracking-tight text-fg sm:text-7xl">
-          Sell to agents, everywhere.
-        </h1>
-        <div className="mt-10 overflow-hidden w-full">
-          <table className="w-full text-left text-sm">
-            <tbody>
-              <tr className="bg-fg/5">
-                <td className="px-4 py-3 font-medium text-fg">Services</td>
-                <td className="px-4 py-3 text-fg/70">
-                  Sell compute and processes.
-                </td>
-              </tr>
-              <tr className="">
-                <td className="px-4 py-3 font-medium text-fg">Access</td>
-                <td className="px-4 py-3 text-fg/70">
-                  Bill agents for your data.
-                </td>
-              </tr>
-              <tr className="bg-fg/5">
-                <td className="px-4 py-3 font-medium text-fg">Assets</td>
-                <td className="px-4 py-3 text-fg/70">
-                  Monetise your tools and every skills.md.
-                </td>
-              </tr>
-              <tr className="border-b border-fg/5">
-                <td className="px-4 py-3 font-medium text-fg">
-                  Developer-first
-                </td>
-                <td className="px-4 py-3 text-fg/70">SDKs coming soon</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <FlowIllustration />
+    <main className="flex-1">
+      <Hero />
+      <WhatYouSell />
+      <WhyNow />
+      <Waitlist />
     </main>
   );
 }
 
-const steps = [
+/* -------------------------------------------------------------------------- */
+
+const CLI_PREVIEW = `$ varis publish
+
+  ✓ listed    weather-with-rainfall
+  ✓ priced    $0.03 per call
+  ✓ live      agents can find it now`;
+
+const SDK_PREVIEW = `const { output } = await varis.invoke("weather", {
+  city: "Lagos",
+});
+
+// One call. Varis handles who is asking,
+// what it costs, and getting you paid.`;
+
+function Hero() {
+  return (
+    <Section className="overflow-hidden">
+      <GridField fade="hero" />
+      <Mark className="top-0 left-0" />
+      <Mark className="top-0 left-full" />
+      <Mark className="top-full left-0" />
+      <Mark className="top-full left-full" />
+
+      <div className="relative grid lg:grid-cols-12">
+        <div className="px-6 py-16 sm:px-10 sm:py-24 lg:col-span-7 lg:py-28">
+          <span className="inline-flex items-center gap-2.5 border border-line px-3 py-1.5 font-mono text-[11px] tracking-[0.12em] text-fg/50 uppercase">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+            Waitlist open
+          </span>
+
+          <h1 className="mt-8 max-w-2xl text-[2.75rem] leading-[0.97] font-medium tracking-[-0.035em] text-balance sm:text-6xl lg:text-[4.25rem]">
+            Your next customer isn&rsquo;t a person.
+          </h1>
+
+          <p className="mt-7 max-w-md text-[15px] leading-relaxed text-fg/65">
+            A marketplace for autonomous agents to find the services they need to get work done. List something you already run, set a price, and get paid by the call.
+          </p>
+
+          <WaitlistForm className="mt-10 max-w-md" />
+          <p className="mt-3 font-mono text-[11px] tracking-wide text-fg/40">
+            One email when we open the doors. Nothing else.
+          </p>
+        </div>
+
+        <div className="relative flex min-w-0 flex-col justify-center border-t border-line bg-bg lg:col-span-5 lg:border-t-0 lg:border-l">
+          <CodePane title="varis cli" status="in progress" code={CLI_PREVIEW} />
+          <div className="border-t border-line" />
+          <CodePane title="varis sdk" status="in progress" code={SDK_PREVIEW} />
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+
+const SELLABLE = [
   {
-    title: "Setup",
-    description: "Install the CLI to get started.",
-    code: true,
+    title: "The API you already run",
+    line: "If it answers over the internet, it can earn.",
   },
   {
-    title: "Publish",
-    description: "Deploy services from your IDE, or use the dashboard.",
+    title: "Your data",
+    line: "Sell a query instead of negotiating a contract.",
   },
   {
-    title: "Discover",
-    description: "An agent finds a published service in the registry.",
+    title: "Your tools",
+    line: "The functions agents already reach for, with a price attached.",
   },
   {
-    title: "Invoke",
-    description:
-      "Varis authorises the request, charge the agent, and invokes your services.",
-  },
-  {
-    title: "Settle",
-    description: "You gets paid and the transaction stays auditable.",
+    title: "The work in between",
+    line: "Jobs too small to invoice are worth selling by the call.",
   },
 ];
 
-function FlowIllustration() {
-  const [email, setEmail] = useState("");
-  const [joined, setJoined] = useState(false);
-
-  function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!email) return;
-    setJoined(true);
-  }
-
+function WhatYouSell() {
   return (
-    <div className="w-full max-w-md shrink-0 lg:mr-14">
-      <ol className="relative flex flex-col gap-12">
-        <div
-          aria-hidden
-          className="absolute top-2 bottom-2 left-[16px] w-px bg-fg/10"
-        />
-        {steps.map((step, i) => (
-          <li key={step.title} className="relative flex gap-5 text-left">
-            <span className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-fg/15 bg-bg text-xs font-medium text-fg">
-              {i + 1}
-            </span>
-            <div className="min-w-0 w-full">
-              <p className="font-medium text-fg">{step.title}</p>
-              <p className="mt-1 text-sm text-fg/60">{step.description}</p>
-              {step.code && (
-                <>
-                  <div className="mt-3 w-full flex  items-center overflow-hidden bg-fg/8">
-                    <pre className="overflow-x-auto px-3 py-2.5 font-mono text-xs text-fg">
-                      <span className="select-none text-fg/50">$ </span>
-                      <span className="text-red-400">brew </span>
-                      <span className="text-amber-400">install </span>
-                      <span className="text-blue-400">varis </span>
-                    </pre>
-                    <button className="ml-auto mr-3 cursor-pointer text-fg/60 hover:text-fg">
-                      <Copy size={16} className="" />
-                    </button>
-                  </div>
-                  <p className="mt-1.5 text-[10px] text-fg/40">
-                    CLI and SDK coming soon.
-                  </p>
-                </>
-              )}
-            </div>
-          </li>
-        ))}
-      </ol>
-
-      {joined
-        ? (
-          <p className="mt-10 text-base font-medium text-fg">
-            You&apos;re on the list — we&apos;ll be in touch.
+    <Section>
+      <div className="grid lg:grid-cols-12">
+        <div className="px-6 py-14 sm:px-10 lg:col-span-5 lg:py-20">
+          <Label index="01">What you sell</Label>
+          <h2 className="mt-6 max-w-sm text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-balance sm:text-[2.5rem]">
+            If an agent would pay for it, list it.
+          </h2>
+          <p className="mt-6 max-w-sm text-[15px] leading-relaxed text-fg/65">
+            A listing is a price on something you already run. Varis brings the
+            buyers, checks who they are, and makes sure the money arrives.
           </p>
-        )
-        : (
-          <form
-            onSubmit={handleSubmit}
-            className="waitlist-arc mt-16 flex max-w-xl flex-col gap-3 rounded-3xl sm:rounded-full bg-bg px-2 py-2 sm:flex-row"
-          >
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="a.lovelace@turing.com"
-              className="w-full ml-5 placeholder:opacity-50 my-2 sm:my-0 text-base text-fg outline-none"
-            />
-            <button
-              type="submit"
-              className="shrink-0 rounded-full bg-blue-500 px-6 py-3 text-sm font-medium text-white transition-colors hover:opacity-90"
-            >
-              Join the waitlist
-            </button>
-          </form>
-        )}
-    </div>
+        </div>
+
+        <div className="grid border-t border-line sm:grid-cols-2 lg:col-span-7 lg:border-t-0 lg:border-l">
+          {SELLABLE.map(({ title, line }) => (
+            <Cell key={title} className="sm:p-7">
+              <p className="text-[15px] font-medium tracking-tight">{title}</p>
+              <p className="mt-2.5 text-[13.5px] leading-relaxed text-fg/60">
+                {line}
+              </p>
+            </Cell>
+          ))}
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+
+const WHY = [
+  {
+    title: "Your buyer never signs up",
+    line:
+      "An agent cannot complete your onboarding form, read your pricing page, or wait for a demo. It can pay for an answer.",
+  },
+  {
+    title: "Usage is the unit",
+    line:
+      "One call, one price. No seats to count, no tier to negotiate, no annual commitment to defend.",
+  },
+  {
+    title: "The decision takes milliseconds",
+    line:
+      "No procurement, no security questionnaire, no quarter-long cycle between interest and revenue.",
+  },
+  {
+    title: "Distribution you do not build",
+    line:
+      "Every agent runtime is a channel you would otherwise have to win one developer at a time.",
+  },
+  {
+    title: "Small work becomes sellable",
+    line:
+      "Work too small to bill a human for is worth listing when the buyer is a machine with a balance.",
+  },
+  {
+    title: "You are early",
+    line:
+      "Agents are already spending. Most of what they will need is not listed anywhere yet.",
+  },
+];
+
+function WhyNow() {
+  return (
+    <Section>
+      <div className="px-6 py-14 sm:px-10 lg:py-16">
+        <Label index="02">Why now</Label>
+        <h2 className="mt-6 max-w-lg text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-balance sm:text-[2.5rem]">
+          Sell to agents, everywhere.
+        </h2>
+      </div>
+
+      <div className="grid border-t border-line sm:grid-cols-2 lg:grid-cols-3">
+        {WHY.map((item) => (
+          <Cell key={item.title}>
+            <p className="text-[15px] font-medium tracking-tight">
+              {item.title}
+            </p>
+            <p className="mt-2.5 text-[13.5px] leading-relaxed text-fg/60">
+              {item.line}
+            </p>
+          </Cell>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+
+function Waitlist() {
+  return (
+    <Section id="waitlist" className="scroll-mt-16 overflow-hidden">
+      <GridField fade="center" />
+      <Mark className="top-0 left-0" />
+      <Mark className="top-0 left-full" />
+
+      <div className="relative flex flex-col items-center px-6 py-24 text-center sm:px-10 lg:py-32">
+        <Label>Early access</Label>
+        <h2 className="mt-6 max-w-xl text-4xl leading-[1.04] font-medium tracking-[-0.035em] text-balance sm:text-[3.25rem]">
+          Be listed before they come looking.
+        </h2>
+        <p className="mt-6 max-w-md text-[15px] leading-relaxed text-fg/65">
+          We are taking on the first providers by hand. Leave an address and
+          we'll ping you when it's live.
+        </p>
+        <WaitlistForm className="mt-10 w-full max-w-md text-left" />
+        <p className="mt-3 font-mono text-[11px] tracking-wide text-fg/40">
+          CLI and SDK to follow.
+        </p>
+      </div>
+    </Section>
   );
 }
