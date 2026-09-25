@@ -112,7 +112,7 @@ export async function POST(request: Request) {
 
   // 2. Authenticate ---------------------------------------------------------
 
-  const auth = await requireAgentActor(request.headers.get("authorization"));
+  const auth = await requireAgentActor(request.headers);
   if (!auth.ok) {
     const code = auth.status === 403
       ? "forbidden"

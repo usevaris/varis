@@ -324,7 +324,10 @@ const AGENT_KEY = "var_ak_" + "a".repeat(40);
 const REVOKED_CRED_KEY = "var_ak_" + "b".repeat(40);
 const EXPIRED_CRED_KEY = "var_ak_" + "c".repeat(40);
 const REVOKED_AGENT_KEY = "var_ak_" + "d".repeat(40);
-const DEV_KEY = "var_sk_" + "e".repeat(40);
+// A developer signs in, so what reaches the gateway is a Supabase access
+// token rather than a key. Never verified here: its JWT shape is enough for
+// the route to refuse it, before any lookup.
+const DEV_ACCESS_TOKEN = "eyJhbGci.eyJzdWIi.c2lnbmF0dXJl";
 const LIMITED_AGENT_KEY = "var_ak_" + "f".repeat(40);
 
 const CONSUMER = "var_ownr_consumer";
@@ -858,8 +861,8 @@ describe("POST /api/v1/invoke", () => {
   // and that stays in the logs: a caller branches on a small stable set, and
   // an agent's response to all of these is identical anyway.
 
-  it("rejects a developer API key with 403 before any lookup", async () => {
-    const res = await invoke({ key: DEV_KEY });
+  it("rejects a developer access token with 403 before any lookup", async () => {
+    const res = await invoke({ key: DEV_ACCESS_TOKEN });
     const json = await res.json();
 
     expect(res.status).toBe(403);
@@ -877,6 +880,7 @@ describe("POST /api/v1/invoke", () => {
     ["expired credential", EXPIRED_CRED_KEY],
     ["unknown agent key", "var_ak_" + "z".repeat(40)],
     ["unknown prefix", "var_xx_" + "z".repeat(40)],
+    ["retired developer key", "var_sk_" + "e".repeat(40)],
     ["no bearer token", ""],
   ])("rejects a %s with 401 and writes nothing", async (_label, key) => {
     const res = await invoke({ key });

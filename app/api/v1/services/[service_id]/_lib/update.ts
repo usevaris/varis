@@ -26,7 +26,10 @@ import {
   type ServiceRow,
   toOwnerService,
 } from "../../_lib/serialise";
-import { requireDeveloperActor, SCOPES } from "@/lib/supabase/gateway-actor";
+import {
+  PERMISSIONS,
+  requireDeveloperActor,
+} from "@/lib/supabase/gateway-actor";
 
 /** Mirrors ServiceUpdate in openapi.yaml. Every field optional. */
 type UpdateBody = Record<string, unknown>;
@@ -50,10 +53,9 @@ export async function PATCH(
 ) {
   const requestId = newRequestId();
 
-  const auth = await requireDeveloperActor(
-    request.headers.get("authorization"),
-    [SCOPES.servicesWrite],
-  );
+  const auth = await requireDeveloperActor(request.headers, [
+    PERMISSIONS.servicesWrite,
+  ]);
   if (!auth.ok) {
     const code = auth.status === 403
       ? "forbidden"

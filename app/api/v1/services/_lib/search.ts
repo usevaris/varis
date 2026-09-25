@@ -62,7 +62,7 @@ export async function GET(request: Request) {
   const requestId = newRequestId();
 
   // Either credential works, so resolve without asserting a kind.
-  const auth = await resolveApiActor(request.headers.get("authorization"));
+  const auth = await resolveApiActor(request.headers);
   if (!auth.ok) {
     const code = auth.status === 403
       ? "forbidden"

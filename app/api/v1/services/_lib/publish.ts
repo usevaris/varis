@@ -27,7 +27,10 @@ import {
   FieldErrors,
 } from "./fields";
 import { SERVICE_COLUMNS, type ServiceRow, toOwnerService } from "./serialise";
-import { requireDeveloperActor, SCOPES } from "@/lib/supabase/gateway-actor";
+import {
+  PERMISSIONS,
+  requireDeveloperActor,
+} from "@/lib/supabase/gateway-actor";
 
 /** Mirrors ServiceInput in openapi.yaml. */
 type PublishBody = Record<string, unknown>;
@@ -38,10 +41,9 @@ const DEFAULT_STATUS = "published";
 export async function POST(request: Request) {
   const requestId = newRequestId();
 
-  const auth = await requireDeveloperActor(
-    request.headers.get("authorization"),
-    [SCOPES.servicesWrite],
-  );
+  const auth = await requireDeveloperActor(request.headers, [
+    PERMISSIONS.servicesWrite,
+  ]);
   if (!auth.ok) {
     // The resolver's codes are narrower than the wire enum, so collapse them.
     const code = auth.status === 403
@@ -96,6 +98,11 @@ export async function POST(request: Request) {
     );
   }
 
+  // auth.actor.userId is the human who ran `varis publish`. It belongs on the
+  // row as created_by_user_id, the same way the dashboard stamps it, so a
+  // service can be traced to a person rather than to a workspace. Waiting on
+  // the column and on publish_service taking arg_created_by_user_id; passing
+  // an argument the function does not declare fails the whole call.
   const { data, error } = await adminClient().rpc("publish_service", {
     arg_owner_id: auth.actor.ownerId,
     arg_slug: body.slug as string,
