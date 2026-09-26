@@ -3,21 +3,16 @@
 -- Separate file because pg-delta mis-parses a dollar-quoted function body when
 -- another statement follows it in the same file.
 --
--- WHAT pg-delta DOES AND DOES NOT EMIT
+-- Supabase's default privileges grant execute to PUBLIC, anon, and
+-- authenticated whenever a function is created, including when pg-delta drops
+-- and recreates one after a signature change. A service_role-only function
+-- therefore needs both `revoke all ... from public` here and the named-role
+-- revoke in 000_grants.sql. Revoking PUBLIC alone leaves the explicit anon and
+-- authenticated grants in place.
 --
--- It emits grants, and it emits `revoke all ... from public`. It does NOT emit
--- a revoke aimed at a named role. Writing `from public, anon, authenticated`
--- here produces only the PUBLIC half.
---
--- That gap matters because Supabase's default privileges grant execute to anon
--- and authenticated explicitly when a function is created. Revoking the PUBLIC
--- pseudo-role leaves those explicit grants intact, so the function stays
--- callable from a browser session.
---
--- The named-role revokes therefore live in a hand-written migration. See
--- supabase/migrations/*_function_grants.sql. Re-run a version of that migration
--- whenever a function signature changes, because a function pg-delta drops and
--- recreates comes back with default privileges attached.
+-- The sync emits all three revokes (verified 2026-09-26, publish_service).
+-- Check the generated migration for them after any signature change; the
+-- privilege tests in service_test.sql fail if one is missing.
 
 -- These two lines do work: they revoke the PUBLIC grant and add service_role.
 revoke all on function public.create_agent(text, text, uuid, integer, integer, text[])
@@ -25,6 +20,14 @@ revoke all on function public.create_agent(text, text, uuid, integer, integer, t
 
 grant execute on function public.create_agent(text, text, uuid, integer, integer, text[])
   to service_role;
+
+revoke all on function public.publish_service(
+  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text
+) from public;
+
+grant execute on function public.publish_service(
+  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text
+) to service_role;
 
 revoke all on function private.generate_secret(text, integer) from public;
 revoke all on function private.hash_secret(text) from public;

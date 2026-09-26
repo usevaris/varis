@@ -10,7 +10,7 @@
 -- error aborts the rest of the file.
 
 begin;
-select plan(24);
+select plan(26);
 
 -- Owners and members come from handle_new_user, so the tests exercise the real
 -- signup path. Owner ids are generated and format-constrained, so they cannot
@@ -318,6 +318,25 @@ select is(
    where owner_id = (select alice from t_owner) and slug = 'draft-default'),
   '11111111-1111-1111-1111-111111111111'::uuid,
   'a browser draft defaults to the signed-in user'
+);
+
+-- Execute rights -----------------------------------------------------------------
+--
+-- publish_service trusts arg_created_by_user_id, so anyone who can call it can
+-- publish as any member. Only service_role may.
+
+select ok(
+  not has_function_privilege('anon',
+    'public.publish_service(text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text)',
+    'execute'),
+  'anon cannot execute publish_service'
+);
+
+select ok(
+  not has_function_privilege('authenticated',
+    'public.publish_service(text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text)',
+    'execute'),
+  'authenticated cannot execute publish_service'
 );
 
 select * from finish();
