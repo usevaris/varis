@@ -38,6 +38,10 @@ revoke all on function public.create_device_authorisation(text) from public;
 grant execute on function public.create_device_authorisation(text)
   to service_role;
 
+revoke all on function public.exchange_device_code(text) from public;
+
+grant execute on function public.exchange_device_code(text) to service_role;
+
 revoke all on function private.generate_user_code() from public;
 
 revoke all on function private.generate_secret(text, integer) from public;

@@ -16,6 +16,11 @@ grant execute on function
   public.revoke_developer_key(text, uuid) to service_role;
 
 revoke execute on function
+  public.exchange_device_code(text) from anon, authenticated;
+grant execute on function
+  public.exchange_device_code(text) to service_role;
+
+revoke execute on function
   public.create_device_authorisation(text) from anon, authenticated;
 grant execute on function
   public.create_device_authorisation(text) to service_role;
