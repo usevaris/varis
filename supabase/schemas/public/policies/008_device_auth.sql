@@ -2,7 +2,7 @@
 --
 -- No policies, so anon and authenticated can read and write nothing. Every
 -- access goes through route handlers and server actions on service_role: the
--- CLI endpoints under /v1/cli, the approval page at varis.my/device, and
+-- CLI endpoints under /v1/cli, the approval page at varis.my/authorisation/device, and
 -- token resolution. A browser session holding a device code hash or a token
 -- hash has no use for either, and the approval page must not let a client
 -- pick which user an approval belongs to.

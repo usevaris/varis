@@ -56,8 +56,8 @@ select has_function (
 
 insert into auth.users (id, email)
 values
-  ('00000000-0000-0000-0000-000000000001', 'consumer@test.varis.mx'),
-  ('00000000-0000-0000-0000-000000000002', 'provider@test.varis.mx');
+  ('00000000-0000-0000-0000-000000000001', 'consumer@test.varis.my'),
+  ('00000000-0000-0000-0000-000000000002', 'provider@test.varis.my');
 
 create temporary table let_fixtures as
 select

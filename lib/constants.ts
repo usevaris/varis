@@ -18,8 +18,12 @@ export const VARIS_APP_HOST = "varis.my";
 export const VARIS_APP_URL =
   process.env.VARIS_APP_URL ?? `https://${VARIS_APP_HOST}`;
 
-/** Where the CLI sends the developer to approve a sign-in (RFC 8628). */
-export const DEVICE_VERIFICATION_URL = `${VARIS_APP_URL}/device`;
+/**
+ * Where the CLI sends the developer to approve a sign-in (RFC 8628). Under
+ * /authorisation so the agent consent screen can sit beside it at
+ * /authorisation/agent.
+ */
+export const DEVICE_VERIFICATION_URL = `${VARIS_APP_URL}/authorisation/device`;
 
 /** Fixed credit rate: 500 credits is $0.05, so one credit is $0.0001. */
 export const CREDITS_PER_USD = 10_000;

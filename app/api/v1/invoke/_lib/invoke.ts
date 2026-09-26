@@ -41,11 +41,12 @@ import {
   replayResponse,
 } from "./errors";
 import { callProvider } from "./provider";
+import { VARIS_APP_URL } from "@/lib/constants";
 
 // TODO weekend 6: a short-lived signed link scoped to the owner, so an agent
 // can hand its owner a URL that needs no sign-in. Until that endpoint exists,
 // the dashboard is the honest answer.
-const FUNDING_URL = "https://varis.mx/dashboard/billing";
+const FUNDING_URL = `${VARIS_APP_URL}/dashboard/billing`;
 
 type ServiceRow = {
   id: string;

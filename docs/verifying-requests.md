@@ -53,7 +53,7 @@ to another endpoint or with a changed query.
 
 ## Get the public key
 
-Fetch `https://api.varis.mx/.well-known/varis-signing-keys` and cache the
+Fetch `https://api.varis.my/.well-known/varis-signing-keys` and cache the
 result. The response holds a list of keys, each with a `kid` that matches
 `X-Varis-Key-Id`:
 
