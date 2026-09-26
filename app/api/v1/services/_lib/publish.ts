@@ -40,6 +40,8 @@ type PublishBody = Record<string, unknown>;
 
 const DEFAULT_VERSION = "1.0.0";
 const DEFAULT_STATUS = "published";
+/** Free. Mirrors the SDK generator's default and services.price_credits. */
+const DEFAULT_PRICE_CENTS = 0;
 
 export async function POST(request: Request) {
   const requestId = newRequestId();
@@ -81,7 +83,6 @@ export async function POST(request: Request) {
   checkSchema(body.input_schema, "input_schema", errors);
   checkSchema(body.output_schema, "output_schema", errors);
   checkEndpointUrl(body.endpoint_url, errors);
-  checkPriceCents(body.price_cents, errors);
 
   // Optional, with server-side defaults. Validated only when supplied, which
   // is the same rule the PATCH handler applies to every field.
@@ -90,6 +91,11 @@ export async function POST(request: Request) {
 
   const status = "status" in body ? body.status : DEFAULT_STATUS;
   if ("status" in body) checkStatus(body.status, errors);
+
+  const priceCents = "price_cents" in body
+    ? body.price_cents
+    : DEFAULT_PRICE_CENTS;
+  if ("price_cents" in body) checkPriceCents(body.price_cents, errors);
 
   // Publishing is declarative: the body is the whole definition, so an omitted
   // method means the default, even when the stored service is POST.
@@ -128,7 +134,7 @@ export async function POST(request: Request) {
     arg_input_schema: body.input_schema as Record<string, unknown>,
     arg_output_schema: body.output_schema as Record<string, unknown>,
     arg_endpoint_url: body.endpoint_url as string,
-    arg_price_cents: body.price_cents as number,
+    arg_price_cents: priceCents as number,
     arg_version: version as string,
     arg_status: status as string,
     arg_method: method as string,
