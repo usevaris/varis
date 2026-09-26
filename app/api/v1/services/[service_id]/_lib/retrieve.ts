@@ -14,7 +14,7 @@ import {
   toOwnerService,
   toPublicService,
 } from "../../_lib/serialise";
-import { resolveApiActor } from "@/lib/supabase/gateway-actor";
+import { resolveAgentOrDeveloper } from "@/lib/supabase/gateway-actor";
 
 export async function GET(
   request: Request,
@@ -23,7 +23,7 @@ export async function GET(
   const requestId = newRequestId();
 
   // Either credential works, so resolve without asserting a kind.
-  const auth = await resolveApiActor(request.headers);
+  const auth = await resolveAgentOrDeveloper(request.headers);
   if (!auth.ok) {
     const code = auth.status === 403
       ? "forbidden"

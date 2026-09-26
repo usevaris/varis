@@ -41,9 +41,16 @@ import { adminClient } from "@/lib/supabase/admin";
  * do. A token for a user with no membership in the named owner is a 403, not
  * a 401: the credential is fine, the relationship is not.
  *
- * Routes do not call resolveApiActor directly. They call requireAgentActor or
- * requireDeveloperActor, which assert the kind and return the narrow type. A
- * route that forgets to assert cannot compile against the union.
+ * Naming: resolve... identifies the caller; require... identifies them and
+ * rejects the wrong kind, so a route gets the narrow type it needs.
+ *
+ *   requireAgent                     agent key only: the execution gateway
+ *   requireDeveloperWithMembership   device token and owner header, checked
+ *                                    against members: publishing, updating
+ *   requireStandaloneDeveloper       device token only, no owner: listing
+ *                                    owners, logging out
+ *   resolveAgentOrDeveloper          either kind: discovery, which serves
+ *                                    both and narrows on actor.kind itself
  *
  * Every agent credential type resolves through agent_credentials and returns
  * the same AgentActor, so the gateway cannot tell an API key from an OAuth
@@ -188,14 +195,14 @@ function hashSecret(secret: string): string {
   return createHash("sha256").update(secret).digest("hex");
 }
 
-function bearerToken(headers: Headers): string | null {
+function readBearerToken(headers: Headers): string | null {
   const authorization = headers.get("authorization");
   if (!authorization) return null;
   const match = /^Bearer\s+(\S+)\s*$/i.exec(authorization);
   return match ? match[1] : null;
 }
 
-function header(headers: Headers, name: string): string | null {
+function readHeader(headers: Headers, name: string): string | null {
   const value = headers.get(name)?.trim();
   return value ? value : null;
 }
@@ -207,14 +214,14 @@ function header(headers: Headers, name: string): string | null {
  * developer credential is two headers: the bearer token says who, the owner
  * identifier says for whom.
  */
-export async function resolveApiActor(
+export async function resolveAgentOrDeveloper(
   headers: Headers,
 ): Promise<ApiActorResult> {
-  const token = bearerToken(headers);
+  const token = readBearerToken(headers);
   if (!token) {
     // An owner identifier with no bearer token is a half-configured CLI rather
     // than an anonymous call, and saying so points at the fix.
-    if (header(headers, OWNER_HEADER)) {
+    if (readHeader(headers, OWNER_HEADER)) {
       return fail(
         401,
         "missing_credential",
@@ -228,18 +235,18 @@ export async function resolveApiActor(
     token.startsWith(p)
   );
   if (prefix) {
-    return resolveAgentCredential(token, prefix);
+    return resolveAgentFromKey(token, prefix);
   }
 
   if (token.startsWith(DEVICE_TOKEN_PREFIX)) {
-    return resolveDeveloper(token, header(headers, OWNER_HEADER));
+    return resolveDeveloperWithMembership(token, readHeader(headers, OWNER_HEADER));
   }
 
   // A retired var_sk_ developer key, a Supabase access token, or a typo.
   return fail(401, "invalid_credential", "Unrecognized credential.");
 }
 
-async function resolveAgentCredential(
+async function resolveAgentFromKey(
   token: string,
   prefix: string,
 ): Promise<ApiActorResult> {
@@ -273,7 +280,7 @@ async function resolveAgentCredential(
     return fail(401, "agent_revoked", "This agent has been revoked.");
   }
 
-  touchCredentialLastUsed(data.id);
+  stampAgentCredentialLastUsed(data.id);
 
   return {
     ok: true,
@@ -294,7 +301,7 @@ async function resolveAgentCredential(
  * token resolved to. Sending someone else's owner id gets the same answer as
  * sending one that does not exist.
  */
-async function resolveDeveloper(
+async function resolveDeveloperWithMembership(
   deviceToken: string,
   ownerId: string | null,
 ): Promise<ApiActorResult> {
@@ -306,11 +313,10 @@ async function resolveDeveloper(
     );
   }
 
-  const resolved = await resolveDeviceToken(deviceToken);
+  const resolved = await resolveStandaloneDeveloper(deviceToken);
   if (!resolved.ok) return resolved;
 
-  const { token } = resolved;
-  const userId = token.user_id;
+  const { userId } = resolved.developer;
 
   const { data: membership, error: membershipError } = await adminClient()
     .from("members")
@@ -344,7 +350,7 @@ async function resolveDeveloper(
     return fail(403, "insufficient_role", "This membership cannot act.");
   }
 
-  touchDeviceToken(token);
+  slideDeviceTokenExpiry(resolved.tokenRow);
 
   return {
     ok: true,
@@ -357,16 +363,31 @@ async function resolveDeveloper(
   };
 }
 
-type DeviceTokenResult = { ok: true; token: DeviceTokenRow } | ApiActorFailure;
+/** A developer identified by their device token, with no owner in play. */
+export type StandaloneDeveloper = {
+  userId: string;
+  /** The token on this request. Logout revokes exactly this one. */
+  deviceTokenId: string;
+};
+
+export type StandaloneDeveloperResult =
+  | { ok: true; developer: StandaloneDeveloper }
+  | ApiActorFailure;
 
 /**
- * Who a device token belongs to, if it is still good. Shared by the
- * owner-scoped developer path and the CLI routes that act on the person
- * alone. Does not touch the token; the caller does, once it succeeds.
+ * The developer a device token belongs to, if the token is still good:
+ * known, not revoked, not expired. No owner, no membership.
+ *
+ * Shared by resolveDeveloperWithMembership, which adds the membership check,
+ * and requireStandaloneDeveloper. Returns the token row too, for the caller
+ * to slide its expiry once the whole request is accepted.
  */
-async function resolveDeviceToken(
+async function resolveStandaloneDeveloper(
   deviceToken: string,
-): Promise<DeviceTokenResult> {
+): Promise<
+  | { ok: true; developer: StandaloneDeveloper; tokenRow: DeviceTokenRow }
+  | ApiActorFailure
+> {
   const { data: token, error } = await adminClient()
     .from("device_tokens")
     .select("id, user_id, revoked_at, expires_at, last_used_at")
@@ -404,23 +425,16 @@ async function resolveDeviceToken(
     );
   }
 
-  return { ok: true, token };
+  return {
+    ok: true,
+    developer: { userId: token.user_id, deviceTokenId: token.id },
+    tokenRow: token,
+  };
 }
 
 function isMemberRole(role: string): role is MemberRole {
   return role in ROLE_PERMISSIONS;
 }
-
-/** A developer identified by their device token, with no owner in play. */
-export type SignedInDeveloper = {
-  userId: string;
-  /** The token on this request. Logout revokes exactly this one. */
-  deviceTokenId: string;
-};
-
-export type SignedInDeveloperResult =
-  | { ok: true; developer: SignedInDeveloper }
-  | ApiActorFailure;
 
 /**
  * For CLI routes that act on the person rather than for an owner: listing the
@@ -428,12 +442,12 @@ export type SignedInDeveloperResult =
  * machine out. X-Varis-Owner-Identifier is ignored.
  *
  * Accepts only a device token. An agent key is a 403, the same answer
- * requireDeveloperActor gives it.
+ * requireDeveloperWithMembership gives it.
  */
-export async function requireSignedInDeveloper(
+export async function requireStandaloneDeveloper(
   headers: Headers,
-): Promise<SignedInDeveloperResult> {
-  const token = bearerToken(headers);
+): Promise<StandaloneDeveloperResult> {
+  const token = readBearerToken(headers);
   if (!token) {
     return fail(
       401,
@@ -454,30 +468,24 @@ export async function requireSignedInDeveloper(
     return fail(401, "invalid_credential", "Unrecognized credential.");
   }
 
-  const resolved = await resolveDeviceToken(token);
+  const resolved = await resolveStandaloneDeveloper(token);
   if (!resolved.ok) return resolved;
 
-  touchDeviceToken(resolved.token);
+  slideDeviceTokenExpiry(resolved.tokenRow);
 
-  return {
-    ok: true,
-    developer: {
-      userId: resolved.token.user_id,
-      deviceTokenId: resolved.token.id,
-    },
-  };
+  return { ok: true, developer: resolved.developer };
 }
 
 /**
  * Resolves an agent key for the execution gateway. A device token here is a
  * 403: the credential may be valid, it is not permitted for this operation.
  */
-export async function requireAgentActor(
+export async function requireAgent(
   headers: Headers,
 ): Promise<AgentActorResult> {
   // Answered from the prefix, before the resolver runs, so a device token
   // costs no lookup on an endpoint it can never use.
-  const token = bearerToken(headers);
+  const token = readBearerToken(headers);
   if (token?.startsWith(DEVICE_TOKEN_PREFIX)) {
     return fail(
       403,
@@ -486,7 +494,7 @@ export async function requireAgentActor(
     );
   }
 
-  const result = await resolveApiActor(headers);
+  const result = await resolveAgentOrDeveloper(headers);
   if (!result.ok) return result;
 
   if (result.actor.kind !== "agent") {
@@ -507,11 +515,11 @@ export async function requireAgentActor(
  * Pass every permission the operation needs. All must be present; there is no
  * partial success.
  */
-export async function requireDeveloperActor(
+export async function requireDeveloperWithMembership(
   headers: Headers,
   requiredPermissions: Permission[],
 ): Promise<DeveloperActorResult> {
-  const result = await resolveApiActor(headers);
+  const result = await resolveAgentOrDeveloper(headers);
   if (!result.ok) return result;
 
   if (result.actor.kind !== "developer") {
@@ -544,7 +552,7 @@ export async function requireDeveloperActor(
  * failed write is logged and never fails the request. The worst case is a
  * token that expires a day earlier than it would have.
  */
-function touchDeviceToken(token: DeviceTokenRow) {
+function slideDeviceTokenExpiry(token: DeviceTokenRow) {
   const lastUsed = token.last_used_at ? Date.parse(token.last_used_at) : 0;
   if (Date.now() - lastUsed < DEVICE_TOKEN_TOUCH_INTERVAL_MS) return;
 
@@ -575,7 +583,7 @@ function touchDeviceToken(token: DeviceTokenRow) {
  * Runs after the response is sent. A failed write is logged and never fails
  * the request.
  */
-function touchCredentialLastUsed(credentialId: string) {
+function stampAgentCredentialLastUsed(credentialId: string) {
   after(async () => {
     try {
       const { error } = await adminClient()

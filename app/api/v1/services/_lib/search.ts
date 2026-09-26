@@ -7,7 +7,7 @@
 import { adminClient } from "@/lib/supabase/admin";
 import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
 import { centsToCredits, creditsToCents } from "@/lib/money";
-import { resolveApiActor } from "@/lib/supabase/gateway-actor";
+import { resolveAgentOrDeveloper } from "@/lib/supabase/gateway-actor";
 import { VARIS_API_BASE_URL } from "@/lib/constants";
 
 const DEFAULT_LIMIT = 20;
@@ -62,7 +62,7 @@ export async function GET(request: Request) {
   const requestId = newRequestId();
 
   // Either credential works, so resolve without asserting a kind.
-  const auth = await resolveApiActor(request.headers);
+  const auth = await resolveAgentOrDeveloper(request.headers);
   if (!auth.ok) {
     const code = auth.status === 403
       ? "forbidden"

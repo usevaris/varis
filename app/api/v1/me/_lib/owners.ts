@@ -12,7 +12,7 @@
 
 import { adminClient } from "@/lib/supabase/admin";
 import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
-import { requireSignedInDeveloper } from "@/lib/supabase/gateway-actor";
+import { requireStandaloneDeveloper } from "@/lib/supabase/gateway-actor";
 
 type MembershipRow = {
   role: string;
@@ -22,7 +22,7 @@ type MembershipRow = {
 export async function GET(request: Request) {
   const requestId = newRequestId();
 
-  const auth = await requireSignedInDeveloper(request.headers);
+  const auth = await requireStandaloneDeveloper(request.headers);
   if (!auth.ok) {
     const code = auth.status === 403
       ? "forbidden"

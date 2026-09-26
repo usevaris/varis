@@ -32,7 +32,7 @@ import { SERVICE_COLUMNS, type ServiceRow, toOwnerService } from "./serialise";
 import { DEFAULT_SERVICE_METHOD } from "@/lib/schema/flat-input";
 import {
   PERMISSIONS,
-  requireDeveloperActor,
+  requireDeveloperWithMembership,
 } from "@/lib/supabase/gateway-actor";
 
 /** Mirrors ServiceInput in openapi.yaml. */
@@ -44,7 +44,7 @@ const DEFAULT_STATUS = "published";
 export async function POST(request: Request) {
   const requestId = newRequestId();
 
-  const auth = await requireDeveloperActor(request.headers, [
+  const auth = await requireDeveloperWithMembership(request.headers, [
     PERMISSIONS.servicesWrite,
   ]);
   if (!auth.ok) {

@@ -5,7 +5,7 @@ import { normaliseUserCode } from "@/lib/auth/user-code";
 import {
   decideDeviceRequest,
   type DeviceRequest,
-} from "./_lib/device-request";
+} from "@/lib/auth/device-request";
 
 export type DecideResult =
   | DeviceRequest

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { normaliseUserCode } from "@/lib/auth/user-code";
-import { findDeviceRequest } from "./_lib/device-request";
+import { findDeviceRequest } from "@/lib/auth/device-request";
 import { DeviceApproval } from "./_components/device-approval";
 
 export const metadata: Metadata = { title: "Approve CLI sign-in · Varis" };

@@ -9,7 +9,7 @@ const fake = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/supabase/gateway-actor", () => ({
-  requireSignedInDeveloper: async () => fake.auth,
+  requireStandaloneDeveloper: async () => fake.auth,
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({

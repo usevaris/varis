@@ -56,9 +56,9 @@ vi.mock("next/server", () => ({
 
 import {
   PERMISSIONS,
-  requireAgentActor,
-  requireDeveloperActor,
-  requireSignedInDeveloper,
+  requireAgent,
+  requireDeveloperWithMembership,
+  requireStandaloneDeveloper,
 } from "@/lib/supabase/gateway-actor";
 
 const TOKEN = "var_dt_" + "a".repeat(40);
@@ -90,7 +90,7 @@ function deviceToken(overrides: Row = {}) {
 }
 
 const develop = (h = headers()) =>
-  requireDeveloperActor(h, [PERMISSIONS.servicesWrite]);
+  requireDeveloperWithMembership(h, [PERMISSIONS.servicesWrite]);
 
 async function runAfter() {
   for (const cb of db.afterCallbacks) await cb();
@@ -103,7 +103,7 @@ beforeEach(() => {
   db.afterCallbacks = [];
 });
 
-describe("requireDeveloperActor with a device token", () => {
+describe("requireDeveloperWithMembership with a device token", () => {
   it("resolves a valid token to the user and owner", async () => {
     const result = await develop();
     expect(result).toEqual({
@@ -214,9 +214,9 @@ describe("sliding expiry", () => {
   });
 });
 
-describe("requireAgentActor", () => {
+describe("requireAgent", () => {
   it("refuses a device token with 403 before any lookup", async () => {
-    const result = await requireAgentActor(headers());
+    const result = await requireAgent(headers());
     expect(result).toMatchObject({
       ok: false,
       status: 403,
@@ -226,9 +226,9 @@ describe("requireAgentActor", () => {
   });
 });
 
-describe("requireSignedInDeveloper", () => {
+describe("requireStandaloneDeveloper", () => {
   it("resolves a device token with no owner header", async () => {
-    const result = await requireSignedInDeveloper(headers({ owner: null }));
+    const result = await requireStandaloneDeveloper(headers({ owner: null }));
     expect(result).toEqual({
       ok: true,
       developer: { userId: USER_ID, deviceTokenId: "var_dvtk_aaaaaaaaaaaaaa" },
@@ -236,14 +236,14 @@ describe("requireSignedInDeveloper", () => {
   });
 
   it("slides the expiry like any other use", async () => {
-    await requireSignedInDeveloper(headers({ owner: null }));
+    await requireStandaloneDeveloper(headers({ owner: null }));
     await runAfter();
     expect(db.updates).toHaveLength(1);
   });
 
   it("rejects a revoked token", async () => {
     db.deviceTokens = [deviceToken({ revoked_at: new Date().toISOString() })];
-    expect(await requireSignedInDeveloper(headers())).toMatchObject({
+    expect(await requireStandaloneDeveloper(headers())).toMatchObject({
       ok: false,
       status: 401,
       code: "credential_revoked",
@@ -251,7 +251,7 @@ describe("requireSignedInDeveloper", () => {
   });
 
   it("refuses an agent key with 403 before any lookup", async () => {
-    const result = await requireSignedInDeveloper(
+    const result = await requireStandaloneDeveloper(
       headers({ token: "var_ak_" + "a".repeat(40) }),
     );
     expect(result).toMatchObject({
@@ -262,10 +262,10 @@ describe("requireSignedInDeveloper", () => {
   });
 
   it("rejects a missing or unrecognised token", async () => {
-    expect(await requireSignedInDeveloper(headers({ token: null })))
+    expect(await requireStandaloneDeveloper(headers({ token: null })))
       .toMatchObject({ ok: false, status: 401, code: "missing_credential" });
     expect(
-      await requireSignedInDeveloper(
+      await requireStandaloneDeveloper(
         headers({ token: "eyJhbGci.eyJzdWIi.c2lnbmF0dXJl" }),
       ),
     ).toMatchObject({ ok: false, status: 401, code: "invalid_credential" });

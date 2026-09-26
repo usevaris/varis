@@ -6,7 +6,7 @@ import { CircleCheck, CircleX, Clock, Terminal, TriangleAlert } from "lucide-rea
 import { Button } from "@/app/_shared/components/button";
 import { TextField } from "@/app/_shared/components/inputs";
 import { formatUserCode } from "@/lib/auth/user-code";
-import type { DeviceRequest } from "../_lib/device-request";
+import type { DeviceRequest } from "@/lib/auth/device-request";
 import { decideDeviceAction, type DecideResult } from "../actions";
 
 function minutesAgo(iso: string): string {

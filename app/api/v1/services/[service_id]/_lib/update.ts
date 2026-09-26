@@ -30,7 +30,7 @@ import {
 } from "../../_lib/serialise";
 import {
   PERMISSIONS,
-  requireDeveloperActor,
+  requireDeveloperWithMembership,
 } from "@/lib/supabase/gateway-actor";
 
 /** Mirrors ServiceUpdate in openapi.yaml. Every field optional. */
@@ -56,7 +56,7 @@ export async function PATCH(
 ) {
   const requestId = newRequestId();
 
-  const auth = await requireDeveloperActor(request.headers, [
+  const auth = await requireDeveloperWithMembership(request.headers, [
     PERMISSIONS.servicesWrite,
   ]);
   if (!auth.ok) {

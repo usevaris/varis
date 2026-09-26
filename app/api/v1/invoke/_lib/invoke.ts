@@ -25,7 +25,7 @@
 
 import { describeErrors, validatorsFor } from "@/lib/gateway/validators";
 import { adminClient } from "@/lib/supabase/admin";
-import { requireAgentActor } from "@/lib/supabase/gateway-actor";
+import { requireAgent } from "@/lib/supabase/gateway-actor";
 import {
   apiInsufficientFunds,
   apiSuccess,
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
 
   // 2. Authenticate ---------------------------------------------------------
 
-  const auth = await requireAgentActor(request.headers);
+  const auth = await requireAgent(request.headers);
   if (!auth.ok) {
     const code = auth.status === 403
       ? "forbidden"
