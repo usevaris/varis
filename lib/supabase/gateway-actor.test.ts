@@ -58,6 +58,7 @@ import {
   PERMISSIONS,
   requireAgentActor,
   requireDeveloperActor,
+  requireSignedInDeveloper,
 } from "@/lib/supabase/gateway-actor";
 
 const TOKEN = "var_dt_" + "a".repeat(40);
@@ -222,5 +223,51 @@ describe("requireAgentActor", () => {
       code: "wrong_credential_type",
     });
     expect(db.afterCallbacks).toHaveLength(0);
+  });
+});
+
+describe("requireSignedInDeveloper", () => {
+  it("resolves a device token with no owner header", async () => {
+    const result = await requireSignedInDeveloper(headers({ owner: null }));
+    expect(result).toEqual({
+      ok: true,
+      developer: { userId: USER_ID, deviceTokenId: "var_dvtk_aaaaaaaaaaaaaa" },
+    });
+  });
+
+  it("slides the expiry like any other use", async () => {
+    await requireSignedInDeveloper(headers({ owner: null }));
+    await runAfter();
+    expect(db.updates).toHaveLength(1);
+  });
+
+  it("rejects a revoked token", async () => {
+    db.deviceTokens = [deviceToken({ revoked_at: new Date().toISOString() })];
+    expect(await requireSignedInDeveloper(headers())).toMatchObject({
+      ok: false,
+      status: 401,
+      code: "credential_revoked",
+    });
+  });
+
+  it("refuses an agent key with 403 before any lookup", async () => {
+    const result = await requireSignedInDeveloper(
+      headers({ token: "var_ak_" + "a".repeat(40) }),
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      status: 403,
+      code: "wrong_credential_type",
+    });
+  });
+
+  it("rejects a missing or unrecognised token", async () => {
+    expect(await requireSignedInDeveloper(headers({ token: null })))
+      .toMatchObject({ ok: false, status: 401, code: "missing_credential" });
+    expect(
+      await requireSignedInDeveloper(
+        headers({ token: "eyJhbGci.eyJzdWIi.c2lnbmF0dXJl" }),
+      ),
+    ).toMatchObject({ ok: false, status: 401, code: "invalid_credential" });
   });
 });

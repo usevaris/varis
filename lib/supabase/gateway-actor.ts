@@ -306,48 +306,13 @@ async function resolveDeveloper(
     );
   }
 
-  const admin = adminClient();
+  const resolved = await resolveDeviceToken(deviceToken);
+  if (!resolved.ok) return resolved;
 
-  const { data: token, error: tokenError } = await admin
-    .from("device_tokens")
-    .select("id, user_id, revoked_at, expires_at, last_used_at")
-    .eq("token_hash", hashSecret(deviceToken))
-    .maybeSingle<DeviceTokenRow>();
-
-  if (tokenError) {
-    console.error("[api] device token lookup failed", tokenError);
-    return fail(500, "internal_error", "Could not verify the credential.");
-  }
-
-  // Unknown, revoked, and expired all have the same fix, and each message
-  // names it.
-  if (!token) {
-    return fail(
-      401,
-      "invalid_credential",
-      "Unrecognized device token. Run `varis login`.",
-    );
-  }
-
-  if (token.revoked_at) {
-    return fail(
-      401,
-      "credential_revoked",
-      "This machine was signed out. Run `varis login`.",
-    );
-  }
-
-  if (Date.parse(token.expires_at) <= Date.now()) {
-    return fail(
-      401,
-      "credential_expired",
-      "This device token expired after 180 days unused. Run `varis login`.",
-    );
-  }
-
+  const { token } = resolved;
   const userId = token.user_id;
 
-  const { data: membership, error: membershipError } = await admin
+  const { data: membership, error: membershipError } = await adminClient()
     .from("members")
     .select("role")
     .eq("user_id", userId)
@@ -392,8 +357,115 @@ async function resolveDeveloper(
   };
 }
 
+type DeviceTokenResult = { ok: true; token: DeviceTokenRow } | ApiActorFailure;
+
+/**
+ * Who a device token belongs to, if it is still good. Shared by the
+ * owner-scoped developer path and the CLI routes that act on the person
+ * alone. Does not touch the token; the caller does, once it succeeds.
+ */
+async function resolveDeviceToken(
+  deviceToken: string,
+): Promise<DeviceTokenResult> {
+  const { data: token, error } = await adminClient()
+    .from("device_tokens")
+    .select("id, user_id, revoked_at, expires_at, last_used_at")
+    .eq("token_hash", hashSecret(deviceToken))
+    .maybeSingle<DeviceTokenRow>();
+
+  if (error) {
+    console.error("[api] device token lookup failed", error);
+    return fail(500, "internal_error", "Could not verify the credential.");
+  }
+
+  // Unknown, revoked, and expired all have the same fix, and each message
+  // names it.
+  if (!token) {
+    return fail(
+      401,
+      "invalid_credential",
+      "Unrecognized device token. Run `varis login`.",
+    );
+  }
+
+  if (token.revoked_at) {
+    return fail(
+      401,
+      "credential_revoked",
+      "This machine was signed out. Run `varis login`.",
+    );
+  }
+
+  if (Date.parse(token.expires_at) <= Date.now()) {
+    return fail(
+      401,
+      "credential_expired",
+      "This device token expired due to inactivity. Run `varis login`.",
+    );
+  }
+
+  return { ok: true, token };
+}
+
 function isMemberRole(role: string): role is MemberRole {
   return role in ROLE_PERMISSIONS;
+}
+
+/** A developer identified by their device token, with no owner in play. */
+export type SignedInDeveloper = {
+  userId: string;
+  /** The token on this request. Logout revokes exactly this one. */
+  deviceTokenId: string;
+};
+
+export type SignedInDeveloperResult =
+  | { ok: true; developer: SignedInDeveloper }
+  | ApiActorFailure;
+
+/**
+ * For CLI routes that act on the person rather than for an owner: listing the
+ * owners they belong to, before `varis init` has picked one, and signing this
+ * machine out. X-Varis-Owner-Identifier is ignored.
+ *
+ * Accepts only a device token. An agent key is a 403, the same answer
+ * requireDeveloperActor gives it.
+ */
+export async function requireSignedInDeveloper(
+  headers: Headers,
+): Promise<SignedInDeveloperResult> {
+  const token = bearerToken(headers);
+  if (!token) {
+    return fail(
+      401,
+      "missing_credential",
+      "A device token is required. Run `varis login`.",
+    );
+  }
+
+  if (Object.keys(AGENT_CREDENTIAL_PREFIXES).some((p) => token.startsWith(p))) {
+    return fail(
+      403,
+      "wrong_credential_type",
+      "Agent keys cannot act for a developer. Send a device token from `varis login`.",
+    );
+  }
+
+  if (!token.startsWith(DEVICE_TOKEN_PREFIX)) {
+    return fail(401, "invalid_credential", "Unrecognized credential.");
+  }
+
+  const resolved = await resolveDeviceToken(token);
+  if (!resolved.ok) return resolved;
+
+  touchDeviceToken(resolved.token);
+
+  return {
+    ok: true,
+    developer: {
+      userId: resolved.token.user_id,
+      deviceTokenId: resolved.token.id,
+    },
+  };
 }
 
 /**
@@ -410,7 +482,7 @@ export async function requireAgentActor(
     return fail(
       403,
       "wrong_credential_type",
-      "A device token cannot invoke services. Use an agent key.",
+      "A device token cannot invoke services. Use an agent.",
     );
   }
 

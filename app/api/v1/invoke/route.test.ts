@@ -906,7 +906,7 @@ describe("POST /api/v1/invoke", () => {
 
     expect(res.status).toBe(403);
     expect(json.error.code).toBe("forbidden");
-    expect(json.error.message).toEqual(expect.stringContaining("agent key"));
+    expect(json.error.message).toEqual(expect.stringContaining("agent"));
     expect(json.request_id).toMatch(/^var_req_/);
     expect(db.fromCalls).toHaveLength(0);
     expect(db.rpcCalls).toHaveLength(0);
