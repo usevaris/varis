@@ -9,6 +9,8 @@
 -- Kinds in use:
 --   ak  agent key, invokes services and spends credits, capped by agent limits
 --   sk  secret key, manages an owner's services and reads transactions
+--   dt  device token, the CLI's user token, one per signed-in machine
+--   dc  device code, the CLI's handle on a pending varis login, single use
 --
 -- Different prefixes because the blast radius differs. A leaked agent key costs
 -- at most one day's spend limit. A leaked secret key is the whole account.

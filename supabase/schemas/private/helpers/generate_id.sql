@@ -73,6 +73,8 @@ comment on function private.generate_id(text) is
 --   akey  api keys
 --   trxn  transactions
 --   ldgr  ledger entries
+--   dvau  device authorizations, the varis login handshake
+--   dvtk  device tokens, one per signed-in CLI machine
 --
 -- users are not listed. They carry the uuid from auth.users, which Supabase
 -- owns.
