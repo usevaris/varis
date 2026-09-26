@@ -68,6 +68,14 @@ const columns: DataTableColumn<ServiceListRow>[] = [
     ),
   },
   {
+    key: "method",
+    header: "Method",
+    align: "left",
+    render: (service) => (
+      <p className="font-mono text-xs text-fg/90">{service.method}</p>
+    ),
+  },
+  {
     key: "endpoint",
     header: "Endpoint",
     align: "left",
