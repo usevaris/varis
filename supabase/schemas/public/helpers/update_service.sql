@@ -28,7 +28,8 @@ create or replace function public.update_service (
   arg_endpoint_url text default null,
   arg_price_cents integer default null,
   arg_version text default null,
-  arg_status text default null
+  arg_status text default null,
+  arg_method text default null
 )
 returns table (service_id text, unchanged boolean)
 language plpgsql
@@ -99,7 +100,8 @@ begin
     let_price_credits,
     coalesce(arg_version, let_existing.version),
     coalesce(arg_status, let_existing.status),
-    let_categories
+    let_categories,
+    coalesce(arg_method, let_existing.method)
   );
 
   if let_existing.content_hash = let_content_hash then
@@ -115,6 +117,7 @@ begin
     input_schema = coalesce(arg_input_schema, s.input_schema),
     output_schema = coalesce(arg_output_schema, s.output_schema),
     endpoint_url = coalesce(arg_endpoint_url, s.endpoint_url),
+    method = coalesce(arg_method, s.method),
     price_credits = let_price_credits,
     version = coalesce(arg_version, s.version),
     status = coalesce(arg_status, s.status),
@@ -139,8 +142,8 @@ begin
 end;
 $$;
 
-revoke all on function public.update_service (text, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text) from public, anon, authenticated;
-grant execute on function public.update_service (text, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text) to service_role;
+revoke all on function public.update_service (text, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text) from public, anon, authenticated;
+grant execute on function public.update_service (text, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text) to service_role;
 
 comment on function public.update_service is
   'Partial update of one service by id, for its own owner. Null arguments mean "not supplied". No-ops when the merged content hash matches.';

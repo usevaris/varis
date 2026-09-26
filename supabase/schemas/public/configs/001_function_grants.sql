@@ -10,9 +10,13 @@
 -- revoke in 000_grants.sql. Revoking PUBLIC alone leaves the explicit anon and
 -- authenticated grants in place.
 --
--- The sync emits all three revokes (verified 2026-09-26, publish_service).
--- Check the generated migration for them after any signature change; the
--- privilege tests in service_test.sql fail if one is missing.
+-- The sync emits the named-role revokes only when the function already exists
+-- with those grants. When a signature change drops and recreates it, the
+-- default privileges re-grant anon and authenticated and the sync emits only
+-- the PUBLIC revoke (seen 2026-09-26 on publish_service and update_service).
+-- After any signature change, apply the migration, then run the sync again:
+-- the second pass sees the re-granted roles and emits their revokes. The
+-- privilege tests in service_test.sql fail until both are applied.
 
 -- These two lines do work: they revoke the PUBLIC grant and add service_role.
 revoke all on function public.create_agent(text, text, uuid, integer, integer, text[])
@@ -22,11 +26,11 @@ grant execute on function public.create_agent(text, text, uuid, integer, integer
   to service_role;
 
 revoke all on function public.publish_service(
-  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text
+  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text
 ) from public;
 
 grant execute on function public.publish_service(
-  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text
+  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text
 ) to service_role;
 
 revoke all on function private.generate_secret(text, integer) from public;

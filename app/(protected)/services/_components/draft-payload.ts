@@ -10,6 +10,7 @@ import {
   type SchemaField,
 } from "@/lib/schema/json-schema";
 import { SERVICE_TYPES, type ServiceType } from "../types";
+import { isServiceMethod, type ServiceMethod } from "@/lib/schema/flat-input";
 
 export interface SchemaState {
   fields: SchemaField[];
@@ -41,6 +42,7 @@ export interface DraftFormState {
   description: string;
   serviceType: ServiceType | "";
   endpointUrl: string;
+  method: ServiceMethod;
   priceCentsText: string;
   categorySlugs: Set<string>;
   inputSchema: SchemaState;
@@ -62,6 +64,7 @@ export function buildPayloadJson(
     description: state.description,
     service_type: state.serviceType || null,
     endpoint_url: state.endpointUrl,
+    method: state.method,
     price_cents: Number(state.priceCentsText),
     categories: Array.from(state.categorySlugs).sort(),
     input_schema: schemaStateToJson(state.inputSchema),
@@ -75,6 +78,7 @@ export interface ExtractedPayload {
   description?: string;
   serviceType?: ServiceType;
   endpointUrl?: string;
+  method?: ServiceMethod;
   priceCentsText?: string;
   categorySlugs?: Set<string>;
   inputSchema?: SchemaState;
@@ -107,6 +111,7 @@ export function extractPayload(parsed: unknown): ExtractedPayload {
   if (typeof obj.endpoint_url === "string") {
     result.endpointUrl = obj.endpoint_url;
   }
+  if (isServiceMethod(obj.method)) result.method = obj.method;
   if (
     typeof obj.price_credits === "number" && Number.isFinite(obj.price_credits)
   ) {

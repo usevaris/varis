@@ -17,6 +17,8 @@ import {
   checkCategories,
   checkDescription,
   checkEndpointUrl,
+  checkGetInput,
+  checkMethod,
   checkName,
   checkPriceCents,
   checkSchema,
@@ -27,6 +29,7 @@ import {
   FieldErrors,
 } from "./fields";
 import { SERVICE_COLUMNS, type ServiceRow, toOwnerService } from "./serialise";
+import { DEFAULT_SERVICE_METHOD } from "@/lib/schema/flat-input";
 import {
   PERMISSIONS,
   requireDeveloperActor,
@@ -88,6 +91,19 @@ export async function POST(request: Request) {
   const status = "status" in body ? body.status : DEFAULT_STATUS;
   if ("status" in body) checkStatus(body.status, errors);
 
+  // Publishing is declarative: the body is the whole definition, so an omitted
+  // method means the default, even when the stored service is POST.
+  const method = "method" in body ? body.method : DEFAULT_SERVICE_METHOD;
+  if ("method" in body) checkMethod(body.method, errors);
+
+  // Only once the schema itself is valid, so a malformed one reports once.
+  const inputSchemaValid = !errors.items.some((e) =>
+    e.path.startsWith("/input_schema")
+  );
+  if (method === "GET" && inputSchemaValid) {
+    checkGetInput(body.input_schema, errors);
+  }
+
   if (!errors.ok) {
     return apiError(
       400,
@@ -115,6 +131,7 @@ export async function POST(request: Request) {
     arg_price_cents: body.price_cents as number,
     arg_version: version as string,
     arg_status: status as string,
+    arg_method: method as string,
   });
 
   if (error) {

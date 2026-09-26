@@ -427,6 +427,7 @@ function seed() {
       owner_id: "var_ownr_provider",
       status: "published",
       endpoint_url: ENDPOINT,
+      method: "POST",
       price_credits: PRICE,
       content_hash: "hash-v1",
       ...schemas,
@@ -436,6 +437,7 @@ function seed() {
       owner_id: "var_ownr_provider",
       status: "published",
       endpoint_url: ENDPOINT,
+      method: "POST",
       price_credits: 0,
       content_hash: "free-v1",
       ...schemas,
@@ -533,19 +535,56 @@ describe("POST /api/v1/invoke", () => {
     expect(row.provider_started_at).toEqual(expect.any(String));
     expect(row.provider_completed_at).toEqual(expect.any(String));
 
-    // Signed over "timestamp.rawBody" with the Varis key.
+    // Signed over "timestamp.method.pathAndQuery.rawBody" with the Varis key.
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(ENDPOINT);
+    expect(init.method).toBe("POST");
     expect(init.body).toBe(JSON.stringify({ city: "Lagos" }));
     expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(init.headers["X-Varis-Key-Id"]).toBe("test-key");
     const valid = verify(
       null,
-      Buffer.from(`${init.headers["X-Varis-Timestamp"]}.${init.body}`),
+      Buffer.from(
+        `${init.headers["X-Varis-Timestamp"]}.POST./run.${init.body}`,
+      ),
       createPublicKey(publicKeyPem),
       Buffer.from(init.headers["X-Varis-Signature"], "base64"),
     );
     expect(valid).toBe(true);
+  });
+
+  // A GET service gets the input as a sorted query string, no body, and a
+  // signature over the path and query it was actually sent.
+  it("calls a GET service with the input in the query string", async () => {
+    db.services[0].method = "GET";
+    providerReturns(200, { temp_c: 31 });
+
+    const res = await invoke({
+      body: {
+        service_id: SERVICE_ID,
+        input: { email: "ada@example.com", city: "Port Harcourt" },
+      },
+    });
+    expect(res.status).toBe(200);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`${ENDPOINT}?city=Port+Harcourt&email=ada%40example.com`);
+    expect(init.method).toBe("GET");
+    expect(init.body).toBeUndefined();
+    expect(init.headers["Content-Type"]).toBeUndefined();
+
+    const signed = (pathAndQuery: string) =>
+      verify(
+        null,
+        Buffer.from(
+          `${init.headers["X-Varis-Timestamp"]}.GET.${pathAndQuery}.`,
+        ),
+        createPublicKey(publicKeyPem),
+        Buffer.from(init.headers["X-Varis-Signature"], "base64"),
+      );
+    expect(signed("/run?city=Port+Harcourt&email=ada%40example.com")).toBe(true);
+    // A captured request replayed with a different query does not verify.
+    expect(signed("/run?city=Abuja&email=ada%40example.com")).toBe(false);
   });
 
   // The order is the whole design: nothing is charged before the row exists,

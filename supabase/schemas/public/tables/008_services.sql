@@ -38,6 +38,11 @@ create table public.services (
   input_schema jsonb not null,
   output_schema jsonb not null,
   endpoint_url text not null,
+  -- How the gateway calls endpoint_url. Agents always POST /v1/invoke; this is
+  -- the provider-facing half. A GET carries the input as a query string, so a
+  -- GET service's input_schema must be flat. That rule is enforced at publish,
+  -- in TypeScript, because it needs a JSON Schema walk.
+  method text not null default 'GET',
   -- Integers only. Zero is a free service.
   price_credits integer not null default 0,
   -- Column only. No resolver in the MVP.
@@ -90,6 +95,13 @@ create table public.services (
   -- ships request bodies in plaintext.
   constraint services_endpoint_https
     check (endpoint_url like 'https://%'),
+  -- A GET service's input becomes the query string, so a query baked into the
+  -- endpoint would collide with it. Enforced here as well as in the API
+  -- because dashboard drafts write this column straight from the browser.
+  constraint services_endpoint_no_query
+    check (position('?' in endpoint_url) = 0 and position('#' in endpoint_url) = 0),
+  constraint services_method_valid
+    check (method in ('GET', 'POST')),
   constraint services_slug_format
     check (slug ~ '^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$')
 );

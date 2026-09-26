@@ -6,6 +6,7 @@ import type {
   ServiceType,
 } from "@/app/(protected)/services/types";
 import { EMPTY_OBJECT_SCHEMA } from "@/lib/schema/json-schema";
+import type { ServiceMethod } from "@/lib/schema/flat-input";
 import {
   type InvocationStatus,
   pageRange,
@@ -43,6 +44,7 @@ export interface ServiceDetail {
   input_schema: Record<string, unknown>;
   output_schema: Record<string, unknown>;
   endpoint_url: string;
+  method: ServiceMethod;
   price_credits: number;
   version: string;
   status: ServiceStatus;
@@ -95,7 +97,7 @@ async function fetchServiceDetail(serviceId: string): Promise<ServiceDetail> {
     .from("services")
     .select(
       `id, owner_id, slug, name, description, service_type, input_schema,
-       output_schema, endpoint_url, price_credits, version, status,
+       output_schema, endpoint_url, method, price_credits, version, status,
        published_at, created_at, updated_at,
        service_category_assignments ( category_slug )`,
     )
@@ -213,6 +215,7 @@ export interface CreateDraftServiceInput {
   description?: string;
   serviceType: ServiceType;
   endpointUrl: string;
+  method: ServiceMethod;
   priceCents: number;
   categorySlugs: string[];
   /** Whatever the user has already sketched out before the draft existed —
@@ -237,6 +240,7 @@ export function useCreateDraftService() {
           description: input.description ?? "",
           service_type: input.serviceType,
           endpoint_url: input.endpointUrl,
+          method: input.method,
           price_credits: centsToCredits(input.priceCents),
           input_schema: input.inputSchema ?? EMPTY_OBJECT_SCHEMA,
           output_schema: input.outputSchema ?? EMPTY_OBJECT_SCHEMA,
@@ -273,6 +277,7 @@ export interface UpdateServicePatch {
   description?: string;
   serviceType?: ServiceType;
   endpointUrl?: string;
+  method?: ServiceMethod;
   priceCents?: number;
   inputSchema?: Record<string, unknown>;
   outputSchema?: Record<string, unknown>;
@@ -301,6 +306,7 @@ export function useUpdateService(serviceId: string | null) {
           ...(patch.endpointUrl !== undefined && {
             endpoint_url: patch.endpointUrl,
           }),
+          ...(patch.method !== undefined && { method: patch.method }),
           ...(patch.priceCents !== undefined && {
             price_credits: centsToCredits(patch.priceCents),
           }),

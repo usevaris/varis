@@ -51,6 +51,7 @@ type ServiceRow = {
   id: string;
   status: string;
   endpoint_url: string;
+  method: "GET" | "POST";
   input_schema: unknown;
   output_schema: unknown;
   content_hash: string | null;
@@ -128,7 +129,7 @@ export async function POST(request: Request) {
   const { data: service, error: serviceError } = await admin
     .from("services")
     .select(
-      "id, status, endpoint_url, input_schema, output_schema, content_hash",
+      "id, status, endpoint_url, method, input_schema, output_schema, content_hash",
     )
     .eq("id", serviceId)
     .maybeSingle<ServiceRow>();
@@ -303,13 +304,15 @@ export async function POST(request: Request) {
       requestId,
       invocationId: invocation.id,
       endpointUrl: service.endpoint_url,
+      method: service.method,
       input,
+      inputSchema: service.input_schema,
       validateOutput: (payload) => validators.output(payload) as boolean,
       outputErrors: () => validators.output.errors,
     });
   } catch (err) {
-    // Signing failed: a gateway fault with no failure_reason that fits. The
-    // hold stays open and the sweeper releases it.
+    // Signing or query encoding failed: a gateway fault with no failure_reason
+    // that fits. The hold stays open and the sweeper releases it.
     console.error("[gateway] SIGNING FAILED, invocation left processing", {
       requestId,
       invocationId: invocation.id,

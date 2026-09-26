@@ -12,6 +12,11 @@
 // per round trip is a bad afternoon.
 
 import type { ErrorDetail } from "@/lib/api/response";
+import {
+  flatInputProblems,
+  isServiceMethod,
+  SERVICE_METHODS,
+} from "@/lib/schema/flat-input";
 
 export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const MAX_SLUG = 64;
@@ -155,6 +160,18 @@ export function checkEndpointUrl(value: unknown, errors: FieldErrors) {
   if (parsed.protocol !== "https:") {
     errors.add("/endpoint_url", "must use https");
   }
+  // The endpoint is where the gateway sends the call, not how. A GET service's
+  // input becomes the query string, so a query here would collide with it.
+  // Declare those values as input fields instead.
+  if (parsed.search !== "" || value.includes("?")) {
+    errors.add(
+      "/endpoint_url",
+      "must not include a query string. Declare query values as input_schema properties.",
+    );
+  }
+  if (parsed.hash !== "" || value.includes("#")) {
+    errors.add("/endpoint_url", "must not include a fragment");
+  }
   if (BLOCKED_HOSTS.has(parsed.hostname)) {
     errors.add(
       "/endpoint_url",
@@ -179,5 +196,22 @@ export function checkPriceCents(value: unknown, errors: FieldErrors) {
 export function checkVersion(value: unknown, errors: FieldErrors) {
   if (typeof value !== "string" || value.length === 0) {
     errors.add("/version", "must be a non-empty string");
+  }
+}
+
+export function checkMethod(value: unknown, errors: FieldErrors) {
+  if (!isServiceMethod(value)) {
+    errors.add("/method", `must be one of: ${SERVICE_METHODS.join(", ")}`);
+  }
+}
+
+/**
+ * A GET service sends its input as query parameters, so the input schema must
+ * be flat. Call only once input_schema itself has passed checkSchema, so a
+ * malformed schema reports once rather than twice.
+ */
+export function checkGetInput(inputSchema: unknown, errors: FieldErrors) {
+  for (const problem of flatInputProblems(inputSchema)) {
+    errors.add(`/input_schema${problem.path}`, problem.message);
   }
 }

@@ -221,8 +221,15 @@ select is(
   'whitespace-only metadata becomes null rather than a blank string'
 );
 
+-- Scoped to this file's users, so real accounts in a local database don't
+-- change the count.
 select is(
-  (select count(distinct owner_id)::int from public.members),
+  (select count(distinct owner_id)::int from public.members
+   where user_id in (
+     '11111111-1111-1111-1111-111111111111',
+     '22222222-2222-2222-2222-222222222222',
+     '33333333-3333-3333-3333-333333333333'
+   )),
   3,
   'three signups produce three separate owners'
 );

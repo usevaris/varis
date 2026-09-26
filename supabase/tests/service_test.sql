@@ -10,7 +10,7 @@
 -- error aborts the rest of the file.
 
 begin;
-select plan(26);
+select plan(34);
 
 -- Owners and members come from handle_new_user, so the tests exercise the real
 -- signup path. Owner ids are generated and format-constrained, so they cannot
@@ -327,16 +327,100 @@ select is(
 
 select ok(
   not has_function_privilege('anon',
-    'public.publish_service(text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text)',
+    'public.publish_service(text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text)',
     'execute'),
   'anon cannot execute publish_service'
 );
 
 select ok(
   not has_function_privilege('authenticated',
-    'public.publish_service(text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text)',
+    'public.publish_service(text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text)',
     'execute'),
   'authenticated cannot execute publish_service'
+);
+
+select ok(
+  not has_function_privilege('anon',
+    'public.update_service(text, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text)',
+    'execute'),
+  'anon cannot execute update_service'
+);
+
+select ok(
+  not has_function_privilege('authenticated',
+    'public.update_service(text, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text)',
+    'execute'),
+  'authenticated cannot execute update_service'
+);
+
+-- Method ---------------------------------------------------------------------------
+--
+-- How the gateway calls the provider. Defaults to GET, and it is part of the
+-- content hash because switching it changes what the provider receives.
+
+select is(
+  (select method from public.services
+   where owner_id = (select alice from t_owner) and slug = 'weather-lookup'),
+  'GET',
+  'a service published without a method is GET'
+);
+
+select public.publish_service(
+  (select alice from t_owner), '11111111-1111-1111-1111-111111111111'::uuid, 'post-thing', 'Post thing', '',
+  'tool', array[(select c1 from t_cat)],
+  '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
+  'https://example.com/post', 10::integer, arg_method => 'POST');
+
+select is(
+  (select method from public.services
+   where owner_id = (select alice from t_owner) and slug = 'post-thing'),
+  'POST',
+  'publishing with POST stores POST'
+);
+
+select is(
+  (select unchanged from public.publish_service(
+    (select alice from t_owner), '11111111-1111-1111-1111-111111111111'::uuid, 'post-thing', 'Post thing', '',
+    'tool', array[(select c1 from t_cat)],
+    '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
+    'https://example.com/post', 10::integer, arg_method => 'GET')),
+  false,
+  'a method change is detected as a change'
+);
+
+select throws_ok(
+  format($$ select public.publish_service(
+       %L, %L::uuid, 'put-thing', 'Put thing', '', 'tool', array[(select c1 from t_cat)],
+       '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
+       'https://example.com/put', 10::integer, arg_method => 'PUT') $$,
+       (select alice from t_owner), '11111111-1111-1111-1111-111111111111'),
+  '23514'::text,
+  null::text,
+  'a method other than GET or POST is rejected'
+);
+
+select throws_ok(
+  format($$ select public.publish_service(
+       %L, %L::uuid, 'with-query', 'With query', '', 'tool', array[(select c1 from t_cat)],
+       '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
+       'https://example.com/run?mode=fast', 10::integer) $$,
+       (select alice from t_owner), '11111111-1111-1111-1111-111111111111'),
+  '23514'::text,
+  null::text,
+  'an endpoint with a query string is rejected'
+);
+
+select public.update_service(
+  arg_owner_id => (select alice from t_owner),
+  arg_service_id => (select id from public.services
+    where owner_id = (select alice from t_owner) and slug = 'post-thing'),
+  arg_method => 'POST');
+
+select is(
+  (select method from public.services
+   where owner_id = (select alice from t_owner) and slug = 'post-thing'),
+  'POST',
+  'update_service changes the method'
 );
 
 select * from finish();
