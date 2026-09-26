@@ -6,6 +6,11 @@ grant execute on function
   to service_role;
 
 revoke execute on function
+  public.join_waitlist(text) from anon, authenticated;
+grant execute on function
+  public.join_waitlist(text) to service_role;
+
+revoke execute on function
   public.exchange_device_code(text) from anon, authenticated;
 grant execute on function
   public.exchange_device_code(text) to service_role;

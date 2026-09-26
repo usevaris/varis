@@ -38,6 +38,10 @@ revoke all on function public.create_device_authorisation(text) from public;
 grant execute on function public.create_device_authorisation(text)
   to service_role;
 
+revoke all on function public.join_waitlist(text) from public;
+
+grant execute on function public.join_waitlist(text) to service_role;
+
 revoke all on function public.exchange_device_code(text) from public;
 
 grant execute on function public.exchange_device_code(text) to service_role;
