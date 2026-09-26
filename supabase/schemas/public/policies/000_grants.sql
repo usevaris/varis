@@ -15,6 +15,11 @@ revoke execute on function
 grant execute on function
   public.revoke_developer_key(text, uuid) to service_role;
 
+revoke execute on function
+  public.create_device_authorisation(text) from anon, authenticated;
+grant execute on function
+  public.create_device_authorisation(text) to service_role;
+
 revoke execute on function public.publish_service(
   text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text
 ) from anon, authenticated;

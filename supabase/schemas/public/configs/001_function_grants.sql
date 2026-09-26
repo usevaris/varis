@@ -33,6 +33,13 @@ grant execute on function public.publish_service(
   text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text
 ) to service_role;
 
+revoke all on function public.create_device_authorisation(text) from public;
+
+grant execute on function public.create_device_authorisation(text)
+  to service_role;
+
+revoke all on function private.generate_user_code() from public;
+
 revoke all on function private.generate_secret(text, integer) from public;
 revoke all on function private.hash_secret(text) from public;
 
