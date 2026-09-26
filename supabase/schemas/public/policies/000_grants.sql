@@ -16,8 +16,8 @@ grant execute on function
   public.revoke_developer_key(text, uuid) to service_role;
 
 revoke execute on function public.publish_service(
-  text, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text
+  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text
 ) from anon, authenticated;
 grant execute on function public.publish_service(
-  text, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text
+  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text
 ) to service_role;

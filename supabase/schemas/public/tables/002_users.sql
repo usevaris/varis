@@ -8,8 +8,8 @@
 -- the type is not yours to change. This is the only table in the system without
 -- a var_ prefixed ID.
 --
--- The only place user_id appears outside members is created_by_user_id, which
--- is attribution only and never authorization.
+-- The only place user_id appears outside members is created_by_user_id, on
+-- agents and services, which is attribution only and never authorization.
 --
 -- This row also anchors the signup grant. The grant dedupes per user, not per
 -- owner, because a user can create owners. That dedup key lands in weekend 5

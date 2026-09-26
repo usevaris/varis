@@ -1,9 +1,15 @@
 -- Upserts by (owner_id, slug), which is what makes `varis publish` idempotent.
 -- Running it twice against an unchanged varis.json changes nothing.
 --
--- Takes owner_id directly rather than a user id, because the developer key path
--- has no user session. The caller resolves the key to an owner and passes that
--- exact value. Granted to service_role only.
+-- Takes owner_id and the acting user explicitly, because the API path runs as
+-- service_role with no session, so auth.uid() is null here. The caller derives
+-- both from the credential, never from the request body. Granted to
+-- service_role only, and it checks membership itself because it runs with
+-- elevated rights.
+--
+-- arg_created_by_user_id is written on insert only. A republish by another
+-- member leaves the original publisher in place; a future versions table
+-- records who published each version.
 --
 -- Unlike agents, an empty category list is an error rather than "all". For an
 -- agent, no categories means no restriction. For a service, no categories means
@@ -18,6 +24,7 @@
 -- written. The CLI prints created, updated, or unchanged from these.
 create function public.publish_service(
   arg_owner_id text,
+  arg_created_by_user_id uuid,
   arg_slug text,
   arg_name text,
   arg_description text,
@@ -45,6 +52,13 @@ declare
   let_categories text[];
  let_price_credits integer := arg_price_cents * 100;
 begin
+  -- Elevated rights, so authorization happens here rather than in the caller.
+  if not public.is_member(arg_owner_id, arg_created_by_user_id) then
+    raise exception 'user % is not a member of owner %',
+      arg_created_by_user_id, arg_owner_id
+      using errcode = '42501';
+  end if;
+
   if arg_input_schema->>'type' is null or arg_output_schema->>'type' is null then
     raise exception 'input_schema and output_schema must declare a type'
       using errcode = '22023';
@@ -92,12 +106,13 @@ begin
   end if;
 
   insert into public.services (
-    owner_id, slug, name, description, service_type,
+    owner_id, created_by_user_id, slug, name, description, service_type,
     input_schema, output_schema, endpoint_url, price_credits, version, status,
     content_hash, published_at
   )
   values (
-    arg_owner_id, arg_slug, trim(arg_name), let_description, arg_service_type,
+    arg_owner_id, arg_created_by_user_id, arg_slug, trim(arg_name),
+    let_description, arg_service_type,
     arg_input_schema, arg_output_schema, arg_endpoint_url,
     let_price_credits, arg_version, arg_status,
     let_content_hash, now()

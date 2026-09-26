@@ -10,7 +10,7 @@
 -- error aborts the rest of the file.
 
 begin;
-select plan(18);
+select plan(24);
 
 -- Owners and members come from handle_new_user, so the tests exercise the real
 -- signup path. Owner ids are generated and format-constrained, so they cannot
@@ -41,7 +41,7 @@ select
 
 select is(
   (select created from public.publish_service(
-    (select alice from t_owner), 'weather-lookup', 'Weather lookup',
+    (select alice from t_owner), '11111111-1111-1111-1111-111111111111'::uuid, 'weather-lookup', 'Weather lookup',
     'Current conditions', 'data', array[(select c1 from t_cat)],
     '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
     'https://example.com/weather', 50::integer)),
@@ -51,7 +51,7 @@ select is(
 
 select is(
   (select created from public.publish_service(
-    (select alice from t_owner), 'weather-lookup', 'Weather lookup v2',
+    (select alice from t_owner), '11111111-1111-1111-1111-111111111111'::uuid, 'weather-lookup', 'Weather lookup v2',
     'Now with forecasts', 'data', array[(select c1 from t_cat)],
     '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
     'https://example.com/weather', 75::integer)),
@@ -77,7 +77,7 @@ select is(
 -- Multiple categories ---------------------------------------------------------
 
 select public.publish_service(
-  (select alice from t_owner), 'market-news', 'Market news',
+  (select alice from t_owner), '11111111-1111-1111-1111-111111111111'::uuid, 'market-news', 'Market news',
   'Cross-cutting feed', 'data', array[(select c1 from t_cat), (select c2 from t_cat), (select c3 from t_cat)],
   '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
   'https://example.com/news', 20::integer);
@@ -92,7 +92,7 @@ select is(
 );
 
 select public.publish_service(
-  (select alice from t_owner), 'market-news', 'Market news',
+  (select alice from t_owner), '11111111-1111-1111-1111-111111111111'::uuid, 'market-news', 'Market news',
   'Narrower now', 'data', array[(select c1 from t_cat)],
   '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
   'https://example.com/news', 20::integer);
@@ -108,9 +108,9 @@ select is(
 
 select throws_ok(
   format($$ select public.publish_service(
-       %L, 'bad-category', 'Bad category', '', 'data', array['finanace'],
+       %L, %L::uuid, 'bad-category', 'Bad category', '', 'data', array['finanace'],
        '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-       'https://example.com/x', 10::integer) $$, (select alice from t_owner)),
+       'https://example.com/x', 10::integer) $$, (select alice from t_owner), '11111111-1111-1111-1111-111111111111'),
   '23503'::text,
   null::text,
   'a misspelled category slug is rejected'
@@ -118,9 +118,9 @@ select throws_ok(
 
 select throws_ok(
   format($$ select public.publish_service(
-       %L, 'no-category', 'No category', '', 'data', array[]::text[],
+       %L, %L::uuid, 'no-category', 'No category', '', 'data', array[]::text[],
        '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-       'https://example.com/x', 10::integer) $$, (select alice from t_owner)),
+       'https://example.com/x', 10::integer) $$, (select alice from t_owner), '11111111-1111-1111-1111-111111111111'),
   '22023'::text,
   null::text,
   'a service with no categories is rejected'
@@ -130,9 +130,9 @@ select throws_ok(
 
 select lives_ok(
   format($$ select public.publish_service(
-       %L, 'weather-lookup', 'Bob weather', '', 'data', array[(select c2 from t_cat)],
+       %L, %L::uuid, 'weather-lookup', 'Bob weather', '', 'data', array[(select c2 from t_cat)],
        '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-       'https://example.com/bob', 10::integer) $$, (select bob from t_owner)),
+       'https://example.com/bob', 10::integer) $$, (select bob from t_owner), '22222222-2222-2222-2222-222222222222'),
   'slugs are unique per owner, not globally'
 );
 
@@ -140,9 +140,9 @@ select lives_ok(
 
 select throws_ok(
   format($$ select public.publish_service(
-       %L, 'insecure', 'Insecure', '', 'data', array[(select c2 from t_cat)],
+       %L, %L::uuid, 'insecure', 'Insecure', '', 'data', array[(select c2 from t_cat)],
        '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-       'http://example.com/x', 10::integer) $$, (select alice from t_owner)),
+       'http://example.com/x', 10::integer) $$, (select alice from t_owner), '11111111-1111-1111-1111-111111111111'),
   '23514'::text,
   null::text,
   'a non-https endpoint is rejected'
@@ -150,9 +150,9 @@ select throws_ok(
 
 select throws_ok(
   format($$ select public.publish_service(
-       %L, 'negative', 'Negative', '', 'data', array[(select c2 from t_cat)],
+       %L, %L::uuid, 'negative', 'Negative', '', 'data', array[(select c2 from t_cat)],
        '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-       'https://example.com/x', -5::integer) $$, (select alice from t_owner)),
+       'https://example.com/x', -5::integer) $$, (select alice from t_owner), '11111111-1111-1111-1111-111111111111'),
   '23514'::text,
   null::text,
   'a negative price is rejected'
@@ -160,9 +160,9 @@ select throws_ok(
 
 select lives_ok(
   format($$ select public.publish_service(
-       %L, 'free-thing', 'Free thing', '', 'data', array[(select c2 from t_cat)],
+       %L, %L::uuid, 'free-thing', 'Free thing', '', 'data', array[(select c2 from t_cat)],
        '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-       'https://example.com/free', 0::integer) $$, (select alice from t_owner)),
+       'https://example.com/free', 0::integer) $$, (select alice from t_owner), '11111111-1111-1111-1111-111111111111'),
   'a zero-credit service is allowed'
 );
 
@@ -177,9 +177,9 @@ select is(
 
 select throws_ok(
   format($$ select public.publish_service(
-       %L, 'bad-type', 'Bad type', '', 'nonsense', array[(select c2 from t_cat)],
+       %L, %L::uuid, 'bad-type', 'Bad type', '', 'nonsense', array[(select c2 from t_cat)],
        '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
-       'https://example.com/x', 10::integer) $$, (select alice from t_owner)),
+       'https://example.com/x', 10::integer) $$, (select alice from t_owner), '11111111-1111-1111-1111-111111111111'),
   '23514'::text,
   null::text,
   'an unknown service type is rejected'
@@ -192,7 +192,7 @@ select throws_ok(
 
 select is(
   (select unchanged from public.publish_service(
-    (select alice from t_owner), 'weather-lookup', 'Weather lookup v2',
+    (select alice from t_owner), '11111111-1111-1111-1111-111111111111'::uuid, 'weather-lookup', 'Weather lookup v2',
     'Now with forecasts', 'data', array[(select c1 from t_cat)],
     '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
     'https://example.com/weather', 75::integer)),
@@ -201,14 +201,14 @@ select is(
 );
 
 select public.publish_service(
-  (select alice from t_owner), 'multi-cat', 'Multi category', '',
+  (select alice from t_owner), '11111111-1111-1111-1111-111111111111'::uuid, 'multi-cat', 'Multi category', '',
   'data', array[(select c1 from t_cat), (select c2 from t_cat)],
   '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
   'https://example.com/multi', 10::integer);
 
 select is(
   (select unchanged from public.publish_service(
-    (select alice from t_owner), 'multi-cat', 'Multi category', '',
+    (select alice from t_owner), '11111111-1111-1111-1111-111111111111'::uuid, 'multi-cat', 'Multi category', '',
     'data', array[(select c2 from t_cat), (select c1 from t_cat)],
     '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
     'https://example.com/multi', 10::integer)),
@@ -218,12 +218,106 @@ select is(
 
 select is(
   (select unchanged from public.publish_service(
-    (select alice from t_owner), 'multi-cat', 'Multi category', '',
+    (select alice from t_owner), '11111111-1111-1111-1111-111111111111'::uuid, 'multi-cat', 'Multi category', '',
     'data', array[(select c2 from t_cat), (select c1 from t_cat)],
     '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
     'https://example.com/multi', 25::integer)),
   false,
   'a price change is detected as a change'
+);
+
+-- Publisher attribution ---------------------------------------------------------
+--
+-- created_by_user_id records the person who first published a service. It comes
+-- from the credential, is set once, and never moves.
+
+select is(
+  (select created_by_user_id from public.services
+   where owner_id = (select alice from t_owner) and slug = 'weather-lookup'),
+  '11111111-1111-1111-1111-111111111111'::uuid,
+  'publishing records the publisher'
+);
+
+select throws_ok(
+  format($$ select public.publish_service(
+       %L, %L::uuid, 'not-mine', 'Not mine', '', 'data', array[(select c1 from t_cat)],
+       '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
+       'https://example.com/x', 10::integer) $$, (select bob from t_owner), '11111111-1111-1111-1111-111111111111'),
+  '42501'::text,
+  null::text,
+  'a user cannot publish to an owner they are not a member of'
+);
+
+-- Carol moves into Alice's owner. The MVP never does this, and
+-- members_one_per_user_idx allows one membership per user, so her personal one
+-- goes first. A republish by a second member must not steal the attribution.
+insert into auth.users (id, email)
+values ('33333333-3333-3333-3333-333333333333', 'carol@example.test');
+
+delete from public.members
+where user_id = '33333333-3333-3333-3333-333333333333';
+
+insert into public.members (user_id, owner_id, role)
+values ('33333333-3333-3333-3333-333333333333', (select alice from t_owner), 'member');
+
+select public.publish_service(
+  (select alice from t_owner), '33333333-3333-3333-3333-333333333333'::uuid,
+  'weather-lookup', 'Weather lookup v3', 'Edited by Carol', 'data', array[(select c1 from t_cat)],
+  '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
+  'https://example.com/weather', 75::integer);
+
+select is(
+  (select created_by_user_id from public.services
+   where owner_id = (select alice from t_owner) and slug = 'weather-lookup'),
+  '11111111-1111-1111-1111-111111111111'::uuid,
+  'a republish by another member keeps the original publisher'
+);
+
+select throws_ok(
+  format($$ update public.services set created_by_user_id = %L
+       where owner_id = %L and slug = 'weather-lookup' $$,
+       '22222222-2222-2222-2222-222222222222', (select alice from t_owner)),
+  '23514'::text,
+  null::text,
+  'created_by_user_id cannot be changed after insert'
+);
+
+-- Dashboard drafts --------------------------------------------------------------
+--
+-- The dashboard inserts drafts through the browser client as authenticated, so
+-- these run under row-level security with Alice's JWT.
+
+grant select on t_owner to authenticated;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
+
+insert into public.services (
+  owner_id, slug, name, service_type, endpoint_url, input_schema, output_schema
+)
+select alice, 'draft-default', 'Draft', 'tool', 'https://example.com/draft',
+  '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb
+from t_owner;
+
+select throws_ok(
+  format($$ insert into public.services (
+       owner_id, created_by_user_id, slug, name, service_type, endpoint_url,
+       input_schema, output_schema)
+     values (%L, %L, 'draft-spoofed', 'Spoofed', 'tool',
+       'https://example.com/draft', '{"type":"object"}'::jsonb,
+       '{"type":"object"}'::jsonb) $$, (select alice from t_owner), '22222222-2222-2222-2222-222222222222'),
+  '42501'::text,
+  null::text,
+  'a browser insert cannot attribute a service to someone else'
+);
+
+reset role;
+
+select is(
+  (select created_by_user_id from public.services
+   where owner_id = (select alice from t_owner) and slug = 'draft-default'),
+  '11111111-1111-1111-1111-111111111111'::uuid,
+  'a browser draft defaults to the signed-in user'
 );
 
 select * from finish();

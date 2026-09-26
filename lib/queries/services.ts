@@ -201,9 +201,10 @@ export function useCheckSlugAvailable(
 //
 // These go straight through the browser client, same rationale as agents:
 // insert/update/delete on `services` and `service_category_assignments` are
-// already scoped to `authenticated` + `is_member(owner_id)` by RLS. Only the
-// final publish (below) needs the server action, because publish_service is
-// SECURITY DEFINER and trusts owner_id without checking membership itself.
+// already scoped to `authenticated` + `is_member(owner_id)` by RLS. The insert
+// omits created_by_user_id: the column defaults to auth.uid() and RLS rejects
+// any other value. Only the final publish (below) needs the server action,
+// because publish_service is granted to service_role only.
 
 export interface CreateDraftServiceInput {
   ownerId: string;

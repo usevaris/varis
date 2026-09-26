@@ -9,6 +9,18 @@
 create table public.services (
   id text primary key default private.generate_id('srvc'),
   owner_id text not null references public.owners(id) on delete cascade,
+  -- The developer who first published the service. Attribution only, never
+  -- authorization: owner_id decides who controls the row. Set on insert and
+  -- never changed by a republish; a future versions table records who
+  -- published each version. No on delete action, so deleting a user who
+  -- published a service fails rather than orphaning the attribution.
+  --
+  -- Defaults to auth.uid() for the dashboard's browser insert of a draft. The
+  -- insert policy rejects any other value, and services_guard_update rejects
+  -- any change after insert. publish_service passes it explicitly, because it
+  -- runs as service_role and auth.uid() is null there.
+  created_by_user_id uuid not null default auth.uid()
+    references public.users (id),
   slug text not null,
   name text not null,
   description text not null default '',
@@ -83,6 +95,10 @@ create table public.services (
 );
 
 create index services_owner_idx on public.services (owner_id);
+
+-- Backs the foreign key, so deleting a user does not scan services.
+create index services_created_by_user_idx
+  on public.services (created_by_user_id);
 
 create index services_owner_published_idx
   on public.services (owner_id)

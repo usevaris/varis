@@ -72,12 +72,13 @@ insert into public.agents (id, owner_id, name)
 select 'var_agnt_testagent00001', consumer_owner_id, 'Test agent' from let_fixtures;
 
 insert into public.services (
-  id, owner_id, name, slug, status, service_type, price_credits,
-  endpoint_url, input_schema, output_schema
+  id, owner_id, created_by_user_id, name, slug, status, service_type,
+  price_credits, endpoint_url, input_schema, output_schema
 )
 select
   'var_serv_testservice001',
   provider_owner_id,
+  '00000000-0000-0000-0000-000000000002',
   'Test service',
   'test-service',
   'published',
