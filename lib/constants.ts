@@ -7,8 +7,7 @@ export const VARIS_API_BASE_URL = `https://${VARIS_API_HOST}`;
 
 /**
  * Public hostname of the dashboard, where a developer approves `varis login`.
- * Reference this, never the literal string. D1 in the CLI plan moves it to
- * varis.my alongside the API host.
+ * Reference this, never the literal string.
  */
 export const VARIS_APP_HOST = "varis.my";
 
