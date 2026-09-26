@@ -12,7 +12,7 @@ export interface ModalProps {
   /** "sm" (default) is the usual centered dialog. "full" fills the viewport
    * with a generous margin, for content that wants real width — a split
    * form/code layout, say — rather than a compact card. */
-  size?: "sm" | "full";
+  size?: "sm" | "lg" | "full";
 }
 
 /**
@@ -23,6 +23,7 @@ type Phase = "closed" | "entering" | "open" | "closing";
 
 const SIZE_STYLES: Record<NonNullable<ModalProps["size"]>, string> = {
   sm: "max-w-md w-full m-8",
+  lg: "w-[calc(100%-2rem)] max-w-5xl h-[min(44rem,calc(100%-2rem))]",
   full: "w-[calc(100%-4rem)] h-[calc(100%-4rem)] max-w-none",
 };
 
