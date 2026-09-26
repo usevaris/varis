@@ -223,7 +223,7 @@ select * from public.create_agent(
   '11111111-1111-1111-1111-111111111111',
   null,
   null,
-  array['data', 'search']
+  array['datasets', 'search']
 );
 
 select is(

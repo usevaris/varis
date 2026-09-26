@@ -340,16 +340,19 @@ select throws_ok(
 
 -- Categories ----------------------------------------------------------------------------------
 
+-- The list mirrors ServiceCategory in the SDK and openapi.yaml (varis-ts).
+-- If this count changes, both sides changed together.
 select is(
   (select count(*)::int from public.service_categories),
-  7,
-  'all seven categories are seeded'
+  252,
+  'all 252 SDK categories are seeded'
 );
 
 select is(
-  (select count(*)::int from public.service_categories where slug = 'data'),
-  1,
-  'the data category is present'
+  (select count(*)::int from public.service_categories
+   where slug in ('data', 'compute', 'communication', 'developer')),
+  0,
+  'the categories that drifted from the SDK are gone'
 );
 
 select * from finish();
