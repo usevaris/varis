@@ -8,12 +8,13 @@
 --
 -- Kinds in use:
 --   ak  agent key, invokes services and spends credits, capped by agent limits
---   sk  secret key, manages an owner's services and reads transactions
+--   sk  retired: the developer key, replaced by device tokens (dt)
 --   dt  device token, the CLI's user token, one per signed-in machine
 --   dc  device code, the CLI's handle on a pending varis login, single use
 --
 -- Different prefixes because the blast radius differs. A leaked agent key costs
--- at most one day's spend limit. A leaked secret key is the whole account.
+-- at most one day's spend limit. A leaked device token can publish as its
+-- developer until it is revoked.
 -- Telling them apart at a glance in a log matters.
 --
 -- 40 characters rather than the 14 used for entity IDs. Entity IDs only need to
