@@ -21,21 +21,21 @@ import { adminClient } from "@/lib/supabase/admin";
  * already knows how to set:
  *
  *   agent      Authorization: Bearer var_ak_...
- *   developer  Authorization: Bearer <Supabase access token>
+ *   developer  Authorization: Bearer var_dt_...
  *              X-Varis-Owner-Identifier: var_ownr_...
  *
- * The token itself says which is which. An agent key carries a var_ prefix; an
- * access token is a JWT. Nothing about the request needs to be declared twice,
- * so the two can never disagree.
+ * The prefix says which is which, so nothing about the request is declared
+ * twice and the two can never disagree.
  *
- * There is no developer API key. The CLI signs the human in (`varis login`),
- * stores the access token on their machine, and records the owner they chose
- * (`varis init`) in varis.json. `varis publish` sends both. That means a
- * management call always names a real person, so every write can record who
- * made it whether it came from the dashboard or the CLI — the same thing the
- * dashboard already gets from its session.
+ * There is no developer API key, and no Supabase session reaches this file.
+ * The dashboard's session lives in cookies and resolves through
+ * lib/supabase/actor.ts. The CLI signs the human in with the device flow
+ * (`varis login`), which issues a device token for that machine, and records
+ * the owner they chose (`varis init`) in varis.json. `varis publish` sends
+ * both. A management call therefore always names a real person, so every
+ * write records who made it, from the dashboard or the CLI alike.
  *
- * Authorization for a developer is not carried by the credential. The access
+ * Authorization for a developer is not carried by the credential. The device
  * token proves who the human is and nothing more; the members row for
  * (user, owner) decides whether they may act for that owner and what they may
  * do. A token for a user with no membership in the named owner is a 403, not
@@ -64,7 +64,7 @@ export type AgentActor = {
 export type DeveloperActor = {
   kind: "developer";
   /**
-   * The acting human, from the access token. Pass this as created_by_user_id
+   * The acting human, from the device token. Pass this as created_by_user_id
    * on anything this call writes, so a row published from the CLI is
    * attributed exactly like one published from the dashboard.
    */
@@ -110,6 +110,21 @@ const AGENT_CREDENTIAL_PREFIXES: Record<string, "key"> = {
   var_ak_: "key",
 };
 
+/** The CLI's user token, issued by `varis login`. One per signed-in machine. */
+const DEVICE_TOKEN_PREFIX = "var_dt_";
+
+/**
+ * A device token expires this long after its last use. Mirrors the column
+ * default on device_tokens.expires_at.
+ */
+const DEVICE_TOKEN_LIFETIME_MS = 180 * 24 * 60 * 60 * 1000;
+
+/**
+ * Sliding expiry is written at most this often, so a busy CLI costs one write
+ * a day rather than one per request.
+ */
+const DEVICE_TOKEN_TOUCH_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
 /** Lowercase, because Headers.get is case-insensitive. */
 const OWNER_HEADER = "x-varis-owner-identifier";
 
@@ -144,6 +159,14 @@ const ROLE_PERMISSIONS: Record<MemberRole, readonly Permission[]> = {
   member: [PERMISSIONS.servicesWrite, PERMISSIONS.transactionsRead],
 };
 
+type DeviceTokenRow = {
+  id: string;
+  user_id: string;
+  revoked_at: string | null;
+  expires_at: string;
+  last_used_at: string | null;
+};
+
 type AgentCredentialRow = {
   id: string;
   credential_type: "key" | "oauth";
@@ -170,22 +193,6 @@ function bearerToken(headers: Headers): string | null {
   if (!authorization) return null;
   const match = /^Bearer\s+(\S+)\s*$/i.exec(authorization);
   return match ? match[1] : null;
-}
-
-/**
- * Three non-empty base64url segments: a JWT, which is the only shape a
- * Supabase access token comes in.
- *
- * This is a routing test, not a validation. It picks which resolver runs;
- * whether the token is genuine, unexpired and signed by us is Supabase's
- * answer, and a token that passes this and nothing else is still a 401.
- *
- * Checking the shape rather than "not an agent prefix" keeps a typo out of
- * Supabase and keeps the error honest: a retired var_sk_ key is an
- * unrecognized credential, not an expired session.
- */
-function looksLikeAccessToken(token: string): boolean {
-  return /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token);
 }
 
 function header(headers: Headers, name: string): string | null {
@@ -224,10 +231,11 @@ export async function resolveApiActor(
     return resolveAgentCredential(token, prefix);
   }
 
-  if (looksLikeAccessToken(token)) {
+  if (token.startsWith(DEVICE_TOKEN_PREFIX)) {
     return resolveDeveloper(token, header(headers, OWNER_HEADER));
   }
 
+  // A retired var_sk_ developer key, a Supabase access token, or a typo.
   return fail(401, "invalid_credential", "Unrecognized credential.");
 }
 
@@ -287,47 +295,62 @@ async function resolveAgentCredential(
  * sending one that does not exist.
  */
 async function resolveDeveloper(
-  accessToken: string,
+  deviceToken: string,
   ownerId: string | null,
 ): Promise<ApiActorResult> {
   if (!ownerId) {
     return fail(
       401,
       "missing_owner",
-      "X-Varis-Owner-Identifier is required alongside an access token. Run `varis init` to pick an owner.",
+      "X-Varis-Owner-Identifier is required alongside a device token. Run `varis init` to pick an owner.",
     );
   }
 
   const admin = adminClient();
 
-  // Passing the token explicitly is what makes this a verification rather than
-  // a session read: supabase-js sends it to /auth/v1/user, which checks the
-  // signature and the expiry and returns the user it was minted for. The admin
-  // client's own service key never authenticates the call.
-  const { data: userData, error: userError } = await admin.auth.getUser(
-    accessToken,
-  );
+  const { data: token, error: tokenError } = await admin
+    .from("device_tokens")
+    .select("id, user_id, revoked_at, expires_at, last_used_at")
+    .eq("token_hash", hashSecret(deviceToken))
+    .maybeSingle<DeviceTokenRow>();
 
-  if (userError) {
-    // An expired or tampered token lands here. Both are the caller's problem
-    // and neither deserves a distinct code: the CLI's answer to both is to
-    // sign in again.
+  if (tokenError) {
+    console.error("[api] device token lookup failed", tokenError);
+    return fail(500, "internal_error", "Could not verify the credential.");
+  }
+
+  // Unknown, revoked, and expired all have the same fix, and each message
+  // names it.
+  if (!token) {
     return fail(
       401,
       "invalid_credential",
-      "This access token is invalid or has expired. Run `varis login`.",
+      "Unrecognized device token. Run `varis login`.",
     );
   }
 
-  const user = userData?.user;
-  if (!user) {
-    return fail(401, "invalid_credential", "Unrecognized credential.");
+  if (token.revoked_at) {
+    return fail(
+      401,
+      "credential_revoked",
+      "This machine was signed out. Run `varis login`.",
+    );
   }
+
+  if (Date.parse(token.expires_at) <= Date.now()) {
+    return fail(
+      401,
+      "credential_expired",
+      "This device token expired after 180 days unused. Run `varis login`.",
+    );
+  }
+
+  const userId = token.user_id;
 
   const { data: membership, error: membershipError } = await admin
     .from("members")
     .select("role")
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .eq("owner_id", ownerId)
     .maybeSingle<{ role: string }>();
 
@@ -349,18 +372,20 @@ async function resolveDeveloper(
 
   if (!isMemberRole(membership.role)) {
     console.error("[api] unknown member role", {
-      userId: user.id,
+      userId,
       ownerId,
       role: membership.role,
     });
     return fail(403, "insufficient_role", "This membership cannot act.");
   }
 
+  touchDeviceToken(token);
+
   return {
     ok: true,
     actor: {
       kind: "developer",
-      userId: user.id,
+      userId,
       ownerId,
       role: membership.role,
     },
@@ -372,21 +397,20 @@ function isMemberRole(role: string): role is MemberRole {
 }
 
 /**
- * Resolves an agent key for the execution gateway. A developer access token
- * here is a 403: the credential is valid, it is not permitted for this
- * operation.
+ * Resolves an agent key for the execution gateway. A device token here is a
+ * 403: the credential may be valid, it is not permitted for this operation.
  */
 export async function requireAgentActor(
   headers: Headers,
 ): Promise<AgentActorResult> {
-  // Answered from the token's shape, before the resolver runs, so an access
-  // token costs no round trip to Supabase on an endpoint it can never use.
+  // Answered from the prefix, before the resolver runs, so a device token
+  // costs no lookup on an endpoint it can never use.
   const token = bearerToken(headers);
-  if (token && looksLikeAccessToken(token)) {
+  if (token?.startsWith(DEVICE_TOKEN_PREFIX)) {
     return fail(
       403,
       "wrong_credential_type",
-      "A developer access token cannot invoke services. Use an agent key.",
+      "A device token cannot invoke services. Use an agent key.",
     );
   }
 
@@ -422,7 +446,7 @@ export async function requireDeveloperActor(
     return fail(
       403,
       "wrong_credential_type",
-      "Agent keys cannot manage services. Send a developer access token and X-Varis-Owner-Identifier.",
+      "Agent keys cannot manage services. Send a device token from `varis login` and X-Varis-Owner-Identifier.",
     );
   }
 
@@ -441,11 +465,43 @@ export async function requireDeveloperActor(
 }
 
 /**
+ * Records use of a device token and slides its expiry to 180 days from now.
+ *
+ * At most once a day: skipped when last_used_at is under a day old, so a CLI
+ * publishing all day writes once. Runs after the response is sent, and a
+ * failed write is logged and never fails the request. The worst case is a
+ * token that expires a day earlier than it would have.
+ */
+function touchDeviceToken(token: DeviceTokenRow) {
+  const lastUsed = token.last_used_at ? Date.parse(token.last_used_at) : 0;
+  if (Date.now() - lastUsed < DEVICE_TOKEN_TOUCH_INTERVAL_MS) return;
+
+  after(async () => {
+    const now = Date.now();
+    try {
+      const { error } = await adminClient()
+        .from("device_tokens")
+        .update({
+          last_used_at: new Date(now).toISOString(),
+          expires_at: new Date(now + DEVICE_TOKEN_LIFETIME_MS).toISOString(),
+        })
+        .eq("id", token.id)
+        // A token revoked between the check and this write stays revoked
+        // with its old expiry. Revocation wins.
+        .is("revoked_at", null);
+      if (error) throw error;
+    } catch (err) {
+      console.error("[api] device token touch failed", {
+        deviceTokenId: token.id,
+        err,
+      });
+    }
+  });
+}
+
+/**
  * Runs after the response is sent. A failed write is logged and never fails
  * the request.
- *
- * Agent credentials only. A developer's access token is Supabase's to track,
- * and there is no row here to stamp.
  */
 function touchCredentialLastUsed(credentialId: string) {
   after(async () => {
