@@ -96,6 +96,7 @@ export async function publishServiceAction(
   const { data, error } = await admin
     .rpc("publish_service", {
       arg_owner_id: resolved.actor.ownerId,
+      arg_created_by_user_id: resolved.actor.userId,
       arg_slug: slug,
       arg_name: input.name.trim(),
       arg_description: input.description.trim(),

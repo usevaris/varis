@@ -98,13 +98,12 @@ export async function POST(request: Request) {
     );
   }
 
-  // auth.actor.userId is the human who ran `varis publish`. It belongs on the
-  // row as created_by_user_id, the same way the dashboard stamps it, so a
-  // service can be traced to a person rather than to a workspace. Waiting on
-  // the column and on publish_service taking arg_created_by_user_id; passing
-  // an argument the function does not declare fails the whole call.
+  // auth.actor.userId is the human who ran `varis publish`, derived from the
+  // credential and never from the body. publish_service stores it as
+  // created_by_user_id and checks that it is a member of the owner.
   const { data, error } = await adminClient().rpc("publish_service", {
     arg_owner_id: auth.actor.ownerId,
+    arg_created_by_user_id: auth.actor.userId,
     arg_slug: body.slug as string,
     arg_name: (body.name as string).trim(),
     arg_description: (body.description as string).trim(),
@@ -119,6 +118,17 @@ export async function POST(request: Request) {
   });
 
   if (error) {
+    // 42501 is the function's membership check. The resolver already checked
+    // membership, so this only fires if it was removed mid-request.
+    if (error.code === "42501") {
+      return apiError(
+        403,
+        "forbidden",
+        "You are not a member of this owner.",
+        requestId,
+      );
+    }
+
     // 22023 is the function's own raise for an invalid argument. 23503 is a
     // foreign key violation, which here means a category slug that does not
     // exist. Both are the caller's fault, so both are 400.
