@@ -13,6 +13,7 @@
 import { adminClient } from "@/lib/supabase/admin";
 import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
 import { DEVICE_VERIFICATION_URL } from "@/lib/constants";
+import { formatUserCode } from "@/lib/auth/user-code";
 
 type Created = {
   device_code: string;
@@ -20,11 +21,6 @@ type Created = {
   expires_at: string;
   polling_interval_seconds: number;
 };
-
-/** WDJBMJHT becomes WDJB-MJHT. The dash is for reading, never stored. */
-export function formatUserCode(code: string): string {
-  return `${code.slice(0, 4)}-${code.slice(4)}`;
-}
 
 export async function POST(request: Request) {
   const requestId = newRequestId();

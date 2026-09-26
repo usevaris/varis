@@ -2,7 +2,7 @@
 
 import { Button } from "@/app/_shared/components/button";
 import { TextField } from "@/app/_shared/components/inputs";
-import Link from "next/link";
+import { SwitchLink } from "../_components/switch-link";
 import type { SubmitEvent } from "react";
 import SignInController from "./controller";
 
@@ -46,9 +46,7 @@ export default function SignIn() {
       </form>
       <p className="mt-12 text-sm text-center text-fg/60">
         Don&apos;t have an account?{" "}
-        <Link href="/sign-up" className="font-medium text-fg">
-          Sign up
-        </Link>
+        <SwitchLink href="/sign-up">Sign up</SwitchLink>
       </p>
     </div>
   );

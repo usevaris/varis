@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
+import { DEFAULT_SIGNED_IN_PATH, safeNextPath } from "@/lib/auth/next-path";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
@@ -40,12 +41,19 @@ export async function updateSession(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
 
+  // Remember where they were going, query included, so the CLI's approval
+  // link survives the trip through sign-in with its ?code= intact.
   if (!user && !PUBLIC_ROUTES.includes(pathname)) {
-    return NextResponse.redirect(new URL("/sign-in", request.url));
+    const signIn = new URL("/sign-in", request.url);
+    signIn.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
+    return NextResponse.redirect(signIn);
   }
 
   if (user && AUTH_ROUTES.includes(pathname)) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+    const next = safeNextPath(request.nextUrl.searchParams.get("next"));
+    return NextResponse.redirect(
+      new URL(next ?? DEFAULT_SIGNED_IN_PATH, request.url),
+    );
   }
 
   return supabaseResponse;
