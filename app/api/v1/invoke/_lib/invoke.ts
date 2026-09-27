@@ -97,10 +97,10 @@ export async function POST(request: Request) {
     return fail(requestId, 400, "invalid_request", "service_id is required.");
   }
 
-  if (!("input" in body)) {
-    return fail(requestId, 400, "invalid_request", "input is required.");
-  }
-  const input = (body as { input: unknown }).input;
+  // A service that takes no input needs none: a missing input is {}. It
+  // still goes through schema validation below, so a service with required
+  // fields rejects it with the fields named.
+  const input = "input" in body ? (body as { input: unknown }).input : {};
 
   const idempotencyKey = request.headers.get("idempotency-key")?.trim();
   if (!idempotencyKey) {
