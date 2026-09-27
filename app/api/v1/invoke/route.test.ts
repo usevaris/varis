@@ -951,7 +951,6 @@ describe("POST /api/v1/invoke", () => {
   it.each([
     ["invalid JSON", "{not json"],
     ["missing service_id", { input: {} }],
-    ["missing input", { service_id: SERVICE_ID }],
   ])("rejects %s with 400", async (_label, body) => {
     const res = await invoke({ body });
     const json = await res.json();
@@ -959,6 +958,34 @@ describe("POST /api/v1/invoke", () => {
     expect(res.status).toBe(400);
     expect(json.error.code).toBe("invalid_request");
     expect(json.request_id).toMatch(/^var_req_/);
+  });
+
+  // A service with no input: the agent leaves input out, and the provider
+  // gets {} (as a POST body) or no query string (as a GET).
+  it.each(["POST", "GET"])(
+    "treats a missing input as {} for a %s service with no input",
+    async (method) => {
+      db.services[0].method = method;
+      db.services[0].input_schema = { type: "object", properties: {} };
+      providerReturns(200, { temp_c: 20 });
+
+      const res = await invoke({ body: { service_id: SERVICE_ID } });
+      expect(res.status).toBe(200);
+
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe(ENDPOINT);
+      expect(init.body).toBe(method === "POST" ? "{}" : undefined);
+    },
+  );
+
+  it("rejects a missing input when the service requires fields", async () => {
+    const res = await invoke({ body: { service_id: SERVICE_ID } });
+    const json = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(json.error.code).toBe("input_schema_violation");
+    expect(JSON.stringify(json.error.details)).toContain("city");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("rejects an input schema violation without writing a row or calling the provider", async () => {
