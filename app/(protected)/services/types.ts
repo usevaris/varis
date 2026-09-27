@@ -19,6 +19,9 @@ export const SERVICE_TYPES = [
 
 export type ServiceType = (typeof SERVICE_TYPES)[number];
 
+export type { ServiceMethod } from "@/lib/schema/flat-input";
+import type { ServiceMethod } from "@/lib/schema/flat-input";
+
 export type PublishServiceInput = {
   slug: string;
   name: string;
@@ -29,6 +32,7 @@ export type PublishServiceInput = {
   inputSchemaText: string;
   outputSchemaText: string;
   endpointUrl: string;
+  method: ServiceMethod;
   priceCents: number;
   version: string;
   status: "draft" | "published" | "disabled";

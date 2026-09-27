@@ -6,6 +6,7 @@ import type {
   ServiceType,
 } from "@/app/(protected)/services/types";
 import { EMPTY_OBJECT_SCHEMA } from "@/lib/schema/json-schema";
+import type { ServiceMethod } from "@/lib/schema/flat-input";
 import {
   type InvocationStatus,
   pageRange,
@@ -29,6 +30,7 @@ export interface ServiceListRow {
   service_type: ServiceType;
   price_credits: number;
   endpoint_url: string;
+  method: ServiceMethod;
   status: ServiceStatus;
   updated_at: string;
 }
@@ -43,13 +45,24 @@ export interface ServiceDetail {
   input_schema: Record<string, unknown>;
   output_schema: Record<string, unknown>;
   endpoint_url: string;
+  method: ServiceMethod;
   price_credits: number;
   version: string;
   status: ServiceStatus;
   published_at: string | null;
   created_at: string;
   updated_at: string;
+  created_by_user_id: string;
+  /** Null when RLS hides the publisher's row. users_select_self lets a user
+   * read only their own row until teammate visibility ships. */
+  created_by: ServicePublisher | null;
   service_category_assignments: { category_slug: string }[];
+}
+
+export interface ServicePublisher {
+  first_name: string | null;
+  last_name: string | null;
+  email: string;
 }
 
 /** One invocation made against the service. */
@@ -81,7 +94,7 @@ async function fetchServicesList(): Promise<ServiceListRow[]> {
   const { data, error } = await supabase
     .from("services")
     .select(
-      "id, slug, name, service_type, description, price_credits, endpoint_url, status, updated_at",
+      "id, slug, name, service_type, description, price_credits, endpoint_url, method, status, updated_at",
     )
     .order("updated_at", { ascending: false });
 
@@ -95,8 +108,11 @@ async function fetchServiceDetail(serviceId: string): Promise<ServiceDetail> {
     .from("services")
     .select(
       `id, owner_id, slug, name, description, service_type, input_schema,
-       output_schema, endpoint_url, price_credits, version, status,
-       published_at, created_at, updated_at,
+       output_schema, endpoint_url, method, price_credits, version, status,
+       published_at, created_at, updated_at, created_by_user_id,
+       created_by:users!services_created_by_user_id_fkey (
+         first_name, last_name, email
+       ),
        service_category_assignments ( category_slug )`,
     )
     .eq("id", serviceId)
@@ -213,6 +229,7 @@ export interface CreateDraftServiceInput {
   description?: string;
   serviceType: ServiceType;
   endpointUrl: string;
+  method: ServiceMethod;
   priceCents: number;
   categorySlugs: string[];
   /** Whatever the user has already sketched out before the draft existed —
@@ -237,6 +254,7 @@ export function useCreateDraftService() {
           description: input.description ?? "",
           service_type: input.serviceType,
           endpoint_url: input.endpointUrl,
+          method: input.method,
           price_credits: centsToCredits(input.priceCents),
           input_schema: input.inputSchema ?? EMPTY_OBJECT_SCHEMA,
           output_schema: input.outputSchema ?? EMPTY_OBJECT_SCHEMA,
@@ -273,6 +291,7 @@ export interface UpdateServicePatch {
   description?: string;
   serviceType?: ServiceType;
   endpointUrl?: string;
+  method?: ServiceMethod;
   priceCents?: number;
   inputSchema?: Record<string, unknown>;
   outputSchema?: Record<string, unknown>;
@@ -301,6 +320,7 @@ export function useUpdateService(serviceId: string | null) {
           ...(patch.endpointUrl !== undefined && {
             endpoint_url: patch.endpointUrl,
           }),
+          ...(patch.method !== undefined && { method: patch.method }),
           ...(patch.priceCents !== undefined && {
             price_credits: centsToCredits(patch.priceCents),
           }),

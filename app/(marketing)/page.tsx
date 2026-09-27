@@ -61,7 +61,7 @@ function Hero() {
 
           <WaitlistForm className="mt-10 max-w-md" />
           <p className="mt-3 font-mono text-[11px] tracking-wide text-fg/40">
-            One email when we open the doors. Nothing else.
+            A note now, and one email when we open the doors. Nothing else.
           </p>
         </div>
 

@@ -221,8 +221,15 @@ select is(
   'whitespace-only metadata becomes null rather than a blank string'
 );
 
+-- Scoped to this file's users, so real accounts in a local database don't
+-- change the count.
 select is(
-  (select count(distinct owner_id)::int from public.members),
+  (select count(distinct owner_id)::int from public.members
+   where user_id in (
+     '11111111-1111-1111-1111-111111111111',
+     '22222222-2222-2222-2222-222222222222',
+     '33333333-3333-3333-3333-333333333333'
+   )),
   3,
   'three signups produce three separate owners'
 );
@@ -333,16 +340,19 @@ select throws_ok(
 
 -- Categories ----------------------------------------------------------------------------------
 
+-- The list mirrors ServiceCategory in the SDK and openapi.yaml (varis-ts).
+-- If this count changes, both sides changed together.
 select is(
   (select count(*)::int from public.service_categories),
-  7,
-  'all seven categories are seeded'
+  252,
+  'all 252 SDK categories are seeded'
 );
 
 select is(
-  (select count(*)::int from public.service_categories where slug = 'data'),
-  1,
-  'the data category is present'
+  (select count(*)::int from public.service_categories
+   where slug in ('data', 'compute', 'communication', 'developer')),
+  0,
+  'the categories that drifted from the SDK are gone'
 );
 
 select * from finish();

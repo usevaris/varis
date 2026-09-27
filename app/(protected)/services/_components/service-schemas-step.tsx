@@ -10,6 +10,8 @@ export interface ServiceSchemasStepProps {
   inputFields: SchemaField[];
   inputLossy: boolean;
   onInputChange: (fields: SchemaField[]) => void;
+  /** Shown under the input builder, e.g. a nested field on a GET service. */
+  inputError?: string;
   outputFields: SchemaField[];
   outputLossy: boolean;
   onOutputChange: (fields: SchemaField[]) => void;
@@ -21,6 +23,7 @@ export function ServiceSchemasStep({
   inputFields,
   inputLossy,
   onInputChange,
+  inputError,
   outputFields,
   outputLossy,
   onOutputChange,
@@ -29,13 +32,20 @@ export function ServiceSchemasStep({
 
   return (
     <div className="flex flex-col gap-10">
-      <SchemaBuilder
-        title="Input schema"
-        description="Should mirror the expected request body"
-        fields={inputFields}
-        lossy={inputLossy}
-        onChange={onInputChange}
-      />
+      <div className="flex flex-col gap-3">
+        <SchemaBuilder
+          title="Input schema"
+          description="The fields your endpoint receives: query parameters for GET, the JSON body for POST"
+          fields={inputFields}
+          lossy={inputLossy}
+          onChange={onInputChange}
+        />
+        {inputError && (
+          <p role="alert" className="px-3 text-xs text-red-500">
+            {inputError}
+          </p>
+        )}
+      </div>
 
       <SchemaBuilder
         title="Output schema"

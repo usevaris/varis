@@ -3,6 +3,7 @@
 import { resolveActor } from "@/lib/supabase/actor";
 import { adminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
+import { flatInputProblems, isServiceMethod } from "@/lib/schema/flat-input";
 import type { PublishServiceInput, PublishServiceResult } from "./types";
 
 export type { PublishServiceInput, PublishServiceResult };
@@ -72,6 +73,19 @@ export async function publishServiceAction(
     };
   }
 
+  if (/[?#]/.test(input.endpointUrl)) {
+    return {
+      ok: false,
+      error:
+        "The endpoint can't include a query string. Add query values as input fields instead.",
+      field: "endpointUrl",
+    };
+  }
+
+  if (!isServiceMethod(input.method)) {
+    return { ok: false, error: "Method must be GET or POST.", field: "method" };
+  }
+
   if (!Number.isInteger(input.priceCents) || input.priceCents < 0) {
     return {
       ok: false,
@@ -92,6 +106,21 @@ export async function publishServiceAction(
     return { ok: false, error: outputSchema.error, field: "outputSchemaText" };
   }
 
+  // A GET sends the input as query parameters, which cannot nest.
+  if (input.method === "GET") {
+    const problem = flatInputProblems(inputSchema.value)[0];
+    if (problem) {
+      const field = problem.path.replace(/^\/properties\//, "");
+      return {
+        ok: false,
+        error: problem.path.startsWith("/properties/")
+          ? `Input field "${field}" can't be sent in a GET request. Use flat fields, or switch the method to POST.`
+          : "A GET service needs a flat input: text, number, and true-or-false fields, or lists of those. Switch the method to POST for structured input.",
+        field: "inputSchemaText",
+      };
+    }
+  }
+
   const admin = adminClient();
   const { data, error } = await admin
     .rpc("publish_service", {
@@ -108,6 +137,7 @@ export async function publishServiceAction(
       arg_price_cents: input.priceCents,
       arg_version: input.version.trim() || "1.0.0",
       arg_status: input.status,
+      arg_method: input.method,
     })
     .single<{ service_id: string; created: boolean; unchanged: boolean }>();
 

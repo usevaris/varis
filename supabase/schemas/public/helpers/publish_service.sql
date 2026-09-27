@@ -11,6 +11,10 @@
 -- member leaves the original publisher in place; a future versions table
 -- records who published each version.
 --
+-- arg_method defaults to GET, matching the column. Publishing is declarative,
+-- so omitting it on a republish sets GET even if the service was POST. The
+-- flat-input rule for GET is checked by the caller before this runs.
+--
 -- Unlike agents, an empty category list is an error rather than "all". For an
 -- agent, no categories means no restriction. For a service, no categories means
 -- it is undiscoverable.
@@ -35,7 +39,8 @@ create function public.publish_service(
   arg_endpoint_url text,
   arg_price_cents integer,
   arg_version text default '1.0.0',
-  arg_status text default 'published'
+  arg_status text default 'published',
+  arg_method text default 'GET'
 )
 returns table (service_id text, created boolean, unchanged boolean)
 language plpgsql
@@ -90,7 +95,8 @@ begin
     let_price_credits,
     arg_version,
     arg_status,
-    let_categories
+    let_categories,
+    arg_method
   );
  
 
@@ -107,13 +113,13 @@ begin
 
   insert into public.services (
     owner_id, created_by_user_id, slug, name, description, service_type,
-    input_schema, output_schema, endpoint_url, price_credits, version, status,
-    content_hash, published_at
+    input_schema, output_schema, endpoint_url, method, price_credits, version,
+    status, content_hash, published_at
   )
   values (
     arg_owner_id, arg_created_by_user_id, arg_slug, trim(arg_name),
     let_description, arg_service_type,
-    arg_input_schema, arg_output_schema, arg_endpoint_url,
+    arg_input_schema, arg_output_schema, arg_endpoint_url, arg_method,
     let_price_credits, arg_version, arg_status,
     let_content_hash, now()
   )
@@ -124,6 +130,7 @@ begin
     input_schema = excluded.input_schema,
     output_schema = excluded.output_schema,
     endpoint_url = excluded.endpoint_url,
+    method = excluded.method,
     price_credits = excluded.price_credits,
     version = excluded.version,
     status = excluded.status,

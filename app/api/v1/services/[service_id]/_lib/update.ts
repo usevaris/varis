@@ -13,6 +13,8 @@ import {
   checkCategories,
   checkDescription,
   checkEndpointUrl,
+  checkGetInput,
+  checkMethod,
   checkName,
   checkPriceCents,
   checkSchema,
@@ -28,7 +30,7 @@ import {
 } from "../../_lib/serialise";
 import {
   PERMISSIONS,
-  requireDeveloperActor,
+  requireDeveloperWithMembership,
 } from "@/lib/supabase/gateway-actor";
 
 /** Mirrors ServiceUpdate in openapi.yaml. Every field optional. */
@@ -45,6 +47,7 @@ const UPDATABLE = [
   "price_cents",
   "version",
   "status",
+  "method",
 ] as const;
 
 export async function PATCH(
@@ -53,7 +56,7 @@ export async function PATCH(
 ) {
   const requestId = newRequestId();
 
-  const auth = await requireDeveloperActor(request.headers, [
+  const auth = await requireDeveloperWithMembership(request.headers, [
     PERMISSIONS.servicesWrite,
   ]);
   if (!auth.ok) {
@@ -119,6 +122,33 @@ export async function PATCH(
   if ("price_cents" in body) checkPriceCents(body.price_cents, errors);
   if ("version" in body) checkVersion(body.version, errors);
   if ("status" in body) checkStatus(body.status, errors);
+  if ("method" in body) checkMethod(body.method, errors);
+
+  // Flatness depends on the MERGED service: a PATCH that sends only
+  // method: "GET" must still reject a nested input schema already stored, and
+  // one that sends only input_schema must be checked against the stored
+  // method. Read the stored half when the body lacks it. A missing row is left
+  // to update_service, which answers 404 or 403.
+  if (errors.ok && ("method" in body || "input_schema" in body)) {
+    let method = body.method;
+    let inputSchema = body.input_schema;
+
+    if (!("method" in body) || !("input_schema" in body)) {
+      const { data: stored } = await adminClient()
+        .from("services")
+        .select("method, input_schema")
+        .eq("id", serviceId)
+        .maybeSingle<{ method: string; input_schema: unknown }>();
+      if (stored) {
+        method ??= stored.method;
+        inputSchema ??= stored.input_schema;
+      }
+    }
+
+    if (method === "GET" && inputSchema !== undefined) {
+      checkGetInput(inputSchema, errors);
+    }
+  }
 
   if (!errors.ok) {
     return apiError(
@@ -147,6 +177,7 @@ export async function PATCH(
     arg_price_cents: arg<number>("price_cents"),
     arg_version: arg<string>("version"),
     arg_status: arg<string>("status"),
+    arg_method: arg<string>("method"),
   });
 
   if (error) {

@@ -10,7 +10,7 @@ import {
   workspaceQuery,
   workspaceQueryKey,
 } from "@/lib/queries/identity";
-import { ProfileModal } from "./profile-modal";
+import { SettingsModal } from "./settings/settings-modal";
 import Image from "next/image";
 import {
   BotIcon,
@@ -40,7 +40,7 @@ export function Sidebar() {
           profile={profile}
           onOpenProfile={() => setProfileOpen(true)}
         />
-        <ProfileModal
+        <SettingsModal
           open={profileOpen}
           onClose={() => setProfileOpen(false)}
         />

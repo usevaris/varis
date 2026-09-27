@@ -327,7 +327,7 @@ const REVOKED_AGENT_KEY = "var_ak_" + "d".repeat(40);
 // A developer signs in, so what reaches the gateway is a Supabase access
 // token rather than a key. Never verified here: its JWT shape is enough for
 // the route to refuse it, before any lookup.
-const DEV_ACCESS_TOKEN = "eyJhbGci.eyJzdWIi.c2lnbmF0dXJl";
+const DEVICE_TOKEN = "var_dt_" + "f".repeat(40);
 const LIMITED_AGENT_KEY = "var_ak_" + "f".repeat(40);
 
 const CONSUMER = "var_ownr_consumer";
@@ -427,6 +427,7 @@ function seed() {
       owner_id: "var_ownr_provider",
       status: "published",
       endpoint_url: ENDPOINT,
+      method: "POST",
       price_credits: PRICE,
       content_hash: "hash-v1",
       ...schemas,
@@ -436,6 +437,7 @@ function seed() {
       owner_id: "var_ownr_provider",
       status: "published",
       endpoint_url: ENDPOINT,
+      method: "POST",
       price_credits: 0,
       content_hash: "free-v1",
       ...schemas,
@@ -533,19 +535,56 @@ describe("POST /api/v1/invoke", () => {
     expect(row.provider_started_at).toEqual(expect.any(String));
     expect(row.provider_completed_at).toEqual(expect.any(String));
 
-    // Signed over "timestamp.rawBody" with the Varis key.
+    // Signed over "timestamp.method.pathAndQuery.rawBody" with the Varis key.
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(ENDPOINT);
+    expect(init.method).toBe("POST");
     expect(init.body).toBe(JSON.stringify({ city: "Lagos" }));
     expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(init.headers["X-Varis-Key-Id"]).toBe("test-key");
     const valid = verify(
       null,
-      Buffer.from(`${init.headers["X-Varis-Timestamp"]}.${init.body}`),
+      Buffer.from(
+        `${init.headers["X-Varis-Timestamp"]}.POST./run.${init.body}`,
+      ),
       createPublicKey(publicKeyPem),
       Buffer.from(init.headers["X-Varis-Signature"], "base64"),
     );
     expect(valid).toBe(true);
+  });
+
+  // A GET service gets the input as a sorted query string, no body, and a
+  // signature over the path and query it was actually sent.
+  it("calls a GET service with the input in the query string", async () => {
+    db.services[0].method = "GET";
+    providerReturns(200, { temp_c: 31 });
+
+    const res = await invoke({
+      body: {
+        service_id: SERVICE_ID,
+        input: { email: "ada@example.com", city: "Port Harcourt" },
+      },
+    });
+    expect(res.status).toBe(200);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`${ENDPOINT}?city=Port+Harcourt&email=ada%40example.com`);
+    expect(init.method).toBe("GET");
+    expect(init.body).toBeUndefined();
+    expect(init.headers["Content-Type"]).toBeUndefined();
+
+    const signed = (pathAndQuery: string) =>
+      verify(
+        null,
+        Buffer.from(
+          `${init.headers["X-Varis-Timestamp"]}.GET.${pathAndQuery}.`,
+        ),
+        createPublicKey(publicKeyPem),
+        Buffer.from(init.headers["X-Varis-Signature"], "base64"),
+      );
+    expect(signed("/run?city=Port+Harcourt&email=ada%40example.com")).toBe(true);
+    // A captured request replayed with a different query does not verify.
+    expect(signed("/run?city=Abuja&email=ada%40example.com")).toBe(false);
   });
 
   // The order is the whole design: nothing is charged before the row exists,
@@ -861,13 +900,13 @@ describe("POST /api/v1/invoke", () => {
   // and that stays in the logs: a caller branches on a small stable set, and
   // an agent's response to all of these is identical anyway.
 
-  it("rejects a developer access token with 403 before any lookup", async () => {
-    const res = await invoke({ key: DEV_ACCESS_TOKEN });
+  it("rejects a device token with 403 before any lookup", async () => {
+    const res = await invoke({ key: DEVICE_TOKEN });
     const json = await res.json();
 
     expect(res.status).toBe(403);
     expect(json.error.code).toBe("forbidden");
-    expect(json.error.message).toEqual(expect.stringContaining("agent key"));
+    expect(json.error.message).toEqual(expect.stringContaining("agent"));
     expect(json.request_id).toMatch(/^var_req_/);
     expect(db.fromCalls).toHaveLength(0);
     expect(db.rpcCalls).toHaveLength(0);
@@ -881,6 +920,7 @@ describe("POST /api/v1/invoke", () => {
     ["unknown agent key", "var_ak_" + "z".repeat(40)],
     ["unknown prefix", "var_xx_" + "z".repeat(40)],
     ["retired developer key", "var_sk_" + "e".repeat(40)],
+    ["Supabase access token", "eyJhbGci.eyJzdWIi.c2lnbmF0dXJl"],
     ["no bearer token", ""],
   ])("rejects a %s with 401 and writes nothing", async (_label, key) => {
     const res = await invoke({ key });

@@ -37,21 +37,45 @@ export type SignedHeaders = {
   "X-Varis-Key-Id": string;
 };
 
+/** What gets signed, besides the timestamp. */
+export type SignedRequest = {
+  method: "GET" | "POST";
+  /** The path and query exactly as sent, e.g. "/v1/weather?city=Lagos". */
+  pathAndQuery: string;
+  /** The exact body bytes sent. Empty for GET. */
+  rawBody: string;
+};
+
 /**
- * Signs "timestamp.rawBody".
+ * The string the signature covers:
+ * `${timestamp}.${method}.${pathAndQuery}.${rawBody}`.
  *
- * The timestamp is inside the signed data rather than beside it. If only the
- * body were signed, a captured request would replay forever.
+ * Exported so tests and providers build it the same way. The SDK's
+ * verifyRequest rebuilds it from the incoming request.
  *
- * Pass the exact bytes sent on the wire. Serializing twice produces different
- * key ordering and the provider's verification fails.
+ * Why each part is there:
+ *   - timestamp: inside the signed data, so a captured request cannot replay
+ *     past the freshness window.
+ *   - method and pathAndQuery: a captured request cannot be replayed to a
+ *     different endpoint at the same provider, or with a changed query. A GET
+ *     has no body, so without the query its signature would cover nothing.
+ *   - The host is left out, so a proxy that rewrites the host does not break
+ *     verification. A proxy that rewrites the path does.
  */
-export function signRequest(rawBody: string): SignedHeaders {
+export function signedString(timestamp: string, request: SignedRequest) {
+  return `${timestamp}.${request.method}.${request.pathAndQuery}.${request.rawBody}`;
+}
+
+/**
+ * Pass the exact path, query, and body bytes sent on the wire. Serializing
+ * twice produces different key ordering and the provider's verification fails.
+ */
+export function signRequest(request: SignedRequest): SignedHeaders {
   const timestamp = Math.floor(Date.now() / 1000).toString();
 
   const signature = sign(
     null,
-    Buffer.from(`${timestamp}.${rawBody}`),
+    Buffer.from(signedString(timestamp, request)),
     privateKey(),
   ).toString("base64");
 

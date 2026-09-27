@@ -11,6 +11,10 @@
 -- off the stored row, and converting it to cents just to hash it would be one
 -- more place for the two paths to disagree.
 --
+-- method is hashed because switching GET and POST changes what the provider
+-- receives. Adding it changed every stored hash once, so each existing service
+-- reports "updated" on its next publish and "unchanged" after that.
+--
 -- NOTE: adopting this changes every existing content_hash, because the price
 -- component now hashes as credits rather than cents. Each existing service
 -- reports "updated" on its next publish and "unchanged" from then on. With
@@ -25,7 +29,8 @@ create or replace function private.service_content_hash (
   arg_price_credits integer,
   arg_version text,
   arg_status text,
-  arg_category_slugs text[]
+  arg_category_slugs text[],
+  arg_method text
 )
 returns text
 language plpgsql
@@ -57,7 +62,8 @@ begin
         arg_price_credits::text,
         arg_version,
         arg_status,
-        array_to_string(coalesce(let_sorted_slugs, array[]::text[]), ',')
+        array_to_string(coalesce(let_sorted_slugs, array[]::text[]), ','),
+        arg_method
       ),
       'sha256'
     ),

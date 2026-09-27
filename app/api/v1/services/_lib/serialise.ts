@@ -2,15 +2,15 @@
 //
 // One place that turns a services row into the Service shape from openapi.yaml.
 //
-// Two shapes, one difference: endpoint_url. A caller who owns the service gets
-// it; discovery never does. A consumer learns what a service does and what it
+// Two shapes, one difference: endpoint_url and method. A caller who owns the
+// service gets them; discovery never does. A consumer learns what a service does and what it
 // costs, never where it lives, because routing is the gateway's job.
 
 import { creditsToCents } from "@/lib/money";
 
 /** Columns every serializer below expects to have selected. */
 export const SERVICE_COLUMNS =
-  "id, owner_id, slug, name, description, service_type, price_credits, status, version, endpoint_url, input_schema, output_schema, created_at, updated_at, service_category_assignments(category_slug)";
+  "id, owner_id, slug, name, description, service_type, price_credits, status, version, method, endpoint_url, input_schema, output_schema, created_at, updated_at, service_category_assignments(category_slug)";
 
 type ServiceRow = {
   id: string;
@@ -22,6 +22,7 @@ type ServiceRow = {
   price_credits: number;
   status: string;
   version: string;
+  method: string;
   endpoint_url: string;
   input_schema: Record<string, unknown>;
   output_schema: Record<string, unknown>;
@@ -50,12 +51,12 @@ function base(row: ServiceRow) {
   };
 }
 
-/** For the service's own owner. Includes endpoint_url. */
+/** For the service's own owner. Includes endpoint_url and method. */
 export function toOwnerService(row: ServiceRow) {
-  return { ...base(row), endpoint_url: row.endpoint_url };
+  return { ...base(row), method: row.method, endpoint_url: row.endpoint_url };
 }
 
-/** For anyone else. No endpoint_url. */
+/** For anyone else. No endpoint_url or method: agents always POST /v1/invoke. */
 export function toPublicService(row: ServiceRow) {
   return base(row);
 }

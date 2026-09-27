@@ -6,6 +6,7 @@
 
 import { VARIS_API_BASE_URL } from "@/lib/constants";
 import { signRequest } from "@/lib/crypto/signing";
+import { toQueryString } from "@/lib/gateway/query-string";
 import type { FailureReason } from "./errors";
 
 /** How long the provider has to answer, body included. */
@@ -32,43 +33,83 @@ function truncate(text: string) {
 }
 
 /**
+ * The URL, body, and signed parts for one call. GET puts the input in the
+ * query string and sends no body; POST sends it as the JSON body.
+ *
+ * The URL object is built once and both the fetch and the signature read from
+ * it, so what is signed is exactly what goes on the wire.
+ */
+function buildRequest(
+  method: "GET" | "POST",
+  endpointUrl: string,
+  input: unknown,
+  inputSchema: unknown,
+) {
+  const url = new URL(endpointUrl);
+  let rawBody = "";
+
+  if (method === "GET") {
+    url.search = toQueryString(input, inputSchema);
+  } else {
+    // Signed once, over the exact bytes sent. Re-serializing would change key
+    // order and the provider's verification would fail.
+    rawBody = JSON.stringify(input);
+  }
+
+  return {
+    url,
+    rawBody,
+    signedHeaders: signRequest({
+      method,
+      pathAndQuery: `${url.pathname}${url.search}`,
+      rawBody,
+    }),
+  };
+}
+
+/**
  * Signs and sends the call, then judges the answer.
  *
  * The provider's raw body never leaves this function. It is logged for
  * debugging and dropped, because forwarding it would hand an agent whatever a
  * misbehaving provider decided to put in an error page.
  *
- * Throws only if signing fails, which is a gateway fault rather than the
- * provider's and has no failure_reason that fits.
+ * Throws only if signing or query encoding fails, which is a gateway fault
+ * rather than the provider's and has no failure_reason that fits.
  */
 export async function callProvider(args: {
   requestId: string;
   invocationId: string;
   endpointUrl: string;
+  method: "GET" | "POST";
   input: unknown;
+  inputSchema: unknown;
   validateOutput: (payload: unknown) => boolean;
   outputErrors: () => unknown;
 }): Promise<ProviderResult> {
-  const { requestId, invocationId, endpointUrl, input } = args;
+  const { requestId, invocationId, method } = args;
 
-  // Signed once, over the exact bytes sent. Re-serializing would change key
-  // order and the provider's verification would fail.
-  const rawBody = JSON.stringify(input);
-  const signedHeaders = signRequest(rawBody);
+  const { url, rawBody, signedHeaders } = buildRequest(
+    method,
+    args.endpointUrl,
+    args.input,
+    args.inputSchema,
+  );
 
   const startedAt = new Date();
   let providerStatusCode: number | null = null;
 
   try {
-    const response = await fetch(endpointUrl, {
-      method: "POST",
+    const response = await fetch(url.href, {
+      method,
       headers: {
-        "Content-Type": "application/json",
+        ...(method === "POST" && { "Content-Type": "application/json" }),
+        Accept: "application/json",
         "User-Agent": USER_AGENT,
         "X-Varis-Request-Id": requestId,
         ...signedHeaders,
       },
-      body: rawBody,
+      body: method === "POST" ? rawBody : undefined,
       // A redirect is a non-2xx answer, not an instruction to post elsewhere.
       // Following one would send a signed body to a host the provider never
       // registered.

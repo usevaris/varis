@@ -6,18 +6,23 @@ grant execute on function
   to service_role;
 
 revoke execute on function
-  public.create_developer_key(text, text, uuid) from anon, authenticated;
+  public.join_waitlist(text, text, text, text, text) from anon, authenticated;
 grant execute on function
-  public.create_developer_key(text, text, uuid) to service_role;
+  public.join_waitlist(text, text, text, text, text) to service_role;
 
 revoke execute on function
-  public.revoke_developer_key(text, uuid) from anon, authenticated;
+  public.exchange_device_code(text) from anon, authenticated;
 grant execute on function
-  public.revoke_developer_key(text, uuid) to service_role;
+  public.exchange_device_code(text) to service_role;
+
+revoke execute on function
+  public.create_device_authorisation(text) from anon, authenticated;
+grant execute on function
+  public.create_device_authorisation(text) to service_role;
 
 revoke execute on function public.publish_service(
-  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text
+  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text
 ) from anon, authenticated;
 grant execute on function public.publish_service(
-  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text
+  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text
 ) to service_role;

@@ -25,7 +25,7 @@
 
 import { describeErrors, validatorsFor } from "@/lib/gateway/validators";
 import { adminClient } from "@/lib/supabase/admin";
-import { requireAgentActor } from "@/lib/supabase/gateway-actor";
+import { requireAgent } from "@/lib/supabase/gateway-actor";
 import {
   apiInsufficientFunds,
   apiSuccess,
@@ -41,16 +41,18 @@ import {
   replayResponse,
 } from "./errors";
 import { callProvider } from "./provider";
+import { VARIS_APP_URL } from "@/lib/constants";
 
 // TODO weekend 6: a short-lived signed link scoped to the owner, so an agent
 // can hand its owner a URL that needs no sign-in. Until that endpoint exists,
 // the dashboard is the honest answer.
-const FUNDING_URL = "https://varis.mx/dashboard/billing";
+const FUNDING_URL = `${VARIS_APP_URL}/dashboard/billing`;
 
 type ServiceRow = {
   id: string;
   status: string;
   endpoint_url: string;
+  method: "GET" | "POST";
   input_schema: unknown;
   output_schema: unknown;
   content_hash: string | null;
@@ -112,7 +114,7 @@ export async function POST(request: Request) {
 
   // 2. Authenticate ---------------------------------------------------------
 
-  const auth = await requireAgentActor(request.headers);
+  const auth = await requireAgent(request.headers);
   if (!auth.ok) {
     const code = auth.status === 403
       ? "forbidden"
@@ -128,7 +130,7 @@ export async function POST(request: Request) {
   const { data: service, error: serviceError } = await admin
     .from("services")
     .select(
-      "id, status, endpoint_url, input_schema, output_schema, content_hash",
+      "id, status, endpoint_url, method, input_schema, output_schema, content_hash",
     )
     .eq("id", serviceId)
     .maybeSingle<ServiceRow>();
@@ -303,13 +305,15 @@ export async function POST(request: Request) {
       requestId,
       invocationId: invocation.id,
       endpointUrl: service.endpoint_url,
+      method: service.method,
       input,
+      inputSchema: service.input_schema,
       validateOutput: (payload) => validators.output(payload) as boolean,
       outputErrors: () => validators.output.errors,
     });
   } catch (err) {
-    // Signing failed: a gateway fault with no failure_reason that fits. The
-    // hold stays open and the sweeper releases it.
+    // Signing or query encoding failed: a gateway fault with no failure_reason
+    // that fits. The hold stays open and the sweeper releases it.
     console.error("[gateway] SIGNING FAILED, invocation left processing", {
       requestId,
       invocationId: invocation.id,

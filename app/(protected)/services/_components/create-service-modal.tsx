@@ -25,6 +25,12 @@ import {
 } from "@/lib/queries/services";
 import { withAllRequired } from "@/lib/schema/json-schema";
 import {
+  DEFAULT_SERVICE_METHOD,
+  flatInputProblems,
+  SERVICE_METHODS,
+  type ServiceMethod,
+} from "@/lib/schema/flat-input";
+import {
   buildPayloadJson,
   type DraftFormState,
   EMPTY_SCHEMA_STATE,
@@ -47,6 +53,10 @@ const TYPE_OPTIONS = SERVICE_TYPES.map((type) => ({
   value: type,
   label: toTitleCase(type),
 }));
+const METHOD_OPTIONS = SERVICE_METHODS.map((method) => ({
+  value: method,
+  label: method,
+}));
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
 const PRICE_PATTERN = /^\d+(\.\d)?$/;
 const AUTOSAVE_DELAY_MS = 500;
@@ -60,8 +70,10 @@ function slugify(input: string): string {
     .slice(0, 64);
 }
 
+// No query or fragment: a GET service's input becomes the query string. The
+// services_endpoint_no_query constraint enforces the same rule.
 function isHttpsUrl(value: string): boolean {
-  if (!value.startsWith("https://")) return false;
+  if (!value.startsWith("https://") || /[?#]/.test(value)) return false;
   try {
     new URL(value);
     return true;
@@ -85,6 +97,7 @@ function initialState(): ModalState {
     slugTouched: false,
     serviceType: "",
     endpointUrl: "",
+    method: DEFAULT_SERVICE_METHOD,
     priceCentsText: "0",
     categorySlugs: new Set<string>(),
     inputSchema: EMPTY_SCHEMA_STATE,
@@ -102,6 +115,7 @@ function stateFromService(service: ServiceDetail): ModalState {
     slugTouched: true,
     serviceType: service.service_type,
     endpointUrl: service.endpoint_url,
+    method: service.method,
     priceCentsText: (service.price_credits / 100).toString(),
     categorySlugs: new Set(
       service.service_category_assignments.map((a) => a.category_slug),
@@ -159,6 +173,7 @@ export function CreateServiceModal({
     description,
     serviceType,
     endpointUrl,
+    method,
     priceCentsText,
     categorySlugs,
     inputSchema,
@@ -227,6 +242,14 @@ export function CreateServiceModal({
   const priceValid = PRICE_PATTERN.test(priceCentsText.trim());
   const priceCents = Number(priceCentsText);
 
+  // A GET sends the input as query parameters, so nested fields can't go out.
+  // Blocks publishing, not the draft: the user may be mid-way through
+  // switching to POST.
+  const inputFlatError = method === "GET" &&
+      flatInputProblems(schemaStateToJson(inputSchema)).length > 0
+    ? "GET sends input as query parameters, so every input field must be text, a number, true-or-false, or a list of those. Switch to POST for nested input."
+    : undefined;
+
   const detailsValid = name.trim().length > 0 &&
     slugFormatValid &&
     slugAvailable === true &&
@@ -252,6 +275,7 @@ export function CreateServiceModal({
         description: description.trim(),
         serviceType: serviceType as ServiceType,
         endpointUrl: endpointUrl.trim(),
+        method,
         priceCents,
         categorySlugs: Array.from(categorySlugs),
         inputSchema: schemaStateToJson(inputSchema),
@@ -289,6 +313,7 @@ export function CreateServiceModal({
         patch.slug = slug;
         patch.serviceType = serviceType as ServiceType;
         patch.endpointUrl = endpointUrl.trim();
+        patch.method = method;
         patch.priceCents = priceCents;
       }
 
@@ -315,6 +340,7 @@ export function CreateServiceModal({
     description,
     serviceType,
     endpointUrl,
+    method,
     priceCentsText,
     categorySlugs,
     inputSchema,
@@ -372,6 +398,7 @@ export function CreateServiceModal({
       ...(extracted.endpointUrl !== undefined && {
         endpointUrl: extracted.endpointUrl,
       }),
+      ...(extracted.method !== undefined && { method: extracted.method }),
       ...(extracted.priceCentsText !== undefined && {
         priceCentsText: extracted.priceCentsText,
       }),
@@ -421,6 +448,7 @@ export function CreateServiceModal({
         inputSchemaText: JSON.stringify(schemaStateToJson(inputSchema)),
         outputSchemaText: JSON.stringify(schemaStateToJson(outputSchema)),
         endpointUrl: endpointUrl.trim(),
+        method,
         priceCents,
         version: "1.0.0",
         status,
@@ -485,6 +513,8 @@ export function CreateServiceModal({
             slugAvailable={slugAvailable}
             checkingSlug={checkingSlug}
             endpointUrl={endpointUrl}
+            method={method}
+            inputFlatError={inputFlatError}
             priceCentsText={priceCentsText}
             categories={categories}
             confirmDelete={confirmDelete}
@@ -527,6 +557,8 @@ function FormPanel(
     slugAvailable,
     checkingSlug,
     endpointUrl,
+    method,
+    inputFlatError,
     priceCentsText,
     categories,
     confirmDelete,
@@ -553,6 +585,9 @@ function FormPanel(
     description: string;
     priceCentsText: string;
     endpointUrl: string;
+    method: ServiceMethod;
+    /** Set when the method is GET and the input schema can't be a query string. */
+    inputFlatError?: string;
     serviceId: string | null;
     categorySlugs: Set<string>;
     slugFormatValid: boolean;
@@ -671,8 +706,19 @@ function FormPanel(
             placeholder="https://api.example.com/v1/lookup"
             wrapperClassName="md:col-span-2"
             error={endpointUrl && !isHttpsUrl(endpointUrl)
-              ? "Must be a valid https URL."
+              ? "Must be a valid https URL with no query string."
               : undefined}
+          />
+
+          <SelectField
+            label="Method"
+            options={METHOD_OPTIONS}
+            value={method}
+            onChange={(e) =>
+              setState((prev) => ({
+                ...prev,
+                method: e.target.value as ServiceMethod,
+              }))}
           />
 
           <div className="flex flex-col gap-1.5 md:col-span-2">
@@ -700,6 +746,7 @@ function FormPanel(
                   raw: prev.inputSchema.raw,
                 },
               }))}
+            inputError={inputFlatError}
             outputFields={outputSchema.fields}
             outputLossy={outputSchema.lossy}
             onOutputChange={(fields) =>
@@ -767,7 +814,7 @@ function FormPanel(
                 <Button
                   onClick={handleSubmit}
                   disabled={!serviceId || !detailsValid ||
-                    isSubmitting}
+                    inputFlatError !== undefined || isSubmitting}
                 >
                   {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
                   {submitLabel}
