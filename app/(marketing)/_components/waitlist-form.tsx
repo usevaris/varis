@@ -13,6 +13,9 @@ export function WaitlistForm({ className = "" }: { className?: string }) {
   const inputId = useId();
   const errorId = useId();
   const [email, setEmail] = useState("");
+  // A field people never see or fill in. A bot that fills every input gives
+  // itself away, and the server quietly ignores it.
+  const [company, setCompany] = useState("");
   const [joined, setJoined] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -22,7 +25,7 @@ export function WaitlistForm({ className = "" }: { className?: string }) {
     if (!email || isPending) return;
     setError(null);
     startTransition(async () => {
-      const result = await joinWaitlistAction(email);
+      const result = await joinWaitlistAction(email, company);
       if (result.ok) setJoined(true);
       else setError(result.error);
     });
@@ -44,6 +47,16 @@ export function WaitlistForm({ className = "" }: { className?: string }) {
       <label htmlFor={inputId} className="sr-only">
         Email address
       </label>
+      <input
+        type="text"
+        name="company"
+        value={company}
+        onChange={(e) => setCompany(e.target.value)}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        className="absolute -left-[9999px] h-px w-px opacity-0"
+      />
       {/* Stacked on mobile, so the field must not take `flex-1` until the
           row direction makes that a width rather than a height. */}
       <div className="flex flex-col gap-px sm:flex-row">
