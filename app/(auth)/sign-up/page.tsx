@@ -3,6 +3,7 @@
 import { Button } from "@/app/_shared/components/button";
 import { TextField } from "@/app/_shared/components/inputs";
 import { SwitchLink } from "../_components/switch-link";
+import { VerifyEmailStep } from "../_components/verify-email-step";
 import type { SubmitEvent } from "react";
 import SignUpController from "./controller";
 
@@ -19,11 +20,18 @@ export default function SignUp() {
     submit,
     error,
     loading,
+    awaitingCode,
+    changeEmail,
   } = SignUpController();
 
   function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     submit();
+  }
+
+  // The second step of signing up: the code emailed to confirm the address.
+  if (awaitingCode) {
+    return <VerifyEmailStep email={email} onBack={changeEmail} />;
   }
 
   return (

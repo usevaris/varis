@@ -10,6 +10,10 @@ export default function SignInController() {
   const [password, setPassword] = useState<string>("");
   const [error, setError] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  // True for an account that signed up but never entered its email code.
+  // Sign-in never asks for a code otherwise: that would be two-factor
+  // authentication, which comes after the MVP.
+  const [awaitingCode, setAwaitingCode] = useState(false);
 
   function validate() {
     const emailError = new Validator().required().email().validate(email) ??
@@ -39,6 +43,16 @@ export default function SignInController() {
       password,
     });
 
+    if (authError?.code === "email_not_confirmed") {
+      // Send a fresh code, since the first may have expired. If one went
+      // out in the last minute, Supabase refuses to send another, and that
+      // one still works, so the step opens either way.
+      await supabase.auth.resend({ type: "signup", email });
+      setLoading(false);
+      setAwaitingCode(true);
+      return;
+    }
+
     setLoading(false);
 
     if (authError) {
@@ -62,5 +76,7 @@ export default function SignInController() {
     submit,
     error,
     loading,
+    awaitingCode,
+    changeEmail: () => setAwaitingCode(false),
   };
 }
