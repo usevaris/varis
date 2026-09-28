@@ -5,8 +5,12 @@ export async function proxy(request: NextRequest) {
   return await updateSession(request);
 }
 
+// The session check runs on dashboard pages only. API requests carry their
+// own credentials and must never be sent to sign-in: /api is the route
+// files' own path, and /v1 is the same routes on api.varis.my, before
+// next.config.ts rewrites them to /api/v1 (the proxy runs before rewrites).
 export const config = {
   matcher: [
-    "/((?!api|\\.well-known|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!api|v1/|v1$|\\.well-known|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
