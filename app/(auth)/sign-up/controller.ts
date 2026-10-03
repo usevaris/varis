@@ -12,6 +12,9 @@ export default function SignUpController() {
   const [ln, setLn] = useState<string>("");
   const [error, setError] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  // True once Supabase has emailed the confirmation code: the page then
+  // shows the code step in place of this form.
+  const [awaitingCode, setAwaitingCode] = useState(false);
 
   function validate() {
     const emailError = new Validator().required().email().validate(email) ??
@@ -54,10 +57,10 @@ export default function SignUpController() {
       return;
     }
 
+    // No session means the address must be confirmed first, with the code
+    // Supabase just emailed. The code step finishes signing in.
     if (!data.session) {
-      setError({
-        form: "Check your email to confirm your account before signing in.",
-      });
+      setAwaitingCode(true);
       return;
     }
 
@@ -81,5 +84,7 @@ export default function SignUpController() {
     submit,
     error,
     loading,
+    awaitingCode,
+    changeEmail: () => setAwaitingCode(false),
   };
 }

@@ -3,16 +3,31 @@
 import { Button } from "@/app/_shared/components/button";
 import { TextField } from "@/app/_shared/components/inputs";
 import { SwitchLink } from "../_components/switch-link";
+import { VerifyEmailStep } from "../_components/verify-email-step";
 import type { SubmitEvent } from "react";
 import SignInController from "./controller";
 
 export default function SignIn() {
-  const { email, setEmail, password, setPassword, submit, error, loading } =
-    SignInController();
+  const {
+    email,
+    setEmail,
+    password,
+    setPassword,
+    submit,
+    error,
+    loading,
+    awaitingCode,
+    changeEmail,
+  } = SignInController();
 
   function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     submit();
+  }
+
+  // Only for an account that never confirmed its email address.
+  if (awaitingCode) {
+    return <VerifyEmailStep email={email} onBack={changeEmail} />;
   }
 
   return (
