@@ -76,6 +76,9 @@ export function apiError(
   );
 }
 
+/** The 402's message, shared by every surface that reports insufficient funds. */
+export const INSUFFICIENT_FUNDS_MESSAGE = "The balance does not cover this call.";
+
 /**
  * The 402. Its own function because the extra fields nest INSIDE `error`,
  * which apiError cannot express, and because this is the one error an agent is
@@ -91,7 +94,7 @@ export function apiInsufficientFunds(
     {
       error: {
         code: "insufficient_funds" as const,
-        message: "The balance does not cover this call.",
+        message: INSUFFICIENT_FUNDS_MESSAGE,
         shortfall_credits: shortfallCredits,
         funding_url: fundingUrl,
       },

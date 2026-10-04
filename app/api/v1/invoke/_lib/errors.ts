@@ -1,11 +1,22 @@
-// Every way this route can end, in one table each.
+// Every way an invocation can end, in one table each, and the one function
+// that turns an outcome into an HTTP response.
 //
 // The codes below are all members of ErrorCode. The database raises its own
 // vocabulary (agent_revoked, idempotency_key_reuse) and those names are useful
 // in logs, but they never reach the wire: a caller branches on a closed set,
 // and specificity lives in the message.
 
-import { apiError, type ErrorCode, type ErrorDetail } from "@/lib/api/response";
+import {
+  apiError,
+  apiInsufficientFunds,
+  apiSuccess,
+  type ErrorCode,
+  type ErrorDetail,
+  INSUFFICIENT_FUNDS_MESSAGE,
+} from "@/lib/api/response";
+
+/** Every code except insufficient_funds, which has its own shape. */
+type PlainErrorCode = Exclude<ErrorCode, "insufficient_funds">;
 
 export type FailureReason = "provider_error" | "timeout" | "schema_violation";
 
@@ -19,7 +30,7 @@ export type InvocationRow = {
 /** Agent-facing mapping for each recorded failure reason. */
 export const FAILURE_RESPONSES: Record<
   FailureReason,
-  { status: number; code: ErrorCode; message: string }
+  { status: number; code: PlainErrorCode; message: string }
 > = {
   provider_error: {
     status: 502,
@@ -48,7 +59,7 @@ export const FAILURE_RESPONSES: Record<
  */
 export const BEGIN_ERRORS: Record<
   string,
-  { status: number; code: ErrorCode; message: string }
+  { status: number; code: PlainErrorCode; message: string }
 > = {
   idempotency_key_required: {
     status: 400,
@@ -89,26 +100,103 @@ export const LIMIT_MESSAGES: Record<string, string> = {
   daily_limit_exceeded: "The agent has reached its daily spend limit.",
 };
 
+/**
+ * Why a call did not produce output. Insufficient funds is its own shape
+ * because it carries what an agent needs to recover without a human: how
+ * short it is and where to top up.
+ */
+export type InvokeError =
+  | {
+    code: "insufficient_funds";
+    message: string;
+    shortfall_credits: number;
+    funding_url: string;
+  }
+  | {
+    code: PlainErrorCode;
+    message: string;
+    details?: ErrorDetail[];
+  };
+
+export type InvokeFailure = {
+  ok: false;
+  status: number;
+  requestId: string;
+  error: InvokeError;
+  invocationId?: string;
+  replayed?: true;
+};
+
+/**
+ * How a call ended, independent of how the caller asked. The REST route turns
+ * it into an HTTP response with invokeResultToResponse; the MCP server turns
+ * it into a tool result.
+ *
+ * A replayed success has no output: the provider payload is never stored.
+ */
+export type InvokeServiceResult =
+  | {
+    ok: true;
+    requestId: string;
+    invocationId: string;
+    output: unknown;
+    replayed?: false;
+  }
+  | { ok: true; requestId: string; invocationId: string; replayed: true }
+  | InvokeFailure;
+
 export function fail(
   requestId: string,
   status: number,
-  code: ErrorCode,
+  code: PlainErrorCode,
   message: string,
   options?: {
     details?: ErrorDetail[];
     invocationId?: string;
     replayed?: boolean;
   },
-) {
-  return apiError(status, code, message, requestId, options);
+): InvokeFailure {
+  return {
+    ok: false,
+    status,
+    requestId,
+    error: {
+      code,
+      message,
+      ...(options?.details ? { details: options.details } : {}),
+    },
+    ...(options?.invocationId ? { invocationId: options.invocationId } : {}),
+    ...(options?.replayed ? { replayed: true as const } : {}),
+  };
 }
 
-export function internalError(requestId: string, invocationId?: string) {
-  return apiError(
+export function insufficientFunds(
+  requestId: string,
+  shortfallCredits: number,
+  fundingUrl: string,
+): InvokeFailure {
+  return {
+    ok: false,
+    status: 402,
+    requestId,
+    error: {
+      code: "insufficient_funds",
+      message: INSUFFICIENT_FUNDS_MESSAGE,
+      shortfall_credits: shortfallCredits,
+      funding_url: fundingUrl,
+    },
+  };
+}
+
+export function internalError(
+  requestId: string,
+  invocationId?: string,
+): InvokeFailure {
+  return fail(
+    requestId,
     500,
     "internal_error",
     "Something went wrong.",
-    requestId,
     invocationId ? { invocationId } : undefined,
   );
 }
@@ -122,35 +210,65 @@ export function internalError(requestId: string, invocationId?: string) {
  * outcome without repeating the output. A caller that needs the output again
  * has to keep it.
  */
-export function replayResponse(row: InvocationRow) {
+export function replayResult(row: InvocationRow): InvokeServiceResult {
   if (row.status === "processing") {
-    return apiError(
+    return fail(
+      row.request_id,
       409,
       "invocation_in_progress",
       "A call with this Idempotency-Key is still in progress.",
-      row.request_id,
       { invocationId: row.id, replayed: true },
     );
   }
 
   if (row.status === "failed" && row.failure_reason) {
     const failure = FAILURE_RESPONSES[row.failure_reason];
-    return apiError(
-      failure.status,
-      failure.code,
-      failure.message,
-      row.request_id,
-      { invocationId: row.id, replayed: true },
+    return fail(row.request_id, failure.status, failure.code, failure.message, {
+      invocationId: row.id,
+      replayed: true,
+    });
+  }
+
+  return {
+    ok: true,
+    requestId: row.request_id,
+    invocationId: row.id,
+    replayed: true,
+  };
+}
+
+/** The one place an invocation outcome becomes an HTTP response. */
+export function invokeResultToResponse(result: InvokeServiceResult): Response {
+  if (result.ok) {
+    if (result.replayed) {
+      return Response.json(
+        {
+          request_id: result.requestId,
+          invocation_id: result.invocationId,
+          status: "success",
+          replayed: true,
+        },
+        { status: 200, headers: { "X-Varis-Request-Id": result.requestId } },
+      );
+    }
+    return apiSuccess(
+      { invocation_id: result.invocationId, output: result.output },
+      result.requestId,
     );
   }
 
-  return Response.json(
-    {
-      request_id: row.request_id,
-      invocation_id: row.id,
-      status: "success",
-      replayed: true,
-    },
-    { status: 200, headers: { "X-Varis-Request-Id": row.request_id } },
-  );
+  const { error } = result;
+  if (error.code === "insufficient_funds") {
+    return apiInsufficientFunds(
+      result.requestId,
+      error.shortfall_credits,
+      error.funding_url,
+    );
+  }
+
+  return apiError(result.status, error.code, error.message, result.requestId, {
+    details: error.details,
+    invocationId: result.invocationId,
+    replayed: result.replayed,
+  });
 }
