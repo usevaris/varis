@@ -120,6 +120,7 @@ describe("POST /api/v1/mcp", () => {
       price_cents: 5,
       categories: ["weather"],
       input_schema: db.services[0].input_schema,
+      output_schema: db.services[0].output_schema,
     }]);
   });
 

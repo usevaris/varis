@@ -19,26 +19,26 @@ export const SEARCH_DEFAULT_LIMIT = 10;
 export const SEARCH_MAX_LIMIT = 25;
 
 export const SERVER_INSTRUCTIONS =
-  "Varis is a marketplace of paid services an agent can call. Find a service " +
+  "Varis is a marketplace of services an agent can call. Find a service " +
   "with search_services, then call it with invoke_service, passing input that " +
-  "matches the input_schema from the search result. Calls are charged to the " +
-  "owner's prepaid balance at the listed price.";
+  "matches the input_schema from the search result. Invocations are charged to " +
+  "the agent's owner's prepaid balance at the listed price.";
 
 const SEARCH_DESCRIPTION =
-  "Search the Varis marketplace for services you can call. Always use this " +
+  "Search the Varis marketplace for services you can invoke. Always use this " +
   "before invoke_service: it returns each service's id, what it does, its " +
-  "price in US cents per call, and its input_schema, the JSON Schema that " +
-  "invoke_service's input must match. Describe the task in plain words, for " +
-  'example "current weather for a city".';
+  "price in US cents per invocation, and its input_schema, the JSON Schema that " +
+  "invoke_service's input must match. When searching, describe the task in " +
+  'plain words, for example "current weather for a city".';
 
 const INVOKE_DESCRIPTION =
-  "Call a Varis service and get its output. Get the service_id and the " +
+  "Invoke a Varis service and get its output. Get the service_id and the " +
   "input_schema from search_services first; input must match that " +
-  "input_schema exactly, or the call is rejected without being charged. " +
-  "Each call is charged the service's price. If a call fails because of a " +
+  "input_schema exactly, or the invocation is rejected without being charged. " +
+  "Each invocation is charged the service's price. If an invocation fails because of a " +
   "network error or a timeout, retry with the same idempotency_key: Varis " +
-  "then charges once and never runs the call twice. Use a new " +
-  "idempotency_key for every new call. A retry of a call that already " +
+  "then charges once and never runs the invocation twice. Use a new " +
+  "idempotency_key for every new invocation. A retry of an invocation that already " +
   "succeeded confirms it, but cannot return the output again. If the balance " +
   "is too low, the error includes funding_url: show that link to the user " +
   "so they can top up, then retry with the same idempotency_key.";
@@ -95,6 +95,7 @@ export function registerVarisTools(server: McpServer) {
           price_cents: service.price_cents,
           categories: service.categories,
           input_schema: service.input_schema,
+          output_schema: service.output_schema,
         })),
       });
     },
@@ -161,7 +162,7 @@ export function invokeResultToToolResult(
       status: "success",
       replayed: true,
       message:
-        "A call with this idempotency_key already succeeded and was charged once. Its output is not stored, so it cannot be returned again.",
+        "A call with this idempotency_key already succeeded and was charged once. For privacy reasons, its output is not stored, so it cannot be returned again.",
       invocation_id: result.invocationId,
       idempotency_key: idempotencyKey,
       request_id: result.requestId,
