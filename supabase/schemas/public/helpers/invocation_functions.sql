@@ -149,9 +149,30 @@ begin
 end;
 $$;
 
--- Fails rows the gateway abandoned, for example when the process died between
--- begin_invocation and complete_invocation. Weekend 5 extends this to release
--- the matching hold. Scheduled from pg_cron.
+-- Closes out calls the gateway abandoned, on both tables.
+--
+-- The gateway settles or fails every call within the provider's 30-second
+-- timeout. A call still open after five minutes means the process died
+-- partway, and nothing else will ever close it:
+--
+--   invocations   a row left `processing` becomes `failed` with `timeout`,
+--                 so a retry with the same key gets an answer instead of
+--                 "still in progress" forever.
+--   transactions  an invocation hold left `hold` becomes `failed`. Failing
+--                 is the release: public.balances stops counting it. No
+--                 earning is written, because only settlement pays the
+--                 provider.
+--
+-- Holds are swept by their own age, not only through an expired invocation.
+-- That also catches a hold whose settlement write failed after
+-- complete_invocation recorded success. Failing it refunds a call the
+-- provider delivered; rare, and accepted until the failure paths are built.
+--
+-- Invocation holds only. A payout is also held until its transfer confirms,
+-- which can take days.
+--
+-- Returns the number of invocations expired. Scheduled from pg_cron every
+-- five minutes as the job 'expire-stale-invocations'.
 create or replace function public.expire_stale_invocations (
   arg_older_than interval default '00:05:00'
 ) returns integer
@@ -172,6 +193,13 @@ begin
     returning id
   )
   select count(*) into let_count from let_expired;
+
+  update public.transactions
+  set status = 'failed',
+      completed_at = now()
+  where status = 'hold'
+    and transaction_type = 'invocation'
+    and held_at < now() - arg_older_than;
 
   return let_count;
 end;

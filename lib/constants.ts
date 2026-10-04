@@ -15,8 +15,8 @@ export const VARIS_APP_HOST = "varis.my";
  * The dashboard origin. VARIS_APP_URL overrides it for local development, so
  * a CLI pointed at localhost is sent to the local approval page.
  */
-export const VARIS_APP_URL =
-  process.env.VARIS_APP_URL ?? `https://${VARIS_APP_HOST}`;
+export const VARIS_APP_URL = process.env.VARIS_APP_URL ??
+  `https://${VARIS_APP_HOST}`;
 
 /**
  * Where the CLI sends the developer to approve a sign-in (RFC 8628). Under
@@ -33,7 +33,7 @@ export const CREDITS_PER_USD = 10_000;
  * a few hundred calls at typical prices — enough warning to top up before an
  * agent starts failing mid-task.
  */
-export const LOW_BALANCE_CREDITS = 100_000;
+export const LOW_BALANCE_CREDITS = 30_000;
 
 /** Window for the "last 7 days" metrics on the dashboard home. */
 export const ACTIVITY_WINDOW_DAYS = 7;
