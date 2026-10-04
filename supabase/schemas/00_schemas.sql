@@ -14,7 +14,5 @@ create extension if not exists pgtap with schema extensions;
 create extension if not exists pgcrypto with schema extensions;
 create extension if not exists "uuid-ossp" with schema extensions;
 
--- pg_cron runs public.expire_stale_invocations every five minutes. The schedule
--- itself is a row in cron.job, which the declarative diff does not capture,
--- so it lives in a hand-written migration, not here.
+-- pg_cron runs the jobs declared in public/configs/002_cron_jobs.sql.
 create extension if not exists pg_cron;

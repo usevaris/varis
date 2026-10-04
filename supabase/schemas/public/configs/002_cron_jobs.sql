@@ -1,0 +1,19 @@
+-- Scheduled jobs. pg_cron stores each in cron.job, and the pg-delta engine
+-- manages them like any other schema object: declared here, written into
+-- migrations as cron.schedule and cron.unschedule calls. A job that runs in
+-- the database but is missing here reads as "delete it", and sync refuses to
+-- plan.
+--
+-- The form is the one pg-delta's own export writes: schedule_in_database
+-- with the database, the role that runs the job, and whether it is active.
+
+-- Closes out calls the gateway abandoned: invocations left processing and
+-- the holds behind them. See public.expire_stale_invocations.
+select cron.schedule_in_database(
+  'expire-stale-invocations',
+  '*/5 * * * *',
+  'select public.expire_stale_invocations()',
+  'postgres',
+  null,
+  true
+);
