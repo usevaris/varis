@@ -1,11 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { ChevronDown, Loader2, X } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Modal } from "@/app/_shared/components/modal";
 import { Button } from "@/app/_shared/components/button";
-import { SelectField, TextField } from "@/app/_shared/components/inputs";
 import { Skeleton } from "@/app/_shared/components/skeleton";
 import { showToast } from "@/app/_shared/components/toast";
 import { TOP_UP_PRESET_CENTS } from "@/lib/constants";
@@ -183,63 +182,102 @@ export function TopUpModal({
   const busy = pending !== null;
 
   return (
-    <Modal open={open} onClose={busy ? () => {} : onClose}>
-      <div className="max-w-md w-full shrink-0 rounded-3xl border border-fg/8 bg-bg p-6 shadow-xl">
-        <h2 className="text-lg font-semibold">Top up</h2>
-        <p className="mt-1 text-sm text-fg/60">
+    <Modal open={open} onClose={busy ? () => {} : onClose} size="md">
+      <div className="relative w-full rounded-3xl border border-fg/8 bg-bg px-8 pt-8 pb-7 shadow-xl sm:px-10">
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={busy}
+          aria-label="Close"
+          className="absolute top-5 right-5 rounded-full p-1.5 text-fg/50 transition-colors hover:bg-fg/5 hover:text-fg cursor-pointer disabled:opacity-50"
+        >
+          <X size={18} />
+        </button>
+
+        <h2 className="text-xl font-semibold">Top up</h2>
+        <p className="mt-1.5 text-sm text-fg/60">
           Add funds your agents can spend on services.
         </p>
 
-        <div className="mt-6 grid grid-cols-5 gap-2">
-          {TOP_UP_PRESET_CENTS.map((cents) => (
-            <button
-              key={cents}
-              type="button"
-              onClick={() => choosePreset(cents)}
-              disabled={busy}
-              aria-pressed={presetCents === cents}
-              className={`rounded-full border px-2 py-2 text-sm tabular-nums transition-colors cursor-pointer disabled:opacity-50 ${
-                presetCents === cents
-                  ? "border-fg bg-fg text-bg"
-                  : "border-fg/8 hover:bg-fg/5"
-              }`}
-            >
-              ${(cents / 100).toLocaleString("en-US")}
-            </button>
-          ))}
+        <div className="mt-8 grid grid-cols-5 gap-2.5">
+          {TOP_UP_PRESET_CENTS.map((cents) => {
+            const selected = presetCents === cents;
+            return (
+              <button
+                key={cents}
+                type="button"
+                onClick={() => choosePreset(cents)}
+                disabled={busy}
+                aria-pressed={selected}
+                className={`rounded-full px-2 py-2.5 text-sm tabular-nums transition-colors cursor-pointer disabled:opacity-50 ${
+                  selected
+                    ? "arc-border bg-fg/5 font-medium"
+                    : "border border-fg/8 text-fg/80 hover:bg-fg/5"
+                }`}
+              >
+                ${(cents / 100).toLocaleString("en-US")}
+              </button>
+            );
+          })}
         </div>
 
-        <TextField
-          wrapperClassName="mt-4"
-          label="Or enter an amount"
-          value={custom}
-          onChange={(e) => typeCustom(e.target.value)}
-          placeholder="$10 to $2,000"
-          inputMode="decimal"
-          disabled={busy}
-          error={amountError ?? undefined}
-        />
+        <label className="mt-8 flex flex-col items-center gap-1.5">
+          <span
+            className={`flex items-baseline justify-center text-3xl font-semibold tabular-nums ${
+              custom ? "text-fg" : "text-fg/25"
+            }`}
+          >
+            $
+            <input
+              value={custom}
+              onChange={(e) => typeCustom(e.target.value)}
+              placeholder="0.00"
+              inputMode="decimal"
+              autoComplete="off"
+              disabled={busy}
+              aria-invalid={!!amountError}
+              style={{ width: `${Math.max(custom.length, 4)}ch` }}
+              className="bg-transparent text-center text-fg outline-none placeholder:text-fg/25 caret-blue-500"
+            />
+          </span>
+          <span className="text-xs text-fg/50">
+            Custom amount, $10 to $2,000
+          </span>
+          {amountError && (
+            <span className="text-xs text-red-600">{amountError}</span>
+          )}
+        </label>
 
-        <div className="mt-6">
+        <div className="mt-8">
           {cards.isPending
-            ? <Skeleton className="h-11 w-full rounded-xl" />
+            ? <Skeleton className="h-12 w-full rounded-xl" />
             : selectedCard && (
               <div className="flex flex-col gap-2">
-                <SelectField
-                  label="Card"
-                  value={selectedCard.id}
-                  onChange={(e) => {
-                    setCardId(e.target.value);
-                    setConfirmingRemove(false);
-                  }}
-                  options={savedCards.map((card) => ({
-                    value: card.id,
-                    label: `${cardLabel(card)}  ·  expires ${
-                      String(card.expMonth).padStart(2, "0")
-                    }/${String(card.expYear).slice(-2)}`,
-                  }))}
-                  disabled={busy}
-                />
+                <span className="text-xs text-fg/50">Card</span>
+                <div className="relative">
+                  <select
+                    value={selectedCard.id}
+                    onChange={(e) => {
+                      setCardId(e.target.value);
+                      setConfirmingRemove(false);
+                    }}
+                    disabled={busy}
+                    aria-label="Card"
+                    className="w-full appearance-none rounded-xl bg-fg/5 px-4 py-3 pr-10 text-sm outline-none transition-colors hover:bg-fg/[0.07] focus:bg-fg/[0.07] cursor-pointer disabled:opacity-50"
+                  >
+                    {savedCards.map((card) => (
+                      <option key={card.id} value={card.id}>
+                        {cardLabel(card)} · expires{" "}
+                        {String(card.expMonth).padStart(2, "0")}/
+                        {String(card.expYear).slice(-2)}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={16}
+                    className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-fg/50"
+                  />
+                </div>
                 {confirmingRemove
                   ? (
                     <p className="text-xs text-fg/70">
@@ -265,7 +303,7 @@ export function TopUpModal({
                   : (
                     <button
                       type="button"
-                      className="self-start text-xs text-fg/60 hover:text-fg cursor-pointer"
+                      className="self-start text-xs text-fg/50 hover:text-fg cursor-pointer"
                       onClick={() => setConfirmingRemove(true)}
                       disabled={busy}
                     >
@@ -282,13 +320,15 @@ export function TopUpModal({
           )}
         </div>
 
-        {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+        {error && <p className="mt-6 text-sm text-red-600">{error}</p>}
 
-        <div className="mt-6 flex flex-col items-stretch gap-3">
+        <div className="mt-8 flex flex-col items-stretch gap-4">
           {selectedCard
             ? (
               <>
                 <Button
+                  variant="accent"
+                  className="py-3"
                   onClick={() => payWithSavedCard(selectedCard)}
                   disabled={!amountValid || busy}
                 >
@@ -301,7 +341,7 @@ export function TopUpModal({
                   type="button"
                   onClick={payWithNewCard}
                   disabled={!amountValid || busy}
-                  className="inline-flex items-center justify-center gap-2 text-sm text-fg/70 hover:text-fg cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 text-sm text-fg/60 hover:text-fg cursor-pointer disabled:opacity-50"
                 >
                   {pending === "new-card" && (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -312,6 +352,8 @@ export function TopUpModal({
             )
             : (
               <Button
+                variant="accent"
+                className="py-3"
                 onClick={payWithNewCard}
                 disabled={!amountValid || busy || cards.isPending}
               >
@@ -321,9 +363,6 @@ export function TopUpModal({
                 Pay {amountLabel}
               </Button>
             )}
-          <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
         </div>
       </div>
     </Modal>

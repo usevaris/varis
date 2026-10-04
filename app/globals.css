@@ -72,12 +72,17 @@ body {
 }
 
 /* A colored comet travels around the element's border, using the border
-   itself as its track (via mask-composite ring), and pauses on focus. */
-.waitlist-arc {
+   itself as its track (via mask-composite ring), and pauses on focus.
+
+   .arc-border is the same comet without the pause or the glow, for a
+   selected option that is focused because it was just clicked. */
+.waitlist-arc,
+.arc-border {
   position: relative;
 }
 
-.waitlist-arc::before {
+.waitlist-arc::before,
+.arc-border::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -185,6 +190,55 @@ body {
 
 .grid-cell:hover {
   background-color: color-mix(in srgb, var(--fg) 2.5%, transparent);
+}
+
+/* ---------------------------------------------------------------------------
+   Modal aurora
+
+   A soft, slowly drifting wash of colour behind every modal, so a dialog
+   lifts off the scrim instead of sitting flat on it. It lives inside the
+   dialog's own stacking context (the scale transition creates one), so
+   z-index -1 paints it behind the modal's content and above the scrim.
+   --------------------------------------------------------------------------- */
+.modal-aurora {
+  position: absolute;
+  inset: -56px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 64px;
+  background:
+    radial-gradient(42% 52% at 18% 28%, hsl(217 91% 60% / 0.7), transparent 70%),
+    radial-gradient(46% 56% at 82% 22%, hsl(268 85% 66% / 0.6), transparent 70%),
+    radial-gradient(52% 50% at 64% 86%, hsl(174 78% 48% / 0.5), transparent 70%),
+    radial-gradient(38% 46% at 14% 84%, hsl(328 85% 64% / 0.45), transparent 70%);
+  filter: blur(56px);
+  opacity: 0.28;
+  animation: aurora-drift 16s ease-in-out infinite alternate;
+}
+
+@media (prefers-color-scheme: dark) {
+  .modal-aurora {
+    opacity: 0.5;
+  }
+}
+
+@keyframes aurora-drift {
+  0% {
+    transform: translate(-2%, -1%) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate(2%, 1.5%) rotate(7deg) scale(1.05);
+  }
+  100% {
+    transform: translate(-1%, 2%) rotate(-5deg) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-aurora,
+  .arc-border::before {
+    animation: none;
+  }
 }
 
 /* In-page anchors glide rather than jump, unless the reader has asked for
