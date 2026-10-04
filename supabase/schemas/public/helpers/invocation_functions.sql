@@ -150,8 +150,8 @@ end;
 $$;
 
 -- Fails rows the gateway abandoned, for example when the process died between
--- begin_invocation and complete_invocation. Weekend 5 extends this to release
--- the matching hold. Scheduled from pg_cron.
+-- begin_invocation and complete_invocation. Not scheduled. The money side of
+-- the same crash, an open hold, is released by private.fail_stale_holds.
 create or replace function public.expire_stale_invocations (
   arg_older_than interval default '00:05:00'
 ) returns integer
