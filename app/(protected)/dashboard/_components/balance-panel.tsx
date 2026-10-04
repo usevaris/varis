@@ -51,7 +51,7 @@ export function BalancePanel() {
             <Button
               variant="secondary"
               onClick={() => setTopUpOpen(true)}
-              className="-mt-1 -mr-1 px-3 py-1 text-xs"
+              className="-mt-1 -mr-1 pr-3! pl-2.5! bg-fg/2 py-2! text-xs spectrum-border"
             >
               <Plus size={14} />
               Top up

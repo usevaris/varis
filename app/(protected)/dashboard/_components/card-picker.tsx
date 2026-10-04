@@ -140,7 +140,9 @@ export function CardPicker({
         <CardSummary card={selected} />
         <ChevronDown
           size={16}
-          className={`text-fg/50 transition-transform ${open ? "rotate-180" : ""}`}
+          className={`text-fg/50 transition-transform ${
+            open ? "rotate-180" : ""
+          }`}
         />
       </button>
 
@@ -151,7 +153,7 @@ export function CardPicker({
           aria-label="Saved cards"
           onKeyDown={handleKeyDown}
           style={position}
-          className="spectrum-border fixed z-60 min-w-64 overflow-y-auto rounded-2xl bg-bg p-1.5 shadow-xl"
+          className="border border-fg/12 fixed z-60 min-w-64 overflow-y-auto rounded-2xl bg-bg p-1 space-y-1 shadow-xl"
         >
           {cards.map((card, index) => {
             const isSelected = card.id === selected.id;
@@ -165,7 +167,7 @@ export function CardPicker({
                 role="option"
                 aria-selected={isSelected}
                 onClick={() => choose(card.id)}
-                className="flex w-full items-center justify-between gap-4 rounded-xl px-3 py-2.5 text-sm outline-none transition-colors hover:bg-fg/5 focus:bg-fg/5 cursor-pointer"
+                className="flex w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-sm outline-none transition-colors hover:bg-fg/5 focus:bg-fg/5 cursor-pointer"
               >
                 <CardSummary card={card} />
                 {isSelected && <Check size={16} className="text-blue-500" />}
