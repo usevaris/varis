@@ -124,10 +124,67 @@ export async function GET(request: Request) {
     }
   }
 
+  const result = await searchServices({
+    query: q,
+    categories,
+    maxPriceCredits,
+    limit,
+    cursor,
+    requestId,
+  });
+
+  if (!result.ok) {
+    return apiError(
+      500,
+      "internal_error",
+      "Could not search services.",
+      requestId,
+    );
+  }
+
+  const { services, nextCursor } = result;
+
+  return apiSuccess(
+    {
+      data: services,
+      next_cursor: nextCursor,
+      next_url: nextCursor ? buildNextUrl(params, nextCursor) : null,
+    },
+    requestId,
+  );
+}
+
+export type PublicService = ReturnType<typeof toPublicService>;
+
+/**
+ * One page of published services, ranked for the query. Shared by GET
+ * /v1/services and the MCP server's search_services tool. Callers check
+ * their own bounds on limit; search_services caps it at 100 regardless.
+ *
+ * nextCursor is null on the last page.
+ */
+export async function searchServices({
+  query,
+  categories,
+  maxPriceCredits,
+  limit,
+  cursor,
+  requestId,
+}: {
+  query: string | null;
+  categories: string[];
+  maxPriceCredits: number | null;
+  limit: number;
+  cursor: { rank: number; id: string } | null;
+  requestId: string;
+}): Promise<
+  | { ok: true; services: PublicService[]; nextCursor: string | null }
+  | { ok: false }
+> {
   // Ask for one more than requested. If it comes back, there is another page,
   // which is cheaper and more accurate than counting the whole result set.
   const { data, error } = await adminClient().rpc("search_services", {
-    arg_query: q,
+    arg_query: query,
     arg_category_slugs: categories.length > 0 ? categories : null,
     arg_max_price_credits: maxPriceCredits,
     arg_limit: limit + 1,
@@ -137,12 +194,7 @@ export async function GET(request: Request) {
 
   if (error) {
     console.error("[api] search_services failed", { requestId, error });
-    return apiError(
-      500,
-      "internal_error",
-      "Could not search services.",
-      requestId,
-    );
+    return { ok: false };
   }
 
   const rows = (data ?? []) as SearchRow[];
@@ -150,16 +202,11 @@ export async function GET(request: Request) {
   const page = hasMore ? rows.slice(0, limit) : rows;
   const last = page.at(-1);
 
-  const nextCursor = hasMore && last ? encodeCursor(last.rank, last.id) : null;
-
-  return apiSuccess(
-    {
-      data: page.map(toPublicService),
-      next_cursor: nextCursor,
-      next_url: nextCursor ? buildNextUrl(params, nextCursor) : null,
-    },
-    requestId,
-  );
+  return {
+    ok: true,
+    services: page.map(toPublicService),
+    nextCursor: hasMore && last ? encodeCursor(last.rank, last.id) : null,
+  };
 }
 
 /**
