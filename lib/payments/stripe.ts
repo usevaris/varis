@@ -3,6 +3,8 @@ import Stripe from "stripe";
 import {
   type CardBrand,
   CardNotFoundError,
+  InvalidWebhookError,
+  type PaymentEvent,
   type ChargeSavedCardResult,
   type PaymentAdapter,
   type SavedCard,
@@ -22,7 +24,10 @@ const TOP_UP_PRODUCT_NAME = "Varis credits";
 /**
  * Wraps a Stripe client. Tests pass a fake; the app uses paymentAdapter().
  */
-export function createStripePaymentAdapter(stripe: Stripe): PaymentAdapter {
+export function createStripePaymentAdapter(
+  stripe: Stripe,
+  webhookSecret: string | undefined = process.env.STRIPE_WEBHOOK_SECRET,
+): PaymentAdapter {
   /** The card, only if it is saved on this customer. */
   async function ownedCard(customerId: string, cardId: string) {
     let card: Stripe.PaymentMethod;
@@ -44,6 +49,52 @@ export function createStripePaymentAdapter(stripe: Stripe): PaymentAdapter {
   }
 
   return {
+    parseWebhookEvent(rawBody, signature): PaymentEvent {
+      if (!webhookSecret) throw new Error("STRIPE_WEBHOOK_SECRET is not set");
+
+      let event: Stripe.Event;
+      try {
+        event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
+      } catch (err) {
+        throw new InvalidWebhookError(
+          err instanceof Error ? err.message : "Invalid signature",
+        );
+      }
+
+      if (event.type !== "payment_intent.succeeded") {
+        return { type: "ignored", reason: `unhandled event ${event.type}` };
+      }
+
+      const intent = event.data.object;
+      const ownerId = intent.metadata?.owner_id;
+      const credits = intent.metadata?.credits;
+
+      // A payment Varis did not create, such as one from `stripe trigger`.
+      if (!ownerId || !credits) {
+        return { type: "ignored", reason: `${intent.id} is not a top-up` };
+      }
+      if (intent.currency !== "usd") {
+        return {
+          type: "ignored",
+          reason: `${intent.id} is in ${intent.currency}, not usd`,
+        };
+      }
+      if (!/^[1-9][0-9]*$/.test(credits)) {
+        return {
+          type: "ignored",
+          reason: `${intent.id} has malformed credits metadata`,
+        };
+      }
+
+      return {
+        type: "top_up_succeeded",
+        paymentId: intent.id,
+        ownerId,
+        credits: Number(credits),
+        amountReceivedCents: intent.amount_received,
+      };
+    },
+
     async createCustomer({ ownerId, ownerName }) {
       const customer = await stripe.customers.create(
         { name: ownerName, metadata: { owner_id: ownerId } },

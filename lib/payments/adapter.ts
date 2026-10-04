@@ -57,7 +57,30 @@ export type ChargeSavedCardResult =
   /** Declined. The message is the processor's, written for the cardholder. */
   | { status: "declined"; message: string };
 
+/**
+ * A processor event, as Varis cares about it. Everything else the processor
+ * sends arrives as "ignored", with a reason for the log.
+ */
+export type PaymentEvent =
+  | {
+    type: "top_up_succeeded";
+    /** The processor's payment ID: credit_topup's external reference. */
+    paymentId: string;
+    ownerId: string;
+    /** The credits the payment was created for, from its metadata. */
+    credits: number;
+    /** What actually arrived, in US cents. */
+    amountReceivedCents: number;
+  }
+  | { type: "ignored"; reason: string };
+
 export interface PaymentAdapter {
+  /**
+   * Verifies a webhook request's signature and reads its event. Throws
+   * InvalidWebhookError when the signature does not check out.
+   */
+  parseWebhookEvent(rawBody: string, signature: string): PaymentEvent;
+
   /**
    * Creates the processor customer for an owner. Repeating it for the same
    * owner within a day returns the same customer.
@@ -105,5 +128,13 @@ export class CardNotFoundError extends Error {
   constructor() {
     super("card_not_found");
     this.name = "CardNotFoundError";
+  }
+}
+
+/** A webhook request that is not provably from the processor. */
+export class InvalidWebhookError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidWebhookError";
   }
 }
