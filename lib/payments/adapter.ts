@@ -1,0 +1,91 @@
+// The payment processor, as the rest of Varis sees it.
+//
+// Nothing outside lib/payments imports a processor's SDK or types. Everything
+// here is in Varis terms: whole US cents, owners, saved cards. stripe.ts is
+// the one implementation; another processor would be another file behind
+// this same interface.
+//
+// The adapter knows nothing about the database. Which customer belongs to
+// which owner is decided in top-up.ts, which calls this with IDs it trusts.
+
+/** A reusable card on an owner's customer, safe to show in the browser. */
+export type SavedCard = {
+  id: string;
+  /** Display name, for example "Visa" or "Mastercard". */
+  brand: string;
+  last4: string;
+  expMonth: number;
+  expYear: number;
+};
+
+/**
+ * What every top-up payment carries, so crediting never depends on who
+ * started it. M2's webhook reads it back from the payment.
+ */
+export type TopUpPurpose = {
+  ownerId: string;
+  /** Credits to add, already converted from cents with lib/money.ts. */
+  credits: number;
+  /** The member who paid from the dashboard. Absent on the public fund page. */
+  userId?: string;
+};
+
+export type ChargeSavedCardResult =
+  | { status: "succeeded"; paymentId: string }
+  /** Accepted; the processor finishes it shortly. Credit arrives by webhook. */
+  | { status: "processing"; paymentId: string }
+  /** The bank wants the cardholder to authenticate. Nothing was charged. */
+  | { status: "requires_action" }
+  /** Declined. The message is the processor's, written for the cardholder. */
+  | { status: "declined"; message: string };
+
+export interface PaymentAdapter {
+  /**
+   * Creates the processor customer for an owner. Repeating it for the same
+   * owner within a day returns the same customer.
+   */
+  createCustomer(args: { ownerId: string; ownerName: string }): Promise<string>;
+
+  /** Cards the owner chose to save, newest first. */
+  listSavedCards(customerId: string): Promise<SavedCard[]>;
+
+  /**
+   * Removes a saved card. Throws CardNotFoundError when the card does not
+   * belong to this customer.
+   */
+  removeSavedCard(customerId: string, cardId: string): Promise<void>;
+
+  /**
+   * A hosted checkout page for one top-up. With a customer, the payer may
+   * save the card to it; without one, nothing is saved anywhere.
+   */
+  createTopUpCheckout(args: {
+    amountCents: number;
+    purpose: TopUpPurpose;
+    customerId: string | null;
+    successUrl: string;
+    cancelUrl: string;
+  }): Promise<{ url: string }>;
+
+  /**
+   * Charges a saved card while the owner is present. Throws
+   * CardNotFoundError when the card does not belong to this customer.
+   *
+   * The idempotency key makes a double click one charge.
+   */
+  chargeSavedCard(args: {
+    amountCents: number;
+    purpose: TopUpPurpose;
+    customerId: string;
+    cardId: string;
+    idempotencyKey: string;
+  }): Promise<ChargeSavedCardResult>;
+}
+
+/** The card is unknown, or saved on a different customer. */
+export class CardNotFoundError extends Error {
+  constructor() {
+    super("card_not_found");
+    this.name = "CardNotFoundError";
+  }
+}

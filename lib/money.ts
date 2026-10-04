@@ -7,7 +7,11 @@
 // fine: credits at $0.0001 each. The 100:1 gap is what lets a 20% platform fee
 // on a one cent call come out as an exact integer instead of rounding.
 
-import { CREDITS_PER_USD } from "@/lib/constants";
+import {
+  CREDITS_PER_USD,
+  TOP_UP_MAX_CENTS,
+  TOP_UP_MIN_CENTS,
+} from "@/lib/constants";
 
 /** One US cent is 100 credits. One credit is $0.0001. */
 export const CREDITS_PER_CENT = 100;
@@ -63,4 +67,32 @@ export function formatCredits(credits: number): string {
 /** Same as formatCredits, with an explicit + on anything that adds credits. */
 export function formatSignedCredits(credits: number): string {
   return credits > 0 ? `+${formatCredits(credits)}` : formatCredits(credits);
+}
+
+/**
+ * A dollar amount someone typed, as whole cents: "25" is 2500, "12.5" is
+ * 1250, "$1,000.05" is 100005. Null for anything else, including more than
+ * two decimals. Parsed as text, never through a float.
+ */
+export function parseDollarsToCents(input: string): number | null {
+  const match = /^\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/.exec(
+    input.trim(),
+  );
+  if (!match) return null;
+  const dollars = Number(match[1].replaceAll(",", ""));
+  const cents = Number((match[2] ?? "").padEnd(2, "0"));
+  const total = dollars * 100 + cents;
+  return Number.isSafeInteger(total) ? total : null;
+}
+
+/** Why a top-up amount is not allowed, or null when it is. */
+export function topUpAmountError(amountCents: number): string | null {
+  if (!Number.isInteger(amountCents)) return "Enter an amount in dollars and cents.";
+  if (amountCents < TOP_UP_MIN_CENTS) {
+    return `The minimum top-up is ${formatCredits(centsToCredits(TOP_UP_MIN_CENTS))}.`;
+  }
+  if (amountCents > TOP_UP_MAX_CENTS) {
+    return `The maximum top-up is ${formatCredits(centsToCredits(TOP_UP_MAX_CENTS))}.`;
+  }
+  return null;
 }

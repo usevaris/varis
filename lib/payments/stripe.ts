@@ -1,0 +1,217 @@
+import "server-only";
+import Stripe from "stripe";
+import {
+  CardNotFoundError,
+  type ChargeSavedCardResult,
+  type PaymentAdapter,
+  type SavedCard,
+  type TopUpPurpose,
+} from "./adapter";
+
+// The only file that speaks Stripe. Everything it returns is in adapter.ts
+// terms, so no Stripe type leaves lib/payments.
+//
+// Top-ups are card-only. Cards settle at once and are what the modal lists,
+// so a payment method saved in Checkout is always one the dashboard can show
+// and charge again.
+
+/** What the payment is for, on every statement and receipt. */
+const TOP_UP_PRODUCT_NAME = "Varis credits";
+
+/**
+ * Wraps a Stripe client. Tests pass a fake; the app uses paymentAdapter().
+ */
+export function createStripePaymentAdapter(stripe: Stripe): PaymentAdapter {
+  /** The card, only if it is saved on this customer. */
+  async function ownedCard(customerId: string, cardId: string) {
+    let card: Stripe.PaymentMethod;
+    try {
+      card = await stripe.paymentMethods.retrieve(cardId);
+    } catch (err) {
+      if (err instanceof Stripe.errors.StripeInvalidRequestError) {
+        throw new CardNotFoundError();
+      }
+      throw err;
+    }
+    const owner = typeof card.customer === "string"
+      ? card.customer
+      : card.customer?.id;
+    if (owner !== customerId || card.type !== "card") {
+      throw new CardNotFoundError();
+    }
+    return card;
+  }
+
+  return {
+    async createCustomer({ ownerId, ownerName }) {
+      const customer = await stripe.customers.create(
+        { name: ownerName, metadata: { owner_id: ownerId } },
+        // Two first top-ups at once make one customer, not two.
+        { idempotencyKey: `owner-customer-${ownerId}` },
+      );
+      return customer.id;
+    },
+
+    async listSavedCards(customerId) {
+      // Only cards the owner chose to save. Checkout marks those
+      // allow_redisplay 'always'; a card used once without saving is not
+      // shown again.
+      const cards = await stripe.customers.listPaymentMethods(customerId, {
+        type: "card",
+        allow_redisplay: "always",
+        limit: 20,
+      });
+      return cards.data.flatMap((method): SavedCard[] =>
+        method.card
+          ? [{
+            id: method.id,
+            brand: displayBrand(method.card.display_brand ?? method.card.brand),
+            last4: method.card.last4,
+            expMonth: method.card.exp_month,
+            expYear: method.card.exp_year,
+          }]
+          : []
+      );
+    },
+
+    async removeSavedCard(customerId, cardId) {
+      await ownedCard(customerId, cardId);
+      await stripe.paymentMethods.detach(cardId);
+    },
+
+    async createTopUpCheckout({
+      amountCents,
+      purpose,
+      customerId,
+      successUrl,
+      cancelUrl,
+    }) {
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        allowed_payment_method_types: ["card"],
+        line_items: [{
+          quantity: 1,
+          price_data: {
+            currency: "usd",
+            unit_amount: amountCents,
+            product_data: { name: TOP_UP_PRODUCT_NAME },
+          },
+        }],
+        // The payment, not the session, carries the purpose: both the
+        // checkout and the one-click path end in a PaymentIntent, and that is
+        // what gets credited.
+        payment_intent_data: { metadata: purposeMetadata(purpose) },
+        ...(customerId
+          ? {
+            customer: customerId,
+            // The payer ticks a box to save the card. Saved this way, it is
+            // offered again in the modal and in later checkouts.
+            saved_payment_method_options: { payment_method_save: "enabled" },
+          }
+          : {}),
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      });
+
+      if (!session.url) throw new Error("Checkout session has no URL");
+      return { url: session.url };
+    },
+
+    async chargeSavedCard({
+      amountCents,
+      purpose,
+      customerId,
+      cardId,
+      idempotencyKey,
+    }): Promise<ChargeSavedCardResult> {
+      await ownedCard(customerId, cardId);
+
+      let intent: Stripe.PaymentIntent;
+      try {
+        intent = await stripe.paymentIntents.create(
+          {
+            amount: amountCents,
+            currency: "usd",
+            customer: customerId,
+            payment_method: cardId,
+            allowed_payment_method_types: ["card"],
+            confirm: true,
+            metadata: purposeMetadata(purpose),
+          },
+          { idempotencyKey },
+        );
+      } catch (err) {
+        if (err instanceof Stripe.errors.StripeCardError) {
+          return {
+            status: "declined",
+            message: err.message || "Your card was declined.",
+          };
+        }
+        throw err;
+      }
+
+      switch (intent.status) {
+        case "succeeded":
+          return { status: "succeeded", paymentId: intent.id };
+        case "processing":
+          return { status: "processing", paymentId: intent.id };
+        case "requires_action":
+          // There is no Stripe.js on the page to run 3D Secure, so the caller
+          // sends the payer to Checkout. Cancel this one so an abandoned
+          // authentication can never complete it later as a second payment.
+          await stripe.paymentIntents.cancel(intent.id);
+          return { status: "requires_action" };
+        default:
+          return {
+            status: "declined",
+            message: intent.last_payment_error?.message ??
+              "The payment did not go through.",
+          };
+      }
+    },
+  };
+}
+
+let adapter: PaymentAdapter | null = null;
+
+/** The app's payment adapter, built on first use. */
+export function paymentAdapter(): PaymentAdapter {
+  if (!adapter) {
+    const key = process.env.STRIPE_SECRET_KEY;
+    if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
+    adapter = createStripePaymentAdapter(new Stripe(key));
+  }
+  return adapter;
+}
+
+/**
+ * Metadata values are strings in Stripe. Numbers go in as integers written
+ * out in full, so the webhook reads back exactly what was sent.
+ */
+function purposeMetadata(purpose: TopUpPurpose): Record<string, string> {
+  return {
+    owner_id: purpose.ownerId,
+    credits: String(purpose.credits),
+    ...(purpose.userId ? { user_id: purpose.userId } : {}),
+  };
+}
+
+const BRAND_NAMES: Record<string, string> = {
+  american_express: "Amex",
+  amex: "Amex",
+  cartes_bancaires: "Cartes Bancaires",
+  diners_club: "Diners Club",
+  diners: "Diners Club",
+  discover: "Discover",
+  eftpos_australia: "eftpos",
+  interac: "Interac",
+  jcb: "JCB",
+  mastercard: "Mastercard",
+  union_pay: "UnionPay",
+  unionpay: "UnionPay",
+  visa: "Visa",
+};
+
+function displayBrand(brand: string): string {
+  return BRAND_NAMES[brand] ?? "Card";
+}
