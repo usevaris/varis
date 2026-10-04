@@ -66,6 +66,14 @@ create table public.transactions (
   reversal_reason text,
   reversed_by text,
 
+  -- The payment processor's ID for the money behind this row: the Stripe
+  -- PaymentIntent for a top-up. Required on top-ups, absent everywhere else
+  -- for now; payouts gain one with the transfer job in weekend 9.
+  --
+  -- Unique, so a webhook delivered twice, or the reconciliation job finding a
+  -- payment the webhook already credited, can never credit it twice.
+  external_reference text,
+
   -- Write-once, one per transition. These are what let you reconstruct the
   -- balance as it stood at any past moment, which a bare status column
   -- destroys.
@@ -133,13 +141,22 @@ create table public.transactions (
   constraint transactions_references_shape check (
     case transaction_type
       when 'invocation' then invocation_id is not null and parent_transaction_id is null
+        and external_reference is null
       when 'earning' then invocation_id is not null and parent_transaction_id is null
+        and external_reference is null
       when 'reversal' then parent_transaction_id is not null
+        and external_reference is null
       -- transfer_in points at the transfer_out it came from, so the pair is
       -- provably one conversion and neither half can exist alone.
       when 'transfer_in' then parent_transaction_id is not null and invocation_id is null
+        and external_reference is null
       when 'transfer_out' then parent_transaction_id is null and invocation_id is null
+        and external_reference is null
+      -- A top-up is money that arrived, so it always names the payment.
+      when 'topup' then invocation_id is null and parent_transaction_id is null
+        and external_reference is not null
       else invocation_id is null and parent_transaction_id is null
+        and external_reference is null
     end
   ),
 
@@ -176,6 +193,12 @@ create table public.transactions (
 create unique index transactions_one_per_invocation_idx
   on public.transactions (invocation_id, transaction_type)
   where transaction_type in ('invocation', 'earning');
+
+-- One row per outside payment. credit_topup relies on this to make a
+-- repeated webhook a no-op.
+create unique index transactions_external_reference_idx
+  on public.transactions (external_reference)
+  where external_reference is not null;
 
 -- One reversal per row reversed. Two reversals of one charge is a refund paid
 -- twice.

@@ -22,6 +22,7 @@ begin
     or new.fee_credits is distinct from old.fee_credits
     or new.invocation_id is distinct from old.invocation_id
     or new.parent_transaction_id is distinct from old.parent_transaction_id
+    or new.external_reference is distinct from old.external_reference
     or new.created_at is distinct from old.created_at
   then
     raise exception 'transaction_amounts_are_immutable'
