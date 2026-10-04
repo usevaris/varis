@@ -48,7 +48,7 @@ export function BalancePanel() {
           label="Earnings"
           value={formatCredits(data.available_earnings)}
           emphasis
-          hint="Available for payout"
+          hint="Accrued (payout coming soon)"
         />
       </div>
     </Section>
