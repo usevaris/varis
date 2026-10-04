@@ -1,21 +1,17 @@
--- supabase/tests/fail_stale_holds_test.sql
+-- supabase/tests/expire_stale_invocations_test.sql
 --
--- private.fail_stale_holds releases invocation holds the gateway abandoned:
--- open for five minutes or more, never settled. Failing the hold is the
--- release, so the owner's available balance recovers and no earning appears.
+-- expire_stale_invocations closes out calls the gateway abandoned, on both
+-- tables: the invocation fails with timeout, and its hold fails too. Failing
+-- the hold is the release, so the owner's available balance recovers and no
+-- earning appears. invocation_test.sql covers an abandoned call with no hold.
 
 begin;
 
 select plan (10);
 
-select has_function (
-  'private', 'fail_stale_holds', array['interval'],
-  'fail_stale_holds exists'
-);
-
 select ok (
-  not has_function_privilege ('service_role', 'private.fail_stale_holds(interval)', 'execute'),
-  'service_role cannot run the sweeper; only pg_cron, as postgres, does'
+  not has_function_privilege ('authenticated', 'public.expire_stale_invocations(interval)', 'execute'),
+  'signed-in users cannot run the sweeper'
 );
 
 -- Fixtures -------------------------------------------------------------------
@@ -70,6 +66,10 @@ from unnest (array['stale', 'fresh', 'settled']) as key;
 select public.hold_invocation_credits (invocation_id) from let_calls;
 select public.settle_invocation (invocation_id) from let_calls where key = 'settled';
 
+update public.invocations
+set created_at = now() - interval '1 hour'
+where id = (select invocation_id from let_calls where key = 'stale');
+
 -- held_at is write-once under transactions_guard_update. Backdating the
 -- abandoned hold bypasses the guard for this one statement, as only a test
 -- may.
@@ -87,9 +87,16 @@ where owner_id = (select consumer_owner_id from let_fixtures);
 -- The sweep ------------------------------------------------------------------
 
 select is (
-  private.fail_stale_holds (),
+  public.expire_stale_invocations (),
   1,
-  'one abandoned hold is failed'
+  'one abandoned invocation is expired'
+);
+
+select is (
+  (select status || '/' || failure_reason from public.invocations
+    where id = (select invocation_id from let_calls where key = 'stale')),
+  'failed/timeout',
+  'the abandoned invocation fails with timeout'
 );
 
 select is (
@@ -139,7 +146,7 @@ select is (
 );
 
 select is (
-  private.fail_stale_holds (),
+  public.expire_stale_invocations (),
   0,
   'sweeping again is a no-op'
 );
