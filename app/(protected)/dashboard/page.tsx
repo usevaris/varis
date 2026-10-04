@@ -9,10 +9,8 @@ import { ConsumerSection } from "./_components/consumer-section";
 import { ProviderSection } from "./_components/provider-section";
 import { RecentTransactions } from "./_components/recent-transactions";
 import { Section, SectionError } from "./_components/stat-card";
-import React, { Suspense, useState } from "react";
-import { Bot, BoxIcon, KeyRound, Plus } from "lucide-react";
-import { Button } from "@/app/_shared/components/button";
-import { TopUpModal } from "./_components/top-up-modal";
+import React, { Suspense } from "react";
+import { Bot, BoxIcon, KeyRound } from "lucide-react";
 import { TopUpReturnNotice } from "./_components/top-up-return-notice";
 
 // Home is organised by role, not by table. An owner is a consumer, a provider,
@@ -23,19 +21,13 @@ import { TopUpReturnNotice } from "./_components/top-up-return-notice";
 export default function DashboardPage() {
   const { data: workspace } = workspaceQuery();
   const roles = rolesQuery(workspace?.id);
-  const [topUpOpen, setTopUpOpen] = useState(false);
 
   return (
     <div className="px-6 h-full overflow-y-auto flex flex-col">
       <div className="sticky top-0 bg-bg pt-3 pb-1 flex items-center justify-between">
         <h1 className="text-lg font-semibold">Dashboard</h1>
-        <Button onClick={() => setTopUpOpen(true)} className="py-1.5 px-4">
-          <Plus size={16} />
-          Top up
-        </Button>
       </div>
 
-      <TopUpModal open={topUpOpen} onClose={() => setTopUpOpen(false)} />
       <Suspense>
         <TopUpReturnNotice />
       </Suspense>

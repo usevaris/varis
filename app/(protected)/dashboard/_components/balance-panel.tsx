@@ -1,6 +1,9 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, Plus } from "lucide-react";
+import { Button } from "@/app/_shared/components/button";
+import { TopUpModal } from "./top-up-modal";
 import { balanceQuery } from "@/lib/queries/dashboard";
 import { LOW_BALANCE_CREDITS } from "@/lib/constants";
 import { formatCredits } from "@/lib/money";
@@ -13,6 +16,7 @@ import { Section, SectionError, StatCard, StatCardSkeleton } from "./stat-card";
 
 export function BalancePanel() {
   const { data, isPending, isError } = balanceQuery();
+  const [topUpOpen, setTopUpOpen] = useState(false);
 
   if (isError) {
     return (
@@ -43,6 +47,16 @@ export function BalancePanel() {
           value={formatCredits(data.available_credits)}
           emphasis
           hint="Spendable now"
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => setTopUpOpen(true)}
+              className="-mt-1 -mr-1 px-3 py-1 text-xs"
+            >
+              <Plus size={14} />
+              Top up
+            </Button>
+          }
         />
         <StatCard
           label="Earnings"
@@ -51,6 +65,7 @@ export function BalancePanel() {
           hint="Accrued (payout coming soon)"
         />
       </div>
+      <TopUpModal open={topUpOpen} onClose={() => setTopUpOpen(false)} />
     </Section>
   );
 }
