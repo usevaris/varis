@@ -28,6 +28,12 @@ describe("the API host rewrite", () => {
     expect(getRewrittenUrl(response)).toBe(`https://${VARIS_API_HOST}/api/v1/services?q=weather&limit=5`);
   });
 
+  it("serves the MCP server at api.varis.my/v1/mcp", async () => {
+    const response = await route(`https://${VARIS_API_HOST}/v1/mcp`);
+
+    expect(getRewrittenUrl(response)).toBe(`https://${VARIS_API_HOST}/api/v1/mcp`);
+  });
+
   it("leaves /v1 alone on any other host", async () => {
     const response = await route("https://varis.my/v1/services");
 
@@ -43,6 +49,8 @@ describe("the session proxy", () => {
     expect(runsOn("/v1/services")).toBe(false);
     expect(runsOn("/v1")).toBe(false);
     expect(runsOn("/api/v1/services")).toBe(false);
+    expect(runsOn("/v1/mcp")).toBe(false);
+    expect(runsOn("/api/v1/mcp")).toBe(false);
     expect(runsOn("/.well-known/varis-signing-keys")).toBe(false);
   });
 

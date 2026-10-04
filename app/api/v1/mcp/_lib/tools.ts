@@ -1,0 +1,203 @@
+// The MCP server's two tools. Each is a thin translation: tool arguments in,
+// the shared gateway function, tool result out. No rule about searching or
+// invoking lives here; those belong to searchServices and invokeService, so
+// REST and MCP can never disagree.
+//
+// The descriptions are written for a model deciding what to call, not for a
+// human reading docs. Change them with that reader in mind.
+
+import { randomUUID } from "node:crypto";
+import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod";
+import { newRequestId } from "@/lib/api/response";
+import type { InvokeServiceResult } from "@/app/api/v1/invoke/_lib/errors";
+import { invokeService } from "@/app/api/v1/invoke/_lib/invoke-service";
+import { searchServices } from "@/app/api/v1/services/_lib/search";
+import { agentFrom } from "./auth";
+
+export const SEARCH_DEFAULT_LIMIT = 10;
+export const SEARCH_MAX_LIMIT = 25;
+
+export const SERVER_INSTRUCTIONS =
+  "Varis is a marketplace of services an agent can call. Find a service " +
+  "with search_services, then call it with invoke_service, passing input that " +
+  "matches the input_schema from the search result. Invocations are charged to " +
+  "the agent's owner's prepaid balance at the listed price.";
+
+const SEARCH_DESCRIPTION =
+  "Search the Varis marketplace for services you can invoke. Always use this " +
+  "before invoke_service: it returns each service's id, what it does, its " +
+  "price in US cents per invocation, and its input_schema, the JSON Schema that " +
+  "invoke_service's input must match. When searching, describe the task in " +
+  'plain words, for example "current weather for a city".';
+
+const INVOKE_DESCRIPTION =
+  "Invoke a Varis service and get its output. Get the service_id and the " +
+  "input_schema from search_services first; input must match that " +
+  "input_schema exactly, or the invocation is rejected without being charged. " +
+  "Each invocation is charged the service's price. If an invocation fails because of a " +
+  "network error or a timeout, retry with the same idempotency_key: Varis " +
+  "then charges once and never runs the invocation twice. Use a new " +
+  "idempotency_key for every new invocation. A retry of an invocation that already " +
+  "succeeded confirms it, but cannot return the output again. If the balance " +
+  "is too low, the error includes funding_url: show that link to the user " +
+  "so they can top up, then retry with the same idempotency_key.";
+
+export function registerVarisTools(server: McpServer) {
+  server.registerTool(
+    "search_services",
+    {
+      title: "Search services",
+      description: SEARCH_DESCRIPTION,
+      inputSchema: z.object({
+        query: z.string().describe("What you need the service to do."),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(SEARCH_MAX_LIMIT)
+          .optional()
+          .describe(
+            `How many results to return, ${SEARCH_DEFAULT_LIMIT} by default.`,
+          ),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ query, limit }) => {
+      const requestId = newRequestId();
+      const result = await searchServices({
+        query: query.trim() || null,
+        categories: [],
+        maxPriceCredits: null,
+        limit: limit ?? SEARCH_DEFAULT_LIMIT,
+        cursor: null,
+        requestId,
+      });
+
+      if (!result.ok) {
+        return jsonResult(
+          {
+            error: {
+              code: "internal_error",
+              message: "Could not search services.",
+            },
+            request_id: requestId,
+          },
+          true,
+        );
+      }
+
+      return jsonResult({
+        services: result.services.map((service) => ({
+          id: service.id,
+          name: service.name,
+          description: service.description,
+          price_cents: service.price_cents,
+          categories: service.categories,
+          input_schema: service.input_schema,
+          output_schema: service.output_schema,
+        })),
+      });
+    },
+  );
+
+  server.registerTool(
+    "invoke_service",
+    {
+      title: "Invoke a service",
+      description: INVOKE_DESCRIPTION,
+      inputSchema: z.object({
+        service_id: z
+          .string()
+          .min(1)
+          .describe("The id of a service from search_services."),
+        input: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe(
+            "The input for the service, matching its input_schema. Omit it for a service that takes no input.",
+          ),
+        idempotency_key: z
+          .string()
+          .trim()
+          .min(1)
+          .optional()
+          .describe(
+            "A unique key for this call. Reuse it only to retry the same call. One is generated when omitted, and returned in the result.",
+          ),
+      }),
+      // Spends money and reaches a third-party server. Not read-only, and
+      // left to the client's default for destructive, so it can ask the user.
+      annotations: { readOnlyHint: false, openWorldHint: true },
+    },
+    async ({ service_id, input, idempotency_key }, ctx) => {
+      const idempotencyKey = idempotency_key ?? randomUUID();
+      const result = await invokeService({
+        actor: agentFrom(ctx.http?.authInfo),
+        serviceId: service_id,
+        input: input ?? {},
+        idempotencyKey,
+        requestId: newRequestId(),
+      });
+      return invokeResultToToolResult(result, idempotencyKey);
+    },
+  );
+}
+
+/**
+ * An invocation outcome as a tool result. Carries the same fields as the REST
+ * response body, plus the idempotency key, which the agent needs to retry and
+ * may not have chosen itself.
+ *
+ * Every gateway error is a tool result with isError, never a protocol error:
+ * the model reads it and decides what to do, such as showing the funding
+ * link.
+ */
+export function invokeResultToToolResult(
+  result: InvokeServiceResult,
+  idempotencyKey: string,
+): CallToolResult {
+  if (result.ok && result.replayed) {
+    return jsonResult({
+      status: "success",
+      replayed: true,
+      message:
+        "A call with this idempotency_key already succeeded and was charged once. For privacy reasons, its output is not stored, so it cannot be returned again.",
+      invocation_id: result.invocationId,
+      idempotency_key: idempotencyKey,
+      request_id: result.requestId,
+    });
+  }
+
+  if (result.ok) {
+    return jsonResult({
+      output: result.output,
+      invocation_id: result.invocationId,
+      idempotency_key: idempotencyKey,
+      request_id: result.requestId,
+    });
+  }
+
+  return jsonResult(
+    {
+      error: result.error,
+      ...(result.invocationId ? { invocation_id: result.invocationId } : {}),
+      ...(result.replayed ? { replayed: true } : {}),
+      idempotency_key: idempotencyKey,
+      request_id: result.requestId,
+    },
+    true,
+  );
+}
+
+/** JSON as text for every client, and as structuredContent for those that read it. */
+function jsonResult(
+  body: Record<string, unknown>,
+  isError = false,
+): CallToolResult {
+  return {
+    content: [{ type: "text", text: JSON.stringify(body) }],
+    structuredContent: body,
+    ...(isError ? { isError: true } : {}),
+  };
+}

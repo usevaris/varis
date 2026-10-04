@@ -1,0 +1,195 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Env before any module under test reads it.
+vi.hoisted(() => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { generateKeyPairSync } = require("node:crypto");
+  const { privateKey } = generateKeyPairSync("ed25519");
+  process.env.VARIS_SIGNING_PRIVATE_KEY = Buffer.from(
+    privateKey.export({ type: "pkcs8", format: "pem" }),
+  ).toString("base64");
+  process.env.VARIS_SIGNING_KEY_ID = "test-key";
+});
+
+vi.mock("@/lib/supabase/admin", async () => ({
+  adminClient: (await import("@/test/fake-gateway-db")).fakeAdmin,
+}));
+
+vi.mock("next/server", () => ({ after: () => {} }));
+
+import {
+  AGENT_KEY,
+  CONSUMER,
+  db,
+  DEVICE_TOKEN,
+  PRICE,
+  resetDb,
+  REVOKED_AGENT_KEY,
+  SERVICE_ID,
+} from "@/test/fake-gateway-db";
+import { clearValidatorCache } from "@/lib/gateway/validators";
+import { POST } from "./route";
+
+const fetchMock = vi.fn();
+
+function rpc(
+  method: string,
+  params: Record<string, unknown> = {},
+  token: string | null = AGENT_KEY,
+) {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "application/json, text/event-stream",
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return POST(
+    new Request("http://localhost/api/v1/mcp", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    }),
+  );
+}
+
+/** The JSON-RPC result, from a JSON body or the first SSE data line. */
+async function resultOf(response: Response) {
+  const text = await response.text();
+  const json = response.headers.get("content-type")?.includes("event-stream")
+    ? text.split("\n").find((line) => line.startsWith("data: "))!.slice(6)
+    : text;
+  return JSON.parse(json).result;
+}
+
+async function callTool(name: string, args: Record<string, unknown>) {
+  const response = await rpc("tools/call", { name, arguments: args });
+  expect(response.status).toBe(200);
+  const result = await resultOf(response);
+  return { result, body: JSON.parse(result.content[0].text) };
+}
+
+beforeEach(() => {
+  resetDb();
+  clearValidatorCache();
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("POST /api/v1/mcp", () => {
+  describe("authentication", () => {
+    it.each([
+      ["no token", null],
+      ["a device token", DEVICE_TOKEN],
+      ["a revoked agent key", REVOKED_AGENT_KEY],
+      ["an unknown token", "var_ak_" + "z".repeat(40)],
+    ])("returns 401 for %s", async (_label, token) => {
+      const response = await rpc("tools/list", {}, token);
+
+      expect(response.status).toBe(401);
+      const body = await response.json();
+      expect(body.error.code).toBe("unauthorized");
+    });
+  });
+
+  it("lists exactly search_services and invoke_service", async () => {
+    const result = await resultOf(await rpc("tools/list"));
+
+    expect(result.tools.map((t: { name: string }) => t.name).sort()).toEqual([
+      "invoke_service",
+      "search_services",
+    ]);
+  });
+
+  it("search_services returns what a model needs to build a call", async () => {
+    const { result, body } = await callTool("search_services", {
+      query: "weather",
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual(body);
+    expect(body.services).toEqual([{
+      id: SERVICE_ID,
+      name: "Weather",
+      description: "Current weather for a city.",
+      price_cents: 5,
+      categories: ["weather"],
+      input_schema: db.services[0].input_schema,
+      output_schema: db.services[0].output_schema,
+    }]);
+  });
+
+  it("invoke_service returns the provider output", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+
+    const { result, body } = await callTool("invoke_service", {
+      service_id: SERVICE_ID,
+      input: { city: "Lagos" },
+      idempotency_key: "idem-1",
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(body).toMatchObject({
+      output: { temp_c: 31 },
+      invocation_id: "var_invk_00000000000001",
+      idempotency_key: "idem-1",
+    });
+  });
+
+  it("invoke_service generates an idempotency key when none is given", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+
+    const { body } = await callTool("invoke_service", {
+      service_id: SERVICE_ID,
+      input: { city: "Lagos" },
+    });
+
+    expect(body.idempotency_key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(db.invocations[0].idempotency_key).toBe(body.idempotency_key);
+  });
+
+  it("invoke_service reports insufficient funds as a tool error with the shortfall and link", async () => {
+    db.balances[CONSUMER] = 100;
+
+    const { result, body } = await callTool("invoke_service", {
+      service_id: SERVICE_ID,
+      input: { city: "Lagos" },
+      idempotency_key: "idem-1",
+    });
+
+    expect(result.isError).toBe(true);
+    expect(body.error).toEqual({
+      code: "insufficient_funds",
+      message: "The balance does not cover this call.",
+      shortfall_credits: PRICE - 100,
+      funding_url: expect.stringMatching(/\/dashboard\/billing$/),
+    });
+    expect(body.idempotency_key).toBe("idem-1");
+  });
+
+  it("invoke_service reports an input schema violation as a tool error", async () => {
+    const { result, body } = await callTool("invoke_service", {
+      service_id: SERVICE_ID,
+      input: { town: "Lagos" },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(body.error.code).toBe("input_schema_violation");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("invoke_service treats a missing input as {}", async () => {
+    const { result, body } = await callTool("invoke_service", {
+      service_id: SERVICE_ID,
+    });
+
+    // {} is still validated, so the required city is reported.
+    expect(result.isError).toBe(true);
+    expect(body.error.code).toBe("input_schema_violation");
+  });
+});
