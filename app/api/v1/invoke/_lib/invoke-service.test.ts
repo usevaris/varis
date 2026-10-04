@@ -1,0 +1,156 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Env before any module under test reads it.
+vi.hoisted(() => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { generateKeyPairSync } = require("node:crypto");
+  const { privateKey } = generateKeyPairSync("ed25519");
+  process.env.VARIS_SIGNING_PRIVATE_KEY = Buffer.from(
+    privateKey.export({ type: "pkcs8", format: "pem" }),
+  ).toString("base64");
+  process.env.VARIS_SIGNING_KEY_ID = "test-key";
+});
+
+vi.mock("@/lib/supabase/admin", async () => ({
+  adminClient: (await import("@/test/fake-gateway-db")).fakeAdmin,
+}));
+
+vi.mock("next/server", () => ({ after: () => {} }));
+
+import {
+  AGENT_ID,
+  CONSUMER,
+  db,
+  LIMITED_AGENT_ID,
+  PRICE,
+  resetDb,
+  SERVICE_ID,
+} from "@/test/fake-gateway-db";
+import { clearValidatorCache } from "@/lib/gateway/validators";
+import type { AgentActor } from "@/lib/supabase/gateway-actor";
+import { invokeService } from "./invoke-service";
+import { invokeResultToResponse } from "./errors";
+
+const fetchMock = vi.fn();
+
+const actor = (agentId = AGENT_ID): AgentActor => ({
+  kind: "agent",
+  agentId,
+  ownerId: CONSUMER,
+  credentialId: "var_cred_00000000000001",
+});
+
+function call(input: unknown = { city: "Lagos" }, agentId = AGENT_ID) {
+  return invokeService({
+    actor: actor(agentId),
+    serviceId: SERVICE_ID,
+    input,
+    idempotencyKey: "idem-1",
+    requestId: "var_req_test",
+  });
+}
+
+beforeEach(() => {
+  resetDb();
+  clearValidatorCache();
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("invokeService", () => {
+  it("returns the provider output on success, as the REST 200 body", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+
+    const result = await call();
+
+    expect(result).toEqual({
+      ok: true,
+      requestId: "var_req_test",
+      invocationId: "var_invk_00000000000001",
+      output: { temp_c: 31 },
+    });
+    const response = invokeResultToResponse(result);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Varis-Request-Id")).toBe("var_req_test");
+    expect(await response.json()).toEqual({
+      invocation_id: "var_invk_00000000000001",
+      output: { temp_c: 31 },
+      request_id: "var_req_test",
+    });
+  });
+
+  it("returns insufficient_funds with the shortfall and funding link, and writes no row", async () => {
+    db.balances[CONSUMER] = 100;
+
+    const result = await call();
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.status).toBe(402);
+    expect(result.error).toEqual({
+      code: "insufficient_funds",
+      message: "The balance does not cover this call.",
+      shortfall_credits: PRICE - 100,
+      funding_url: expect.stringMatching(/\/dashboard\/billing$/),
+    });
+    expect(db.invocations).toHaveLength(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const response = invokeResultToResponse(result);
+    expect(response.status).toBe(402);
+    expect(await response.json()).toEqual({
+      error: result.error,
+      request_id: "var_req_test",
+    });
+  });
+
+  it("returns 403 forbidden when a spend limit blocks the call", async () => {
+    const result = await call({ city: "Lagos" }, LIMITED_AGENT_ID);
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.status).toBe(403);
+    expect(result.error).toEqual({
+      code: "forbidden",
+      message: "This call costs more than the agent's per-call limit allows.",
+    });
+    expect(db.invocations).toHaveLength(0);
+
+    const response = invokeResultToResponse(result);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      error: result.error,
+      request_id: "var_req_test",
+    });
+  });
+
+  it("returns input_schema_violation with details, before any ledger call", async () => {
+    const result = await call({ town: "Lagos" });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.status).toBe(400);
+    expect(result.error.code).toBe("input_schema_violation");
+    expect(result.error).toMatchObject({
+      message: "input does not match the service's expected input schema.",
+      details: expect.arrayContaining([
+        expect.objectContaining({ message: expect.stringContaining("city") }),
+      ]),
+    });
+    expect(db.rpcCalls).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const response = invokeResultToResponse(result);
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error.code).toBe("input_schema_violation");
+    expect(body.error.details.length).toBeGreaterThan(0);
+  });
+});

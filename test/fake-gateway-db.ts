@@ -1,0 +1,231 @@
+// An in-memory stand-in for the gateway's database, shared by the
+// invokeService and MCP route tests. Mock adminClient with it:
+//
+//   vi.mock("@/lib/supabase/admin", async () => ({
+//     adminClient: (await import("@/test/fake-gateway-db")).fakeAdmin,
+//   }));
+//
+// It mirrors only what the callers depend on: credential lookup, the service
+// row, and the ledger's allowed, begin, hold, settle, fail, complete cycle.
+// Whether the SQL is correct is the pgTAP suite's job.
+//
+// app/api/v1/invoke/route.test.ts keeps its own, fuller copy.
+
+import { createHash } from "node:crypto";
+
+type Row = Record<string, unknown>;
+
+export const db = {
+  credentials: [] as Row[],
+  agents: [] as Row[],
+  services: [] as Row[],
+  invocations: [] as Row[],
+  /** owner_id -> available credits. */
+  balances: {} as Record<string, number>,
+  rpcCalls: [] as string[],
+  seq: 0,
+};
+
+export const CONSUMER = "var_ownr_consumer";
+export const PROVIDER = "var_ownr_provider";
+export const AGENT_ID = "var_agnt_00000000000001";
+export const LIMITED_AGENT_ID = "var_agnt_00000000000002";
+export const AGENT_KEY = "var_ak_" + "a".repeat(40);
+export const REVOKED_AGENT_KEY = "var_ak_" + "b".repeat(40);
+export const DEVICE_TOKEN = "var_dt_" + "c".repeat(40);
+export const SERVICE_ID = "var_serv_00000000000001";
+export const ENDPOINT = "https://provider.example.com/weather";
+export const PRICE = 500;
+
+const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+export function resetDb() {
+  db.credentials = [
+    {
+      id: "var_cred_00000000000001",
+      agent_id: AGENT_ID,
+      credential_type: "key",
+      secret_hash: sha256(AGENT_KEY),
+      revoked_at: null,
+      expires_at: null,
+    },
+    {
+      id: "var_cred_00000000000002",
+      agent_id: AGENT_ID,
+      credential_type: "key",
+      secret_hash: sha256(REVOKED_AGENT_KEY),
+      revoked_at: "2026-09-01T00:00:00Z",
+      expires_at: null,
+    },
+  ];
+  db.agents = [
+    {
+      id: AGENT_ID,
+      owner_id: CONSUMER,
+      revoked_at: null,
+      per_call_credit_limit: null,
+    },
+    {
+      id: LIMITED_AGENT_ID,
+      owner_id: CONSUMER,
+      revoked_at: null,
+      // Below the price, so every paid call trips it.
+      per_call_credit_limit: 1,
+    },
+  ];
+  db.services = [{
+    id: SERVICE_ID,
+    owner_id: PROVIDER,
+    status: "published",
+    endpoint_url: ENDPOINT,
+    method: "POST",
+    price_credits: PRICE,
+    content_hash: "hash-v1",
+    input_schema: {
+      type: "object",
+      properties: { city: { type: "string" } },
+      required: ["city"],
+    },
+    output_schema: {
+      type: "object",
+      properties: { temp_c: { type: "number" } },
+      required: ["temp_c"],
+    },
+  }];
+  db.invocations = [];
+  db.balances = { [CONSUMER]: 10_000 };
+  db.rpcCalls = [];
+  db.seq = 0;
+}
+
+type RpcError = { message: string; details?: string } | null;
+
+function rpcResult(data: unknown, error: RpcError = null) {
+  const result = { data, error };
+  return {
+    single: async () => result,
+    then: (resolve: (v: typeof result) => unknown) => resolve(result),
+  };
+}
+
+const findAgent = (id: unknown) => db.agents.find((a) => a.id === id);
+const findService = (id: unknown) => db.services.find((s) => s.id === id);
+const findInvocation = (id: unknown) => db.invocations.find((i) => i.id === id);
+
+const RPC: Record<string, (args: Row) => ReturnType<typeof rpcResult>> = {
+  check_invocation_allowed(args) {
+    const agent = findAgent(args.arg_agent_id)!;
+    const price = findService(args.arg_service_id)!.price_credits as number;
+    const verdict = (reason: string | null, shortfall = 0) =>
+      rpcResult([{
+        allowed: reason === null,
+        reason,
+        price_credits: price,
+        shortfall_credits: shortfall,
+      }]);
+    const perCall = agent.per_call_credit_limit as number | null;
+    if (price > 0 && perCall !== null && price > perCall) {
+      return verdict("per_call_limit_exceeded");
+    }
+    const available = db.balances[agent.owner_id as string] ?? 0;
+    if (price > available) return verdict("insufficient_funds", price - available);
+    return verdict(null);
+  },
+
+  begin_invocation(args) {
+    const existing = db.invocations.find(
+      (i) =>
+        i.agent_id === args.arg_agent_id &&
+        i.idempotency_key === args.arg_idempotency_key,
+    );
+    if (existing) return rpcResult({ ...existing });
+    const row = {
+      id: `var_invk_${String(++db.seq).padStart(14, "0")}`,
+      agent_id: args.arg_agent_id,
+      service_id: args.arg_service_id,
+      idempotency_key: args.arg_idempotency_key,
+      request_id: args.arg_request_id,
+      owner_id: findAgent(args.arg_agent_id)!.owner_id,
+      price_credits: findService(args.arg_service_id)!.price_credits,
+      status: "processing",
+      failure_reason: null,
+    };
+    db.invocations.push(row);
+    return rpcResult({ ...row });
+  },
+
+  hold_invocation_credits(args) {
+    const invocation = findInvocation(args.arg_invocation_id)!;
+    db.balances[invocation.owner_id as string] -= invocation
+      .price_credits as number;
+    return rpcResult(null);
+  },
+
+  settle_invocation: () => rpcResult([]),
+
+  fail_invocation_credits(args) {
+    const invocation = findInvocation(args.arg_invocation_id)!;
+    db.balances[invocation.owner_id as string] += invocation
+      .price_credits as number;
+    return rpcResult(null);
+  },
+
+  complete_invocation(args) {
+    const invocation = findInvocation(args.arg_invocation_id)!;
+    invocation.status = args.arg_status;
+    invocation.failure_reason = args.arg_failure_reason ?? null;
+    return rpcResult({ ...invocation });
+  },
+
+  search_services: () =>
+    rpcResult(
+      db.services.map((s) => ({
+        ...s,
+        slug: "weather",
+        name: "Weather",
+        description: "Current weather for a city.",
+        service_type: "api",
+        version: "1.0.0",
+        provider_name: "Provider",
+        categories: ["weather"],
+        created_at: "2026-10-01T00:00:00Z",
+        updated_at: "2026-10-01T00:00:00Z",
+        rank: 1,
+      })),
+    ),
+};
+
+export function fakeAdmin() {
+  return {
+    from(table: string) {
+      return {
+        select: () => ({
+          eq: (column: string, value: unknown) => ({
+            async maybeSingle() {
+              if (table === "agent_credentials") {
+                const cred = db.credentials.find((c) => c[column] === value);
+                if (!cred) return { data: null, error: null };
+                return {
+                  data: { ...cred, agents: findAgent(cred.agent_id) },
+                  error: null,
+                };
+              }
+              if (table === "services") {
+                const service = db.services.find((s) => s[column] === value);
+                return { data: service ? { ...service } : null, error: null };
+              }
+              throw new Error(`unexpected table ${table}`);
+            },
+          }),
+        }),
+        update: () => ({ eq: async () => ({ error: null }) }),
+      };
+    },
+    rpc(name: string, args: Row) {
+      db.rpcCalls.push(name);
+      const handler = RPC[name];
+      if (!handler) throw new Error(`unexpected rpc ${name}`);
+      return handler(args);
+    },
+  };
+}
