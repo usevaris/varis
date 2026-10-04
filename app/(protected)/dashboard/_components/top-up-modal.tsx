@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ChevronDown, Loader2, X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Modal } from "@/app/_shared/components/modal";
 import { Button } from "@/app/_shared/components/button";
@@ -22,6 +22,7 @@ import {
   removeSavedCardAction,
   startTopUpCheckoutAction,
 } from "../actions";
+import { CardPicker, cardExpiry } from "./card-picker";
 
 // Adds credits to the owner's balance. Two ways to pay:
 //
@@ -36,6 +37,9 @@ const savedCardsQueryKey = ["top-up", "saved-cards"] as const;
 
 const DEFAULT_PRESET_CENTS = 5_000;
 
+/** A preset amount in cents, or the custom field. */
+type AmountChoice = number | "custom";
+
 export function TopUpModal({
   open,
   onClose,
@@ -44,9 +48,7 @@ export function TopUpModal({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [presetCents, setPresetCents] = useState<number | null>(
-    DEFAULT_PRESET_CENTS,
-  );
+  const [choice, setChoice] = useState<AmountChoice>(DEFAULT_PRESET_CENTS);
   const [custom, setCustom] = useState("");
   const [cardId, setCardId] = useState<string | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
@@ -75,7 +77,7 @@ export function TopUpModal({
   if (open !== prevOpen) {
     setPrevOpen(open);
     if (open) {
-      setPresetCents(DEFAULT_PRESET_CENTS);
+      setChoice(DEFAULT_PRESET_CENTS);
       setCustom("");
       setCardId(null);
       setConfirmingRemove(false);
@@ -89,8 +91,8 @@ export function TopUpModal({
     savedCards[0] ?? null;
 
   const customCents = custom.trim() ? parseDollarsToCents(custom) : null;
-  const amountCents = presetCents ?? customCents;
-  const amountError = custom.trim()
+  const amountCents = choice === "custom" ? customCents : choice;
+  const amountError = choice === "custom" && custom.trim()
     ? customCents === null
       ? "Enter an amount like 25 or 25.50."
       : topUpAmountError(customCents)
@@ -98,15 +100,8 @@ export function TopUpModal({
   const amountValid = amountCents !== null && !topUpAmountError(amountCents);
   const amountLabel = amountValid ? formatCredits(centsToCredits(amountCents)) : "";
 
-  function choosePreset(cents: number) {
-    setPresetCents(cents);
-    setCustom("");
-    setError(null);
-  }
-
-  function typeCustom(value: string) {
-    setCustom(value);
-    setPresetCents(null);
+  function choose(next: AmountChoice) {
+    setChoice(next);
     setError(null);
   }
 
@@ -183,13 +178,13 @@ export function TopUpModal({
 
   return (
     <Modal open={open} onClose={busy ? () => {} : onClose} size="md">
-      <div className="relative w-full rounded-3xl border border-fg/8 bg-bg px-8 pt-8 pb-7 shadow-xl sm:px-10">
+      <div className="spectrum-border w-full rounded-3xl bg-bg px-8 pt-8 pb-8 shadow-xl sm:px-10">
         <button
           type="button"
           onClick={onClose}
           disabled={busy}
           aria-label="Close"
-          className="absolute top-5 right-5 rounded-full p-1.5 text-fg/50 transition-colors hover:bg-fg/5 hover:text-fg cursor-pointer disabled:opacity-50"
+          className="absolute top-5 right-5 z-2 rounded-full p-1.5 text-fg/50 transition-colors hover:bg-fg/5 hover:text-fg cursor-pointer disabled:opacity-50"
         >
           <X size={18} />
         </button>
@@ -199,117 +194,90 @@ export function TopUpModal({
           Add funds your agents can spend on services.
         </p>
 
-        <div className="mt-8 grid grid-cols-5 gap-2.5">
-          {TOP_UP_PRESET_CENTS.map((cents) => {
-            const selected = presetCents === cents;
+        <div className="mt-8 grid grid-cols-3 gap-2.5">
+          {[...TOP_UP_PRESET_CENTS, "custom" as const].map((option) => {
+            const selected = choice === option;
             return (
               <button
-                key={cents}
+                key={option}
                 type="button"
-                onClick={() => choosePreset(cents)}
+                onClick={() => choose(option)}
                 disabled={busy}
                 aria-pressed={selected}
-                className={`rounded-full px-2 py-2.5 text-sm tabular-nums transition-colors cursor-pointer disabled:opacity-50 ${
+                className={`rounded-full px-3 py-2.5 text-sm tabular-nums transition-colors cursor-pointer disabled:opacity-50 ${
                   selected
-                    ? "arc-border bg-fg/5 font-medium"
+                    ? "spectrum-border bg-fg/5 font-medium [--spectrum-width:1.5px]"
                     : "border border-fg/8 text-fg/80 hover:bg-fg/5"
                 }`}
               >
-                ${(cents / 100).toLocaleString("en-US")}
+                {option === "custom"
+                  ? "Custom"
+                  : `$${(option / 100).toLocaleString("en-US")}`}
               </button>
             );
           })}
         </div>
 
-        <label className="mt-8 flex flex-col items-center gap-1.5">
-          <span
-            className={`flex items-baseline justify-center text-3xl font-semibold tabular-nums ${
-              custom ? "text-fg" : "text-fg/25"
-            }`}
-          >
-            $
-            <input
-              value={custom}
-              onChange={(e) => typeCustom(e.target.value)}
-              placeholder="0.00"
-              inputMode="decimal"
-              autoComplete="off"
-              disabled={busy}
-              aria-invalid={!!amountError}
-              style={{ width: `${Math.max(custom.length, 4)}ch` }}
-              className="bg-transparent text-center text-fg outline-none placeholder:text-fg/25 caret-blue-500"
-            />
-          </span>
-          <span className="text-xs text-fg/50">
-            Custom amount, $10 to $2,000
-          </span>
-          {amountError && (
-            <span className="text-xs text-red-600">{amountError}</span>
-          )}
-        </label>
+        {choice === "custom" && (
+          <label className="mt-8 flex flex-col items-center gap-2">
+            <span
+              className={`flex items-baseline justify-center text-5xl font-semibold tracking-tight tabular-nums ${
+                custom ? "text-fg" : "text-fg/25"
+              }`}
+            >
+              $
+              <input
+                value={custom}
+                onChange={(e) => {
+                  setCustom(e.target.value);
+                  setError(null);
+                }}
+                placeholder="0.00"
+                inputMode="decimal"
+                autoComplete="off"
+                autoFocus
+                disabled={busy}
+                aria-invalid={!!amountError}
+                style={{ width: `${Math.max(custom.length, 4)}ch` }}
+                className="bg-transparent text-center text-fg outline-none placeholder:text-fg/25 caret-blue-500"
+              />
+            </span>
+            <span className="text-xs text-fg/50">
+              Custom amount, $10 to $2,000
+            </span>
+            {amountError && (
+              <span className="text-xs text-red-600">{amountError}</span>
+            )}
+          </label>
+        )}
 
         <div className="mt-8">
           {cards.isPending
-            ? <Skeleton className="h-12 w-full rounded-xl" />
+            ? <Skeleton className="h-6 w-full rounded-lg" />
             : selectedCard && (
-              <div className="flex flex-col gap-2">
-                <span className="text-xs text-fg/50">Card</span>
-                <div className="relative">
-                  <select
-                    value={selectedCard.id}
-                    onChange={(e) => {
-                      setCardId(e.target.value);
+              <div className="flex items-start justify-between gap-6">
+                <span className="text-sm text-fg/60">Card</span>
+                <div className="flex flex-col items-end gap-1.5">
+                  <CardPicker
+                    cards={savedCards}
+                    selected={selectedCard}
+                    onSelect={(id) => {
+                      setCardId(id);
                       setConfirmingRemove(false);
                     }}
-                    disabled={busy}
-                    aria-label="Card"
-                    className="w-full appearance-none rounded-xl bg-fg/5 px-4 py-3 pr-10 text-sm outline-none transition-colors hover:bg-fg/[0.07] focus:bg-fg/[0.07] cursor-pointer disabled:opacity-50"
-                  >
-                    {savedCards.map((card) => (
-                      <option key={card.id} value={card.id}>
-                        {cardLabel(card)} · expires{" "}
-                        {String(card.expMonth).padStart(2, "0")}/
-                        {String(card.expYear).slice(-2)}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    size={16}
-                    className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-fg/50"
+                    disabled={busy || confirmingRemove}
                   />
-                </div>
-                {confirmingRemove
-                  ? (
-                    <p className="text-xs text-fg/70">
-                      Remove {cardLabel(selectedCard)}?{" "}
-                      <button
-                        type="button"
-                        className="font-medium text-red-600 cursor-pointer"
-                        onClick={() => removeCard(selectedCard)}
-                        disabled={busy}
-                      >
-                        {pending === "remove" ? "Removing…" : "Remove"}
-                      </button>{" "}
-                      <button
-                        type="button"
-                        className="font-medium cursor-pointer"
-                        onClick={() => setConfirmingRemove(false)}
-                        disabled={busy}
-                      >
-                        Keep
-                      </button>
-                    </p>
-                  )
-                  : (
+                  {!confirmingRemove && (
                     <button
                       type="button"
-                      className="self-start text-xs text-fg/50 hover:text-fg cursor-pointer"
+                      className="text-xs text-fg/50 hover:text-fg cursor-pointer disabled:opacity-50"
                       onClick={() => setConfirmingRemove(true)}
                       disabled={busy}
                     >
-                      Remove this card
+                      Remove card
                     </button>
                   )}
+                </div>
               </div>
             )}
           {cards.isError && (
@@ -322,53 +290,92 @@ export function TopUpModal({
 
         {error && <p className="mt-6 text-sm text-red-600">{error}</p>}
 
-        <div className="mt-8 flex flex-col items-stretch gap-4">
-          {selectedCard
-            ? (
-              <>
+        {confirmingRemove && selectedCard
+          ? (
+            <div className="mt-8 rounded-2xl border border-red-500/25 bg-red-500/5 p-5">
+              <p className="text-sm font-medium">
+                Remove {cardLabel(selectedCard)}?
+              </p>
+              <p className="mt-1 text-sm text-fg/60">
+                It won&apos;t be offered for top-ups any more. You can save it
+                again the next time you pay with a new card.
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
                 <Button
-                  variant="accent"
-                  className="py-3"
-                  onClick={() => payWithSavedCard(selectedCard)}
-                  disabled={!amountValid || busy}
+                  variant="secondary"
+                  onClick={() => setConfirmingRemove(false)}
+                  disabled={busy}
                 >
-                  {pending === "pay" && (
+                  Keep card
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => removeCard(selectedCard)}
+                  disabled={busy}
+                >
+                  {pending === "remove" && (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   )}
-                  Pay {amountLabel} with {cardLabel(selectedCard)}
+                  Remove card
                 </Button>
-                <button
-                  type="button"
-                  onClick={payWithNewCard}
-                  disabled={!amountValid || busy}
-                  className="inline-flex items-center justify-center gap-2 text-sm text-fg/60 hover:text-fg cursor-pointer disabled:opacity-50"
-                >
-                  {pending === "new-card" && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  )}
-                  Pay with a new card
-                </button>
-              </>
-            )
-            : (
-              <Button
-                variant="accent"
-                className="py-3"
-                onClick={payWithNewCard}
-                disabled={!amountValid || busy || cards.isPending}
-              >
-                {pending === "new-card" && (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+              </div>
+            </div>
+          )
+          : (
+            <div className="mt-8 flex flex-col items-stretch gap-4">
+              {selectedCard
+                ? (
+                  <>
+                    <Button
+                      variant="accent"
+                      className="py-3"
+                      onClick={() => payWithSavedCard(selectedCard)}
+                      disabled={!amountValid || busy}
+                    >
+                      {pending === "pay" && (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      )}
+                      Pay {amountLabel} with {cardShortLabel(selectedCard)}
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={payWithNewCard}
+                      disabled={!amountValid || busy}
+                      className="inline-flex items-center justify-center gap-2 text-sm text-fg/60 hover:text-fg cursor-pointer disabled:opacity-50"
+                    >
+                      {pending === "new-card" && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                      Pay with a new card
+                    </button>
+                  </>
+                )
+                : (
+                  <Button
+                    variant="accent"
+                    className="py-3"
+                    onClick={payWithNewCard}
+                    disabled={!amountValid || busy || cards.isPending}
+                  >
+                    {pending === "new-card" && (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    )}
+                    Pay {amountLabel}
+                  </Button>
                 )}
-                Pay {amountLabel}
-              </Button>
-            )}
-        </div>
+            </div>
+          )}
       </div>
     </Modal>
   );
 }
 
+/** For text: "Visa •••• 4242 (10/27)". */
 function cardLabel(card: SavedCard): string {
-  return `${card.brand} •••• ${card.last4}`;
+  return `${cardShortLabel(card)} (${cardExpiry(card)})`;
+}
+
+/** For the pay button, where the expiry is noise: "Visa •••• 4242". */
+function cardShortLabel(card: SavedCard): string {
+  return `${card.brandName} •••• ${card.last4}`;
 }

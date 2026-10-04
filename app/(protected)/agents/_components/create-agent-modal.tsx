@@ -81,7 +81,7 @@ export function CreateAgentDialog({ isEmpty }: { isEmpty: boolean }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-      <div className="w-full max-w-md rounded-3xl border border-fg/8 bg-bg p-6 shadow-lg">
+      <div className="w-full max-w-md rounded-3xl spectrum-border bg-bg p-6 shadow-lg">
         {step === "form" && (
           <>
             <h2 className="mb-4 text-lg font-semibold">Create agent</h2>

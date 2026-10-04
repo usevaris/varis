@@ -91,7 +91,7 @@ export function AgentMetadata({
       </MetadataItem>
 
       <Modal open={credentialsOpen} onClose={() => setCredentialsOpen(false)}>
-        <div className="max-w-2xl w-full shrink-0 rounded-3xl border border-fg/8 bg-bg p-4 shadow-xl">
+        <div className="max-w-2xl w-full shrink-0 rounded-3xl spectrum-border bg-bg p-4 shadow-xl">
           <h2 className="text-md font-semibold">Issued credentials</h2>
           <div className="mt-4 max-h-96 overflow-y-auto divide-y divide-fg/5">
             {credentials.map((credential) => (

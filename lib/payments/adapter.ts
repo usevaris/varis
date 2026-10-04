@@ -11,12 +11,30 @@
 /** A reusable card on an owner's customer, safe to show in the browser. */
 export type SavedCard = {
   id: string;
+  /**
+   * Which network, as a stable key: the dashboard draws
+   * public/card-brands/<brand>.svg for it.
+   */
+  brand: CardBrand;
   /** Display name, for example "Visa" or "Mastercard". */
-  brand: string;
+  brandName: string;
   last4: string;
   expMonth: number;
   expYear: number;
 };
+
+export type CardBrand =
+  | "visa"
+  | "mastercard"
+  | "amex"
+  | "discover"
+  | "diners"
+  | "jcb"
+  | "unionpay"
+  | "cartes_bancaires"
+  | "eftpos"
+  | "interac"
+  | "unknown";
 
 /**
  * What every top-up payment carries, so crediting never depends on who

@@ -503,7 +503,7 @@ export function CreateServiceModal({
   return (
     <>
       <Modal open={open} onClose={reset} size="full">
-        <div className="h-full w-full flex overflow-hidden rounded-4xl border border-fg/8 bg-bg shadow-xl">
+        <div className="h-full w-full flex overflow-hidden rounded-4xl spectrum-border bg-bg shadow-xl">
           {/* Left Pane */}
           <FormPanel
             title={title}

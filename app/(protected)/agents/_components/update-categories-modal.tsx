@@ -71,7 +71,7 @@ export function UpdateCategoriesModal({
 
   return (
     <Modal open={open} onClose={onClose}>
-      <div className="max-w-md w-full shrink-0 rounded-3xl border border-fg/8 bg-bg p-6 shadow-xl">
+      <div className="max-w-md w-full shrink-0 rounded-3xl spectrum-border bg-bg p-6 shadow-xl">
         <h2 className="text-lg font-semibold">Update categories</h2>
         <p className="mt-1 text-sm text-fg/60">
           Which categories can this agent invoke?

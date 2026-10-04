@@ -1,6 +1,7 @@
 import "server-only";
 import Stripe from "stripe";
 import {
+  type CardBrand,
   CardNotFoundError,
   type ChargeSavedCardResult,
   type PaymentAdapter,
@@ -65,7 +66,7 @@ export function createStripePaymentAdapter(stripe: Stripe): PaymentAdapter {
         method.card
           ? [{
             id: method.id,
-            brand: displayBrand(method.card.display_brand ?? method.card.brand),
+            ...cardBrand(method.card.display_brand ?? method.card.brand),
             last4: method.card.last4,
             expMonth: method.card.exp_month,
             expYear: method.card.exp_year,
@@ -196,22 +197,28 @@ function purposeMetadata(purpose: TopUpPurpose): Record<string, string> {
   };
 }
 
-const BRAND_NAMES: Record<string, string> = {
-  american_express: "Amex",
-  amex: "Amex",
-  cartes_bancaires: "Cartes Bancaires",
-  diners_club: "Diners Club",
-  diners: "Diners Club",
-  discover: "Discover",
-  eftpos_australia: "eftpos",
-  interac: "Interac",
-  jcb: "JCB",
-  mastercard: "Mastercard",
-  union_pay: "UnionPay",
-  unionpay: "UnionPay",
-  visa: "Visa",
+/** Stripe's brand strings, both display_brand and the older brand field. */
+const BRANDS: Record<string, { brand: CardBrand; brandName: string }> = {
+  visa: { brand: "visa", brandName: "Visa" },
+  mastercard: { brand: "mastercard", brandName: "Mastercard" },
+  american_express: { brand: "amex", brandName: "Amex" },
+  amex: { brand: "amex", brandName: "Amex" },
+  discover: { brand: "discover", brandName: "Discover" },
+  diners_club: { brand: "diners", brandName: "Diners Club" },
+  diners: { brand: "diners", brandName: "Diners Club" },
+  jcb: { brand: "jcb", brandName: "JCB" },
+  union_pay: { brand: "unionpay", brandName: "UnionPay" },
+  unionpay: { brand: "unionpay", brandName: "UnionPay" },
+  cartes_bancaires: {
+    brand: "cartes_bancaires",
+    brandName: "Cartes Bancaires",
+  },
+  eftpos_australia: { brand: "eftpos", brandName: "eftpos" },
+  interac: { brand: "interac", brandName: "Interac" },
 };
 
-function displayBrand(brand: string): string {
-  return BRAND_NAMES[brand] ?? "Card";
+function cardBrand(
+  stripeBrand: string,
+): { brand: CardBrand; brandName: string } {
+  return BRANDS[stripeBrand] ?? { brand: "unknown", brandName: "Card" };
 }
