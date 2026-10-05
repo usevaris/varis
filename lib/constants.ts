@@ -1,7 +1,7 @@
 /**
  * Public hostname of the Varis API. Reference this, never the literal string.
  */
-export const VARIS_API_HOST = "api.varis.my";
+export const VARIS_API_HOST = "api.usevaris.com";
 
 export const VARIS_API_BASE_URL = `https://${VARIS_API_HOST}`;
 
@@ -9,7 +9,7 @@ export const VARIS_API_BASE_URL = `https://${VARIS_API_HOST}`;
  * Public hostname of the dashboard, where a developer approves `varis login`.
  * Reference this, never the literal string.
  */
-export const VARIS_APP_HOST = "varis.my";
+export const VARIS_APP_HOST = "usevaris.com";
 
 /**
  * The dashboard origin. VARIS_APP_URL overrides it for local development, so

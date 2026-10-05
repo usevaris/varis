@@ -9,7 +9,7 @@ import { centsToCredits, formatCredits } from "@/lib/money";
 import type { Email } from "@/lib/email/resend";
 import type { ReconciliationReport } from "./reconcile-top-ups";
 
-export const ALERT_FROM = "Varis alerts <alerts@m.varis.my>";
+export const ALERT_FROM = "Varis alerts <alerts@m.usevaris.com>";
 
 export function needsAttention(report: ReconciliationReport): boolean {
   return report.position.equity_cents < 0 ||

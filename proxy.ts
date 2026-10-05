@@ -7,7 +7,7 @@ export async function proxy(request: NextRequest) {
 
 // The session check runs on dashboard pages only. API requests carry their
 // own credentials and must never be sent to sign-in: /api is the route
-// files' own path, and /v1 is the same routes on api.varis.my, before
+// files' own path, and /v1 is the same routes on api.usevaris.com, before
 // next.config.ts rewrites them to /api/v1 (the proxy runs before rewrites).
 export const config = {
   matcher: [

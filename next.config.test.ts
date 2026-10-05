@@ -1,4 +1,4 @@
-// Routing for the public API host: api.varis.my/v1/... must reach the
+// Routing for the public API host: api.usevaris.com/v1/... must reach the
 // route handlers under app/api/v1, and must never pass through the session
 // proxy, which would send it to sign-in.
 
@@ -21,21 +21,21 @@ async function route(url: string) {
 }
 
 describe("the API host rewrite", () => {
-  it("serves api.varis.my/v1/... from /api/v1/..., query included", async () => {
+  it("serves api.usevaris.com/v1/... from /api/v1/..., query included", async () => {
     const response = await route(`https://${VARIS_API_HOST}/v1/services?q=weather&limit=5`);
 
     expect(isRewrite(response)).toBe(true);
     expect(getRewrittenUrl(response)).toBe(`https://${VARIS_API_HOST}/api/v1/services?q=weather&limit=5`);
   });
 
-  it("serves the MCP server at api.varis.my/v1/mcp", async () => {
+  it("serves the MCP server at api.usevaris.com/v1/mcp", async () => {
     const response = await route(`https://${VARIS_API_HOST}/v1/mcp`);
 
     expect(getRewrittenUrl(response)).toBe(`https://${VARIS_API_HOST}/api/v1/mcp`);
   });
 
   it("leaves /v1 alone on any other host", async () => {
-    const response = await route("https://varis.my/v1/services");
+    const response = await route("https://usevaris.com/v1/services");
 
     expect(isRewrite(response)).toBe(false);
   });

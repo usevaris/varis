@@ -24,8 +24,8 @@ select index_is_unique (
 
 insert into auth.users (id, email)
 values
-  ('00000000-0000-0000-0000-000000000001', 'one@test.varis.my'),
-  ('00000000-0000-0000-0000-000000000002', 'two@test.varis.my');
+  ('00000000-0000-0000-0000-000000000001', 'one@test.usevaris.com'),
+  ('00000000-0000-0000-0000-000000000002', 'two@test.usevaris.com');
 
 create temporary table let_fixtures as
 select

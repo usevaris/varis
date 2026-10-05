@@ -1,4 +1,4 @@
--- generate_user_code: the code a developer types at varis.my/authorisation/device.
+-- generate_user_code: the code a developer types at usevaris.com/authorisation/device.
 --
 --   WDJBMJHT, shown by the CLI as WDJB-MJHT
 --

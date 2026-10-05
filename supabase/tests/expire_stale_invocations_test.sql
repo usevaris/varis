@@ -22,8 +22,8 @@ select ok (
 
 insert into auth.users (id, email)
 values
-  ('00000000-0000-0000-0000-000000000001', 'consumer@test.varis.my'),
-  ('00000000-0000-0000-0000-000000000002', 'provider@test.varis.my');
+  ('00000000-0000-0000-0000-000000000001', 'consumer@test.usevaris.com'),
+  ('00000000-0000-0000-0000-000000000002', 'provider@test.usevaris.com');
 
 create temporary table let_fixtures as
 select
