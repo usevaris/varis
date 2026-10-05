@@ -39,8 +39,6 @@ function Hero() {
   return (
     <Section className="overflow-hidden">
       <GridField fade="hero" />
-      <Mark className="top-0 left-0" />
-      <Mark className="top-0 left-full" />
       <Mark className="top-full left-0" />
       <Mark className="top-full left-full" />
 
@@ -51,7 +49,7 @@ function Hero() {
             Waitlist open
           </span>
 
-          <h1 className="mt-8 max-w-2xl text-[2.75rem] leading-[0.97] font-medium tracking-[-0.035em] text-balance sm:text-6xl lg:text-[4.25rem]">
+          <h1 className="mt-8 max-w-2xl text-[2.75rem] leading-[1.02] font-medium tracking-[-0.03em] text-balance sm:text-6xl lg:text-[4.25rem]">
             Your next customer isn&rsquo;t a person.
           </h1>
 
@@ -65,10 +63,12 @@ function Hero() {
           </p>
         </div>
 
-        <div className="relative flex min-w-0 flex-col justify-center border-t border-line bg-bg lg:col-span-5 lg:border-t-0 lg:border-l">
-          <CodePane title="varis cli" status="in progress" code={CLI_PREVIEW} />
-          <div className="border-t border-line" />
-          <CodePane title="varis sdk" status="in progress" code={SDK_PREVIEW} />
+        {/* One rule against the copy, then space, not more rules, between
+            the two samples. The tint keeps the column reading as one surface
+            without boxing each pane. */}
+        <div className="relative flex min-w-0 flex-col justify-center gap-6 border-t border-line bg-fg/[0.015] py-8 lg:col-span-5 lg:border-t-0 lg:border-l">
+          <CodePane title="varis cli" status="in progress" code={CLI_PREVIEW} quiet />
+          <CodePane title="varis sdk" status="in progress" code={SDK_PREVIEW} quiet />
         </div>
       </div>
     </Section>

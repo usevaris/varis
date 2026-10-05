@@ -56,7 +56,7 @@ function highlightLine(line: string, lineKey: number): ReactNode {
 
 export function Code({ code }: { code: string }) {
   return (
-    <pre className="overflow-x-auto px-5 py-5 font-mono text-[12.5px] leading-[1.8] text-fg/80">
+    <pre className="overflow-x-auto px-5 py-5 font-mono text-[13.5px] leading-[1.7] text-fg/80">
       <code>
         {code.split("\n").map((line, i) => (
           <div key={i} className="whitespace-pre">
@@ -70,24 +70,32 @@ export function Code({ code }: { code: string }) {
 
 /**
  * A code sample that sits in a grid cell rather than floating on it: square
- * corners, hairline header, no shadow, no window chrome.
+ * corners, a hairline header (or none, when quiet), no shadow, no window
+ * chrome.
  */
 export function CodePane({
   title,
   status,
   code,
   copy = true,
+  quiet = false,
   className = "",
 }: {
   title: string;
   status?: string;
   code: string;
   copy?: boolean;
+  /** No rule under the header, for panes stacked in one tinted column. */
+  quiet?: boolean;
   className?: string;
 }) {
   return (
     <div className={`flex min-w-0 flex-col ${className}`}>
-      <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-3">
+      <div
+        className={`flex items-center justify-between gap-4 px-5 ${
+          quiet ? "pt-1" : "border-b border-line py-3"
+        }`}
+      >
         <span className="truncate font-mono text-[11px] tracking-[0.14em] text-fg/45 uppercase">
           {title}
         </span>

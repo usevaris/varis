@@ -12,6 +12,9 @@
      below are the old 9% and 16% of --fg composited over --bg. */
   --line: #eaeaea;
   --line-strong: #dadada;
+  /* The hero's background grid only: texture, not structure, so it sits
+     well under the frame's rules. */
+  --line-faint: #f3f3f3;
   /* The one chromatic colour in the system. Used on a status dot, a check,
      and nothing else. */
   --accent: #2563eb;
@@ -23,8 +26,9 @@
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-ubuntu-sans);
+  --font-mono: var(--font-ubuntu-mono);
+  --font-heading: var(--font-ubuntu);
   /* iOS-like drawer curve: fast departure, long settle. Utility: ease-drawer. */
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -36,6 +40,7 @@
     /* Dark needs a touch more contrast to read as a line rather than noise. */
     --line: #232323;
     --line-strong: #373737;
+    --line-faint: #161616;
     --accent: #60a5fa;
   }
 }
@@ -45,6 +50,17 @@ body {
   color: var(--fg);
   font-family:
     var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+/* Headings in Ubuntu everywhere. In the base layer, so a font-* utility on a
+   heading still wins. */
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading), var(--font-sans), sans-serif;
+  }
 }
 
 @property --arc-angle {
@@ -154,22 +170,23 @@ body {
    is a variable so a section can run a coarser grid than the hero.
    --------------------------------------------------------------------------- */
 .grid-field {
-  --cell: 64px;
+  --cell: 88px;
   background-image:
-    linear-gradient(to right, var(--line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+    linear-gradient(to right, var(--line-faint) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line-faint) 1px, transparent 1px);
   background-size: var(--cell) var(--cell);
   background-position: 0 0;
 }
 
-/* Strongest at the top-left, where the headline sits, gone by the fold. */
+/* A corner of texture at the top-left, behind the kicker, gone well before
+   the headline's last line and the form. */
 .grid-fade-hero {
   -webkit-mask-image: radial-gradient(
-    120% 90% at 12% 0%,
-    #000 20%,
-    transparent 76%
+    70% 80% at 0% 0%,
+    #000 0%,
+    transparent 70%
   );
-  mask-image: radial-gradient(120% 90% at 12% 0%, #000 20%, transparent 76%);
+  mask-image: radial-gradient(70% 80% at 0% 0%, #000 0%, transparent 70%);
 }
 
 /* A pool of lines under a centred block. */
