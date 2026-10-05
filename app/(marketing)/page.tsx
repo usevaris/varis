@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Cell, GridField, Label, Mark, Section } from "./_components/grid";
-import { CodePane } from "./_components/code";
+import { CodeTabs } from "./_components/code-tabs";
 import { WaitlistForm } from "./_components/waitlist-form";
 
 export const metadata: Metadata = {
@@ -22,18 +22,51 @@ export default function Home() {
 
 /* -------------------------------------------------------------------------- */
 
-const CLI_PREVIEW = `$ varis publish
+// The real install commands, from the varis-cli README: Homebrew on macOS
+// and Linux (the tap's formula ships both), Scoop on Windows.
+const CLI_INSTALL = [
+  {
+    id: "macos",
+    label: "macOS",
+    code: `$ brew install usevaris/tap/varis`,
+  },
+  {
+    id: "linux",
+    label: "Linux",
+    code: `$ brew install usevaris/tap/varis`,
+  },
+  {
+    id: "windows",
+    label: "Windows",
+    code: `$ scoop bucket add varis https://github.com/usevaris/scoop-bucket
+$ scoop install varis/varis`,
+  },
+];
 
-  ✓ listed    weather-with-rainfall
-  ✓ priced    $0.03 per call
-  ✓ live      agents can find it now`;
+// The SDK README's example: one define call next to the route it describes.
+const SDK_EXAMPLES = [
+  {
+    id: "typescript",
+    label: "TypeScript",
+    code: `// npm install @usevaris/sdk
 
-const SDK_PREVIEW = `const { output } = await varis.invoke("weather", {
-  city: "Lagos",
-});
+import { Varis } from "@usevaris/sdk";
 
-// One call. Varis handles who is asking,
-// what it costs, and getting you paid.`;
+type Weather = { max_temp: number; min_temp: number };
+
+const varis = new Varis();
+
+varis.services.define<{ city: string }, Weather>({
+  slug: "weather",
+  name: "Weather Lookup",
+  description: "The temperature range for any city.",
+  service_type: "data",
+  categories: ["science", "environment", "datasets"],
+  path: "/weather",
+  price_cents: 10,
+});`,
+  },
+];
 
 function Hero() {
   return (
@@ -53,22 +86,25 @@ function Hero() {
             Your next customer isn&rsquo;t a person.
           </h1>
 
-          <p className="mt-7 max-w-md text-[15px] leading-relaxed text-fg/65">
-            A marketplace for autonomous agents to find the services they need to get work done. List something you already run, set a price, and get paid by the call.
+          <p className="mt-7 max-w-lg text-[16px] leading-relaxed text-fg/65">
+            Varis is the marketplace for autonomous agents to find the services
+            they need to get work done. List a service, set a price, and get
+            paid for every request an agent makes to your servers.
           </p>
 
           <WaitlistForm className="mt-10 max-w-md" />
-          <p className="mt-3 font-mono text-[11px] tracking-wide text-fg/40">
-            A note now, and one email when we open the doors. Nothing else.
+          <p className="mt-3 font-mono text-[13px] text-fg/40">
+            One email now, and one more when we launch. Nothing else.
           </p>
         </div>
 
-        {/* One rule against the copy, then space, not more rules, between
-            the two samples. The tint keeps the column reading as one surface
-            without boxing each pane. */}
-        <div className="relative flex min-w-0 flex-col justify-center gap-6 border-t border-line bg-fg/[0.015] py-8 lg:col-span-5 lg:border-t-0 lg:border-l">
-          <CodePane title="varis cli" status="in progress" code={CLI_PREVIEW} quiet />
-          <CodePane title="varis sdk" status="in progress" code={SDK_PREVIEW} quiet />
+        {
+          /* No column of its own: two cards on the page, each a thing to
+            use rather than a panel to read. */
+        }
+        <div className="relative flex min-w-0 flex-col justify-center gap-5 px-6 pb-16 sm:px-10 lg:col-span-5 lg:py-20 lg:pr-10 lg:pl-0">
+          <CodeTabs title="Install Varis CLI" tabs={CLI_INSTALL} detectOs />
+          <CodeTabs title="Use Varis SDK" tabs={SDK_EXAMPLES} />
         </div>
       </div>
     </Section>
@@ -206,9 +242,7 @@ function Waitlist() {
           we&rsquo;ll ping you when it&rsquo;s live.
         </p>
         <WaitlistForm className="mt-10 w-full max-w-md text-left" />
-        <p className="mt-3 font-mono text-[11px] tracking-wide text-fg/40">
-          CLI and SDK to follow.
-        </p>
+      
       </div>
     </Section>
   );
