@@ -43,12 +43,8 @@ import {
   replayResult,
 } from "./errors";
 import { callProvider } from "./provider";
-import { VARIS_APP_URL } from "@/lib/constants";
+import { createFundingLink } from "@/lib/payments/funding-link";
 
-// TODO weekend 6: a short-lived signed link scoped to the owner, so an agent
-// can hand its owner a URL that needs no sign-in. Until that endpoint exists,
-// the dashboard is the honest answer.
-const FUNDING_URL = `${VARIS_APP_URL}/dashboard/billing`;
 
 type ServiceRow = {
   id: string;
@@ -178,7 +174,10 @@ export async function invokeService({
       return insufficientFunds(
         requestId,
         allowed.shortfall_credits,
-        FUNDING_URL,
+        createFundingLink({
+          ownerId: actor.ownerId,
+          shortfallCredits: allowed.shortfall_credits,
+        }),
       );
     }
     if (allowed?.reason && allowed.reason in LIMIT_MESSAGES) {
@@ -243,10 +242,13 @@ export async function invokeService({
     if (holdError.message === "insufficient_funds") {
       // The shortfall rides in DETAIL as a bare integer.
       const shortfall = Number.parseInt(holdError.details ?? "", 10);
+      const shortfallCredits = Number.isFinite(shortfall)
+        ? shortfall
+        : allowed.price_credits;
       return insufficientFunds(
         requestId,
-        Number.isFinite(shortfall) ? shortfall : allowed.price_credits,
-        FUNDING_URL,
+        shortfallCredits,
+        createFundingLink({ ownerId: actor.ownerId, shortfallCredits }),
       );
     }
     if (holdError.message in LIMIT_MESSAGES) {

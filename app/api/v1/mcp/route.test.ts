@@ -9,6 +9,7 @@ vi.hoisted(() => {
     privateKey.export({ type: "pkcs8", format: "pem" }),
   ).toString("base64");
   process.env.VARIS_SIGNING_KEY_ID = "test-key";
+  process.env.FUNDING_LINK_SECRET = "test-funding-secret";
 });
 
 vi.mock("@/lib/supabase/admin", async () => ({
@@ -167,7 +168,7 @@ describe("POST /api/v1/mcp", () => {
       code: "insufficient_funds",
       message: "The balance does not cover this call.",
       shortfall_credits: PRICE - 100,
-      funding_url: expect.stringMatching(/\/dashboard\/billing$/),
+      funding_url: expect.stringMatching(/\/fund\/[\w-]+\.[\w-]+$/),
     });
     expect(body.idempotency_key).toBe("idem-1");
   });

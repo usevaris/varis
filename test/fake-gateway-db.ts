@@ -26,8 +26,8 @@ export const db = {
   seq: 0,
 };
 
-export const CONSUMER = "var_ownr_consumer";
-export const PROVIDER = "var_ownr_provider";
+export const CONSUMER = "var_ownr_consumer000001";
+export const PROVIDER = "var_ownr_provider000001";
 export const AGENT_ID = "var_agnt_00000000000001";
 export const LIMITED_AGENT_ID = "var_agnt_00000000000002";
 export const AGENT_KEY = "var_ak_" + "a".repeat(40);
