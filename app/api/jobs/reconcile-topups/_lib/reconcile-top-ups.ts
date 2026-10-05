@@ -90,7 +90,10 @@ export async function reconcileTopUps(
         credits: payment.credits,
       });
     } else {
-      uncredited.push({ paymentId: payment.paymentId, reason: result.outcome });
+      uncredited.push({
+        paymentId: payment.paymentId,
+        reason: result.outcome === "failed" ? result.reason : result.outcome,
+      });
     }
   }
 

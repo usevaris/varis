@@ -19,8 +19,11 @@ export type TopUpOutcome =
    * answers 200 and the log line is what someone acts on.
    */
   | { outcome: "amount_mismatch"; paymentId: string }
-  /** The database failed. The webhook answers 500 so Stripe retries. */
-  | { outcome: "failed" };
+  /**
+   * The database refused or failed. The webhook answers 500 so Stripe
+   * retries; the reconciliation job reports the reason.
+   */
+  | { outcome: "failed"; reason: string };
 
 export async function creditTopUpPayment(
   event: TopUpPayment,
@@ -52,10 +55,21 @@ export async function creditTopUpPayment(
       ownerId: event.ownerId,
       error,
     });
-    return { outcome: "failed" };
+    return { outcome: "failed", reason: failureReason(error) };
   }
 
   return data.credited
     ? { outcome: "credited", transactionId: data.transaction_id }
     : { outcome: "already_credited", transactionId: data.transaction_id };
+}
+
+/** Why credit_topup refused, in words a person can act on. */
+function failureReason(
+  error: { code?: string; message?: string } | null,
+): string {
+  if (error?.code === "23503") return "the owner no longer exists";
+  if (error?.message === "topup_reference_conflict") {
+    return "the payment is already recorded for another owner or amount";
+  }
+  return error?.message ?? "credit_topup returned nothing";
 }
