@@ -173,6 +173,7 @@ function PayoutsSetup({ status }: { status: PayoutsStatus }) {
             label="Open Stripe dashboard"
             action={openPayoutDashboardAction}
             variant="secondary"
+            newTab
           />
         </Block>
       );
@@ -243,26 +244,45 @@ function Block({
   );
 }
 
-/** Calls an action that returns a Stripe URL, then leaves for it. */
+/**
+ * Calls an action that returns a Stripe URL, then goes there: in place for
+ * onboarding, which returns to Varis by itself, or in a new tab for the
+ * Stripe dashboard, which doesn't.
+ */
 function RedirectButton({
   label,
   action,
   disabled = false,
   variant = "primary",
+  newTab = false,
 }: {
   label: string;
   action: () => Promise<PayoutsActionResult<{ url: string }>>;
   disabled?: boolean;
   variant?: "primary" | "secondary" | "accent";
+  newTab?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
 
   async function go() {
+    // The tab opens now, inside the click: opened after the await, browsers
+    // treat it as a popup and block it. It gets its address once the action
+    // returns. If it was blocked anyway, the dashboard opens in place.
+    const tab = newTab ? window.open("", "_blank") : null;
+    if (tab) tab.opener = null;
+
     setBusy(true);
     const result = await action();
     if (!result.ok) {
+      tab?.close();
       setBusy(false);
       showToast("error", result.error);
+      return;
+    }
+
+    if (tab) {
+      tab.location.href = result.data.url;
+      setBusy(false);
       return;
     }
     // Stays busy: the page is leaving for Stripe.
@@ -277,7 +297,7 @@ function RedirectButton({
       className="self-start"
     >
       {busy ? "Opening Stripe…" : label}
-      {!busy && variant === "secondary" && <ExternalLink size={14} />}
+      {!busy && newTab && <ExternalLink size={14} />}
     </Button>
   );
 }
