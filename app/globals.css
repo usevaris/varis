@@ -247,25 +247,43 @@ body {
    dialog's own stacking context (the scale transition creates one), so
    z-index -1 paints it behind the modal's content and above the scrim.
    --------------------------------------------------------------------------- */
-.modal-aurora {
+.modal-aurora,
+.card-aurora {
   position: absolute;
-  inset: -56px;
   z-index: -1;
   pointer-events: none;
-  border-radius: 64px;
   background:
     radial-gradient(42% 52% at 18% 28%, hsl(217 91% 60% / 0.7), transparent 70%),
     radial-gradient(46% 56% at 82% 22%, hsl(268 85% 66% / 0.6), transparent 70%),
     radial-gradient(52% 50% at 64% 86%, hsl(174 78% 48% / 0.5), transparent 70%),
     radial-gradient(38% 46% at 14% 84%, hsl(328 85% 64% / 0.45), transparent 70%);
+  animation: aurora-drift 16s ease-in-out infinite alternate;
+}
+
+.modal-aurora {
+  inset: -56px;
+  border-radius: 64px;
   filter: blur(56px);
   opacity: 0.28;
-  animation: aurora-drift 16s ease-in-out infinite alternate;
+}
+
+/* The same light, smaller and quieter, behind a card on a page. Its parent
+   must isolate (AuroraCard does), so the glow sits behind the card and not
+   behind the page. */
+.card-aurora {
+  inset: -20px;
+  border-radius: 32px;
+  filter: blur(28px);
+  opacity: 0.18;
 }
 
 @media (prefers-color-scheme: dark) {
   .modal-aurora {
     opacity: 0.5;
+  }
+
+  .card-aurora {
+    opacity: 0.32;
   }
 }
 
@@ -283,6 +301,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .modal-aurora,
+  .card-aurora,
   .arc-border::before {
     animation: none;
   }

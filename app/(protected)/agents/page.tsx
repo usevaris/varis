@@ -1,5 +1,6 @@
 "use client";
 
+import { AuroraCard } from "@/app/_shared/components/aurora-card";
 import { agentsListQuery } from "@/lib/queries/agent";
 import { AgentsTable } from "./_components/agents-table";
 import { CreateAgentDialog } from "./_components/create-agent-modal";
@@ -30,7 +31,7 @@ function EmptyState() {
   return (
     <div className="h-full w-full flex flex-col gap-2 justify-between">
       <p className="text-sm text-fg/70">No agents connected.</p>
-      <div className="waitlist-arc shadow-sm max-w-md w-full flex flex-col gap-2 mb-6 self-end p-4 rounded-2xl">
+      <AuroraCard className="max-w-md w-full mb-6 self-end">
         <p className="text-sm font-semibold">About Agents</p>
         <p className="text-xs text-fg/70">
           Agents find and invoke services they need to execute tasks for you.
@@ -42,7 +43,7 @@ function EmptyState() {
           Claude, ChatGPT, and others. To connect headless agents, create an
           agent key.
         </p>
-      </div>
+      </AuroraCard>
     </div>
   );
 }
