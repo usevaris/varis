@@ -96,3 +96,19 @@ export function topUpAmountError(amountCents: number): string | null {
   }
   return null;
 }
+
+/**
+ * The top-up to suggest for an agent that came up short: the shortfall
+ * rounded up to whole cents, then held inside the top-up limits. A $0.07
+ * shortfall suggests $10, the minimum.
+ */
+export function suggestedTopUpCents(shortfallCredits: number): number {
+  const cents = Math.ceil(Math.max(0, shortfallCredits) / CREDITS_PER_CENT);
+  return Math.min(TOP_UP_MAX_CENTS, Math.max(TOP_UP_MIN_CENTS, cents));
+}
+
+/** Whole cents as typed dollars, for prefilling a field: 1250 is "12.50". */
+export function centsToDollarInput(cents: number): string {
+  const whole = Math.trunc(cents);
+  return `${Math.trunc(whole / 100)}.${String(whole % 100).padStart(2, "0")}`;
+}

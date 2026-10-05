@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseDollarsToCents, topUpAmountError } from "./money";
+import {
+  centsToDollarInput,
+  parseDollarsToCents,
+  suggestedTopUpCents,
+  topUpAmountError,
+} from "./money";
 
 describe("parseDollarsToCents", () => {
   it.each([
@@ -35,4 +40,26 @@ describe("topUpAmountError", () => {
   it("rejects fractions of a cent", () => {
     expect(topUpAmountError(1_000.5)).not.toBeNull();
   });
+});
+
+describe("suggestedTopUpCents", () => {
+  it.each([
+    [0, 1_000],
+    [700, 1_000],
+    [123_456, 1_235],
+    [5_000_000, 50_000],
+    [999_999_999, 200_000],
+  ])("suggests %i credits short as %i cents", (credits, cents) => {
+    expect(suggestedTopUpCents(credits)).toBe(cents);
+  });
+});
+
+describe("centsToDollarInput", () => {
+  it.each([[1_000, "10.00"], [1_235, "12.35"], [200_000, "2000.00"]])(
+    "writes %i cents as %j",
+    (cents, text) => {
+      expect(centsToDollarInput(cents)).toBe(text);
+      expect(parseDollarsToCents(text)).toBe(cents);
+    },
+  );
 });

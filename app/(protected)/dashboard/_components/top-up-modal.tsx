@@ -1,19 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Loader2, Trash, Trash2, X } from "lucide-react";
+import { Loader2, Trash2, X } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Modal } from "@/app/_shared/components/modal";
 import { Button } from "@/app/_shared/components/button";
 import { Skeleton } from "@/app/_shared/components/skeleton";
 import { showToast } from "@/app/_shared/components/toast";
-import { TOP_UP_PRESET_CENTS } from "@/lib/constants";
-import {
-  centsToCredits,
-  formatCredits,
-  parseDollarsToCents,
-  topUpAmountError,
-} from "@/lib/money";
+import { TopUpAmountPicker } from "@/app/_shared/components/top-up-amount-picker";
+import { useTopUpAmount } from "@/lib/payments/top-up-amount";
 import { refreshBalanceUntilCredited } from "@/lib/queries/dashboard";
 import type { SavedCard } from "@/lib/payments/adapter";
 import {
@@ -37,9 +32,6 @@ const savedCardsQueryKey = ["top-up", "saved-cards"] as const;
 
 const DEFAULT_PRESET_CENTS = 5_000;
 
-/** A preset amount in cents, or the custom field. */
-type AmountChoice = number | "custom";
-
 export function TopUpModal({
   open,
   onClose,
@@ -48,8 +40,8 @@ export function TopUpModal({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [choice, setChoice] = useState<AmountChoice>(DEFAULT_PRESET_CENTS);
-  const [custom, setCustom] = useState("");
+  const amount = useTopUpAmount(DEFAULT_PRESET_CENTS);
+  const { amountCents, amountLabel } = amount;
   const [cardId, setCardId] = useState<string | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [pending, setPending] = useState<"pay" | "new-card" | "remove" | null>(
@@ -77,8 +69,7 @@ export function TopUpModal({
   if (open !== prevOpen) {
     setPrevOpen(open);
     if (open) {
-      setChoice(DEFAULT_PRESET_CENTS);
-      setCustom("");
+      amount.reset();
       setCardId(null);
       setConfirmingRemove(false);
       setPending(null);
@@ -90,25 +81,10 @@ export function TopUpModal({
   const selectedCard = savedCards.find((card) => card.id === cardId) ??
     savedCards[0] ?? null;
 
-  const customCents = custom.trim() ? parseDollarsToCents(custom) : null;
-  const amountCents = choice === "custom" ? customCents : choice;
-  const amountError = choice === "custom" && custom.trim()
-    ? customCents === null
-      ? "Enter an amount like 25 or 25.50."
-      : topUpAmountError(customCents)
-    : null;
-  const amountValid = amountCents !== null && !topUpAmountError(amountCents);
-  const amountLabel = amountValid
-    ? formatCredits(centsToCredits(amountCents))
-    : "";
-
-  function choose(next: AmountChoice) {
-    setChoice(next);
-    setError(null);
-  }
+  const amountValid = amountCents !== null;
 
   async function payWithNewCard() {
-    if (!amountValid) return;
+    if (amountCents === null) return;
     setPending("new-card");
     setError(null);
     const result = await startTopUpCheckoutAction(amountCents);
@@ -122,7 +98,7 @@ export function TopUpModal({
   }
 
   async function payWithSavedCard(card: SavedCard) {
-    if (!amountValid) return;
+    if (amountCents === null) return;
     attemptKey.current ??= crypto.randomUUID();
     setPending("pay");
     setError(null);
@@ -196,64 +172,20 @@ export function TopUpModal({
           Add funds your agents can spend on services.
         </p>
         <div className="flex flex-col gap-4 pb-4">
-          <div className="mt-12 grid px-4 grid-cols-3 gap-2.5">
-            {[...TOP_UP_PRESET_CENTS, "custom" as const].map((option) => {
-              const selected = choice === option;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => choose(option)}
-                  disabled={busy}
-                  aria-pressed={selected}
-                  className={`rounded-full px-3 py-2.5 text-sm tabular-nums transition-colors cursor-pointer disabled:opacity-50 ${
-                    selected
-                      ? "spectrum-border bg-fg/10 font-medium [--spectrum-width:1.5px]"
-                      : "border border-fg/8 text-fg/80 hover:bg-fg/5"
-                  }`}
-                >
-                  {option === "custom"
-                    ? "Custom"
-                    : `$${(option / 100).toLocaleString("en-US")}`}
-                </button>
-              );
-            })}
-          </div>
-
-          {choice === "custom" && (
-            <label className="mt-8 flex flex-col items-center gap-2">
-              <span
-                className={`flex items-baseline justify-center text-5xl font-semibold tracking-tight tabular-nums ${
-                  custom ? "text-fg" : "text-fg/25"
-                }`}
-              >
-                <span className="text-fg/25">
-                  $
-                </span>
-                <input
-                  value={custom}
-                  onChange={(e) => {
-                    setCustom(e.target.value);
-                    setError(null);
-                  }}
-                  placeholder="0.00"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  autoFocus
-                  disabled={busy}
-                  aria-invalid={!!amountError}
-                  style={{ width: `${Math.max(custom.length, 4)}ch` }}
-                  className="bg-transparent text-center text-fg outline-none placeholder:text-fg/25"
-                />
-              </span>
-              <span className="text-sm mt-2 text-fg/50">
-                Amount ($10 - 2k)
-              </span>
-              {amountError && (
-                <span className="text-sm text-red-600">{amountError}</span>
-              )}
-            </label>
-          )}
+          <TopUpAmountPicker
+            choice={amount.choice}
+            custom={amount.custom}
+            amountError={amount.amountError}
+            onChoose={(next) => {
+              amount.choose(next);
+              setError(null);
+            }}
+            onCustomChange={(value) => {
+              amount.setCustom(value);
+              setError(null);
+            }}
+            disabled={busy}
+          />
 
           <div className="mt-8 px-4">
             {cards.isPending
