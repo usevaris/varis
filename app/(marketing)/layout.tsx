@@ -14,16 +14,12 @@ export default function MarketingLayout({ children }: LayoutProps<"/">) {
 function NavBar() {
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-bg/80 backdrop-blur-md">
-      <nav className="mx-auto flex w-full max-w-[1280px] items-center justify-between border-x border-line px-6 py-3.5 sm:px-10">
-        <Link href="/" className="flex items-center">
-          <Image
-            className="h-[22px] w-auto dark:invert"
-            src="/varis_logo.svg"
-            alt="Varis"
-            width={100}
-            height={32}
-            priority
-          />
+      <nav className="mx-auto flex w-full max-w-[1280px] items-center justify-between border-x border-line px-6 py-3.5 sm:px-5">
+        <Link
+          href="/"
+          className="flex text-3xl font-bold tracking-tighter leading-snug items-center"
+        >
+          varis
         </Link>
         <a
           href="#waitlist"
@@ -39,16 +35,13 @@ function NavBar() {
 function SiteFooter() {
   return (
     <footer>
-      <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 border-x border-line px-6 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-10">
-        <div className="flex items-center gap-4">
-          <Image
-            className="h-[18px] w-auto mb-2 dark:invert"
-            src="/varis_logo.svg"
-            alt="Varis"
-            width={100}
-            height={32}
-          />
-          <span className="font-mono text-[11px] tracking-[0.12em] text-fg/40 uppercase">
+      <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 border-x border-line px-6 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex items-center gap-6">
+          <span className="text-2xl font-bold tracking-tighter leading-snug">
+            varis
+          </span>
+
+          <span className="font-mono mt-1 text-[11px] leading-snug tracking-[0.12em] text-fg/40 uppercase">
             Sell to agents, everywhere
           </span>
         </div>

@@ -25,11 +25,14 @@ const editorTheme = EditorView.theme({
   "&": {
     color: "var(--fg)",
     backgroundColor: "transparent",
-    fontSize: "13px",
+    fontSize: "14px",
+  },
+  // On the scroller, so the line numbers share the code's face.
+  ".cm-scroller": {
+    fontFamily: "var(--font-mono), monospace",
   },
   ".cm-content": {
     caretColor: "var(--fg)",
-    fontFamily: "monospace",
   },
   ".cm-gutters": {
     backgroundColor: "transparent",

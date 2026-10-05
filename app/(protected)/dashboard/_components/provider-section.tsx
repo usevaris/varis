@@ -12,12 +12,13 @@ import {
 import type { FailureReason } from "@/lib/queries/invocations";
 import { Skeleton } from "@/app/_shared/components/skeleton";
 import { Section, SectionError, StatCard, StatCardSkeleton } from "./stat-card";
+import { useOpenEarningsPanel } from "./payouts-status";
 
 // Shown only to owners with at least one published service.
 //
-// Earnings are labelled accrued, never "available" or "balance": payouts do
-// not exist yet, and a number that looks withdrawable when it is not is the
-// kind of thing people plan around.
+// Earnings are labelled accrued, never "available" or "balance": they are
+// paid by the monthly transfer, not withdrawable on demand, and a number that
+// looks withdrawable when it is not is the kind of thing people plan around.
 
 const FAILURE_LABELS: Record<FailureReason, string> = {
   provider_error: "Provider error",
@@ -43,6 +44,7 @@ export function ProviderSection({
   const activity = providerActivityQuery(ownerId, true);
   const balance = balanceQuery();
   const failures = failureBreakdownQuery(ownerId, true);
+  const openEarnings = useOpenEarningsPanel();
 
   return (
     <Section
@@ -57,7 +59,8 @@ export function ProviderSection({
             <StatCard
               label="Accrued earnings"
               value={formatCredits(balance.data.available_earnings)}
-              hint="Payouts are coming soon."
+              hint="Paid out monthly."
+              onClick={openEarnings}
             />
           )}
 

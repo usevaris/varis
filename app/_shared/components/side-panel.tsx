@@ -1,6 +1,6 @@
 "use client";
 
-import {
+import React, {
   type ReactNode,
   useCallback,
   useEffect,
@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { ChevronsRight, X } from "lucide-react";
 
 /**
  * Right-hand side panel over a dimmed page. Owns the overlay, the slide
@@ -197,11 +197,12 @@ export function SidePanel({
           : (
             <CloseButton
               onClick={onClose}
-              className="absolute right-4 top-4 z-10"
+              className="absolute left-2 top-2 z-10"
+              icon={<ChevronsRight size={16} />}
             />
           )}
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-8 pb-8 pt-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-6 pb-4 pt-4">
           {children}
         </div>
       </div>
@@ -213,20 +214,23 @@ export function SidePanel({
 function CloseButton({
   onClick,
   className,
+  icon = <X size={16} />,
 }: {
   onClick: () => void;
   className?: string;
+  icon?: React.ReactNode;
 }) {
   return (
     <button
       type="button"
+      title="Close panel"
       onClick={onClick}
       aria-label="Close panel"
       className={`shrink-0 cursor-pointer rounded-full bg-bg p-1.5 text-fg/60 transition-colors hover:bg-fg/5 hover:text-fg ${
         className ?? ""
       }`}
     >
-      <X size={16} />
+      {icon}
     </button>
   );
 }

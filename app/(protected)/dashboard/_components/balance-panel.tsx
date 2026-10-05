@@ -8,6 +8,11 @@ import { balanceQuery } from "@/lib/queries/dashboard";
 import { LOW_BALANCE_CREDITS } from "@/lib/constants";
 import { formatCredits } from "@/lib/money";
 import { Section, SectionError, StatCard, StatCardSkeleton } from "./stat-card";
+import {
+  PayoutsStatusBadge,
+  useOpenEarningsPanel,
+  usePayoutsStatus,
+} from "./payouts-status";
 
 // Balance is the one thing every owner sees, consumer or provider. Held
 // credits only appear when there are any: a permanent "$0.00 held" row teaches
@@ -17,6 +22,8 @@ import { Section, SectionError, StatCard, StatCardSkeleton } from "./stat-card";
 export function BalancePanel() {
   const { data, isPending, isError } = balanceQuery();
   const [topUpOpen, setTopUpOpen] = useState(false);
+  const payouts = usePayoutsStatus();
+  const openEarnings = useOpenEarningsPanel();
 
   if (isError) {
     return (
@@ -62,7 +69,15 @@ export function BalancePanel() {
           label="Earnings"
           value={formatCredits(data.available_earnings)}
           emphasis
-          hint="Accrued (payout coming soon)"
+          action={payouts.isSuccess
+            ? <PayoutsStatusBadge status={payouts.data} />
+            : undefined}
+          hint={
+            <span className="flex mt-1 items-center gap-2">
+              Paid out monthly
+            </span>
+          }
+          onClick={openEarnings}
         />
       </div>
       <TopUpModal open={topUpOpen} onClose={() => setTopUpOpen(false)} />

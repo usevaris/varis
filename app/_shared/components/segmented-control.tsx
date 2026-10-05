@@ -14,9 +14,11 @@ export interface SegmentedControlProps<T extends string> {
   className?: string;
 }
 
+// An icon sits on the left, so an option with one takes less padding there
+// to look centred. A text-only option is padded evenly.
 const SIZE_STYLES = {
-  sm: "text-[11px] pl-2 pr-3 py-1",
-  md: "text-xs pl-3 pr-4 py-1.5",
+  sm: { base: "text-[11px] py-1", icon: "pl-2 pr-3", text: "px-3" },
+  md: { base: "text-xs py-1.5", icon: "pl-3 pr-4", text: "px-4" },
 };
 
 /**
@@ -43,7 +45,12 @@ export function SegmentedControl<T extends string>({
         className ?? ""
       }`}
     >
-      <div className="relative flex">
+      {
+        /* Every option is as wide as the widest: an auto-sized grid gives
+          1fr columns the largest content width. The pill is 1/n wide, so
+          options must be equal for it to land under each one. */
+      }
+      <div className="relative inline-grid auto-cols-fr grid-flow-col">
         <div
           aria-hidden
           className="absolute inset-y-0 rounded-full bg-bg shadow-sm transition-transform duration-200 ease-out"
@@ -56,9 +63,12 @@ export function SegmentedControl<T extends string>({
           <button
             key={option.value}
             type="button"
+            aria-pressed={option.value === value}
             onClick={() => onChange(option.value)}
-            className={`relative z-10 flex-1 flex gap-2 items-center whitespace-nowrap rounded-full font-medium transition-colors ${
-              SIZE_STYLES[size]
+            className={`relative z-10 flex gap-2 items-center justify-center whitespace-nowrap rounded-full font-medium transition-colors ${
+              SIZE_STYLES[size].base
+            } ${
+              option.icon ? SIZE_STYLES[size].icon : SIZE_STYLES[size].text
             } ${
               option.value === value ? "text-fg" : "text-fg/50 hover:text-fg/80"
             }`}

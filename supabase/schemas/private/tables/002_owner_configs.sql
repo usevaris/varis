@@ -11,8 +11,8 @@
 -- either: the only way in is a security definer function in public, which
 -- checks membership itself.
 --
--- Add a column when the step that needs it ships: stripe_connect_account_id
--- with Connect onboarding (M5), top-up limits and verification post-MVP.
+-- Add a column when the step that needs it ships: top-up limits and
+-- verification post-MVP.
 create table private.owner_configs (
   owner_id text primary key
     references public.owners (id) on delete cascade,
@@ -25,7 +25,30 @@ create table private.owner_configs (
     constraint owner_configs_stripe_customer_id_format
       check (stripe_customer_id ~ '^cus_[0-9A-Za-z]+$'),
 
-  created_at timestamptz not null default now()
+  -- The Stripe connected account that receives the owner's payouts.
+  -- Write-once for the same reason as the customer: nothing can redirect an
+  -- owner's earnings to someone else's account.
+  stripe_account_id text
+    constraint owner_configs_stripe_account_id_unique unique
+    constraint owner_configs_stripe_account_id_format
+      check (stripe_account_id ~ '^acct_[0-9A-Za-z]+$'),
+
+  -- Where that account stands with Stripe. Only Stripe moves it, through the
+  -- webhook or a read when the provider returns from onboarding.
+  --   'not_started'  no connected account yet
+  --   'pending'      onboarding unfinished, or Stripe is still verifying
+  --   'verified'     the account can receive transfers
+  --   'restricted'   Stripe has blocked transfers until something is fixed
+  payouts_status text not null default 'not_started'
+    constraint owner_configs_payouts_status_check
+      check (payouts_status in ('not_started', 'pending', 'verified', 'restricted')),
+
+  created_at timestamptz not null default now(),
+
+  -- A status other than not_started describes an account, so there must be
+  -- one; and once there is one, it has a status.
+  constraint owner_configs_payouts_status_needs_account
+    check ((payouts_status = 'not_started') = (stripe_account_id is null))
 );
 
 alter table private.owner_configs enable row level security;

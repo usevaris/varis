@@ -26,7 +26,7 @@ export function Badge({
   return (
     <span
       title={title}
-      className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${
+      className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${
         TONE_STYLES[tone]
       } ${title ? "cursor-help" : ""}`}
     >
