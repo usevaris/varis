@@ -270,10 +270,12 @@ export function createStripePaymentAdapter(
       }
     },
 
-    async createPayoutAccount({ ownerId, ownerName, country }) {
+    async createPayoutAccount({ ownerId, ownerName, country, contactEmail }) {
       const account = await stripe.v2.core.accounts.create(
         {
           display_name: ownerName,
+          // Required with the recipient configuration.
+          contact_email: contactEmail,
           dashboard: "express",
           identity: { country: country.toLowerCase() },
           // Varis pays Stripe's fees and carries negative balances, as a

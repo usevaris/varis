@@ -177,6 +177,8 @@ export interface PaymentAdapter {
     ownerName: string;
     /** ISO 3166-1 alpha-2, uppercase. */
     country: string;
+    /** Where the processor reaches the provider. Required for payouts. */
+    contactEmail: string;
   }): Promise<string>;
 
   /**

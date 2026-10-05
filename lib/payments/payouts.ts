@@ -27,16 +27,14 @@ export class PayoutsError extends Error {
   }
 }
 
-/** The earnings page. */
-const EARNINGS_URL = `${VARIS_APP_URL}/earnings`;
-
 /**
- * Where Stripe sends a provider back to. The refresh route makes a fresh
- * link, because each one works once and expires within minutes.
+ * Where Stripe sends a provider back to. The return URL reopens the earnings
+ * panel on the dashboard. The refresh route makes a fresh link, because each
+ * one works once and expires within minutes.
  */
 const ONBOARDING_URLS = {
-  refreshUrl: `${VARIS_APP_URL}/earnings/payouts/refresh`,
-  returnUrl: `${EARNINGS_URL}?payouts=returned`,
+  refreshUrl: `${VARIS_APP_URL}/dashboard/payouts/refresh`,
+  returnUrl: `${VARIS_APP_URL}/dashboard?panel=earnings`,
 };
 
 /**
@@ -109,7 +107,7 @@ export async function openPayoutDashboard(
 
 /**
  * Reads an account's status from Stripe and stores it. Returns the status,
- * for the earnings page; the webhook ignores it. An account Varis never
+ * for the earnings panel; the webhook ignores it. An account Varis never
  * recorded changes nothing.
  */
 export async function syncPayoutAccountStatus(
@@ -149,17 +147,21 @@ async function createOwnerPayoutAccount(
   country: string,
 ): Promise<string> {
   const admin = adminClient();
-  const { data: owner, error: ownerError } = await admin
-    .from("owners")
-    .select("name")
-    .eq("id", actor.ownerId)
-    .single<{ name: string }>();
-  if (ownerError) throw ownerError;
+  const [owner, user] = await Promise.all([
+    admin.from("owners").select("name").eq("id", actor.ownerId)
+      .single<{ name: string }>(),
+    admin.from("users").select("email").eq("id", actor.userId)
+      .single<{ email: string }>(),
+  ]);
+  if (owner.error) throw owner.error;
+  if (user.error) throw user.error;
 
+  // The member who starts onboarding is Stripe's contact for the account.
   const created = await paymentAdapter().createPayoutAccount({
     ownerId: actor.ownerId,
-    ownerName: owner.name,
+    ownerName: owner.data.name,
     country,
+    contactEmail: user.data.email,
   });
 
   const { data, error } = await admin.rpc("set_owner_stripe_account_id", {

@@ -58,7 +58,7 @@ export function ProviderSection({
               label="Accrued earnings"
               value={formatCredits(balance.data.available_earnings)}
               hint="Paid out monthly."
-              href="/earnings"
+              href="/dashboard?panel=earnings"
             />
           )}
 

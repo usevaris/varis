@@ -1,4 +1,4 @@
-// GET /earnings/payouts/refresh
+// GET /dashboard/payouts/refresh
 //
 // Stripe's refresh_url for payout onboarding. Stripe sends the provider here
 // when their onboarding link has expired or was already used, which happens
@@ -13,14 +13,14 @@ import { continuePayoutOnboarding } from "@/lib/payments/payouts";
 
 export async function GET() {
   const auth = await resolveActor();
-  if (!auth.ok) redirect("/earnings");
+  if (!auth.ok) redirect("/dashboard");
 
   let url: string;
   try {
     ({ url } = await continuePayoutOnboarding(auth.actor));
   } catch (err) {
     console.error("[payouts] refresh failed", err);
-    redirect("/earnings?payouts=failed");
+    redirect("/dashboard?panel=earnings&payouts=failed");
   }
   redirect(url);
 }

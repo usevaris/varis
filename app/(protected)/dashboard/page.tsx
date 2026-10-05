@@ -12,6 +12,7 @@ import { Section, SectionError } from "./_components/stat-card";
 import React, { Suspense } from "react";
 import { Bot, BoxIcon, KeyRound } from "lucide-react";
 import { TopUpReturnNotice } from "./_components/top-up-return-notice";
+import { EarningsPanel } from "./_components/earnings-panel";
 
 // Home is organised by role, not by table. An owner is a consumer, a provider,
 // or both, and most are only one — so which sections exist is decided by what
@@ -30,6 +31,7 @@ export default function DashboardPage() {
 
       <Suspense>
         <TopUpReturnNotice />
+        <EarningsPanel />
       </Suspense>
 
       <div className="flex flex-col gap-12 pt-4 pb-24">

@@ -63,7 +63,7 @@ export function BalancePanel() {
           value={formatCredits(data.available_earnings)}
           emphasis
           hint="Accrued. Paid out monthly."
-          href="/earnings"
+          href="/dashboard?panel=earnings"
         />
       </div>
       <TopUpModal open={topUpOpen} onClose={() => setTopUpOpen(false)} />
