@@ -2,7 +2,12 @@ import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
 import type { Actor } from "@/lib/supabase/actor";
 import { VARIS_APP_URL } from "@/lib/constants";
-import { centsToCredits, topUpAmountError } from "@/lib/money";
+import {
+  centsToCredits,
+  suggestedTopUpCents,
+  topUpAmountError,
+} from "@/lib/money";
+import { readFundingLink } from "./funding-link";
 import type { ChargeSavedCardResult, SavedCard } from "./adapter";
 import { paymentAdapter } from "./stripe";
 
@@ -96,6 +101,87 @@ export async function chargeOwnerSavedCard(
     ...RETURN_URLS,
   });
   return { status: "checkout", url: checkout.url };
+}
+
+// --- Funding links -----------------------------------------------------------
+//
+// The public /fund/<token> page, for whoever an agent handed its link to.
+// They are not signed in and may not be a member, so the token is the only
+// authority, and it is re-read on every request rather than trusted from
+// the page. Payment is always guest Checkout: no Stripe customer, no saved
+// cards, nothing saved.
+
+export type FundingPage =
+  | {
+    status: "valid";
+    ownerName: string;
+    shortfallCredits: number;
+    suggestedCents: number;
+    /** Whole minutes until the link stops working, at least 1. */
+    minutesLeft: number;
+  }
+  /** Genuine but stale. The name is kept to thank a payer returning late. */
+  | { status: "expired"; ownerName: string }
+  | { status: "invalid" };
+
+export async function readFundingPage(
+  token: string,
+  now: Date = new Date(),
+): Promise<FundingPage> {
+  const read = readFundingLink(token, now);
+  if (read.status === "invalid") return { status: "invalid" };
+
+  const { data: owner, error } = await adminClient()
+    .from("owners")
+    .select("name")
+    .eq("id", read.link.ownerId)
+    .maybeSingle<{ name: string }>();
+  if (error) throw error;
+  // Signed for an owner that no longer exists.
+  if (!owner) return { status: "invalid" };
+
+  if (read.status === "expired") {
+    return { status: "expired", ownerName: owner.name };
+  }
+  return {
+    status: "valid",
+    ownerName: owner.name,
+    shortfallCredits: read.link.shortfallCredits,
+    suggestedCents: suggestedTopUpCents(read.link.shortfallCredits),
+    minutesLeft: Math.max(
+      1,
+      Math.round((read.link.expiresAt.getTime() - now.getTime()) / 60_000),
+    ),
+  };
+}
+
+/** A guest Checkout crediting the link's owner. Nothing is saved. */
+export async function startFundingLinkCheckout(
+  token: string,
+  amountCents: number,
+): Promise<{ url: string }> {
+  const read = readFundingLink(token);
+  if (read.status === "expired") {
+    throw new TopUpError(
+      "This link has expired. Ask the agent to try again for a fresh one.",
+    );
+  }
+  if (read.status === "invalid") {
+    throw new TopUpError("This funding link is not valid.");
+  }
+  assertTopUpAmount(amountCents);
+
+  const pageUrl = `${VARIS_APP_URL}/fund/${token}`;
+  return paymentAdapter().createTopUpCheckout({
+    amountCents,
+    purpose: {
+      ownerId: read.link.ownerId,
+      credits: centsToCredits(amountCents),
+    },
+    customerId: null,
+    successUrl: `${pageUrl}?paid=1`,
+    cancelUrl: pageUrl,
+  });
 }
 
 function assertTopUpAmount(amountCents: number) {

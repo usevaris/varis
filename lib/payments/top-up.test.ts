@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
+  ownerExists: true,
   customerId: null as string | null,
   rpcCalls: [] as { name: string; args: Record<string, unknown> }[],
 }));
@@ -30,7 +31,13 @@ vi.mock("@/lib/supabase/admin", () => ({
     },
     from: () => ({
       select: () => ({
-        eq: () => ({ single: async () => ({ data: { name: "Acme" }, error: null }) }),
+        eq: () => ({
+          single: async () => ({ data: { name: "Acme" }, error: null }),
+          maybeSingle: async () => ({
+            data: state.ownerExists ? { name: "Acme" } : null,
+            error: null,
+          }),
+        }),
       }),
     }),
   }),
@@ -39,13 +46,27 @@ vi.mock("@/lib/supabase/admin", () => ({
 import {
   chargeOwnerSavedCard,
   listOwnerSavedCards,
+  readFundingPage,
+  startFundingLinkCheckout,
   startTopUpCheckout,
   TopUpError,
 } from "./top-up";
+import { createFundingLink } from "./funding-link";
+
+process.env.FUNDING_LINK_SECRET = "test-funding-secret";
 
 const actor = { userId: "user-1", ownerId: "var_ownr_00000000000001" };
 
+function fundingToken(now = new Date()) {
+  return createFundingLink({
+    ownerId: actor.ownerId,
+    shortfallCredits: 123_456,
+    now,
+  }).split("/fund/")[1];
+}
+
 beforeEach(() => {
+  state.ownerExists = true;
   state.customerId = null;
   state.rpcCalls = [];
   vi.clearAllMocks();
@@ -121,5 +142,63 @@ describe("chargeOwnerSavedCard", () => {
   it("refuses when the owner has no saved cards at all", async () => {
     await expect(chargeOwnerSavedCard(actor, charge)).rejects.toBeInstanceOf(TopUpError);
     expect(adapter.chargeSavedCard).not.toHaveBeenCalled();
+  });
+});
+
+describe("funding links", () => {
+  it("pays through guest Checkout for the owner the link names, saving nothing", async () => {
+    state.customerId = "cus_Owner";
+    const token = fundingToken();
+
+    await startFundingLinkCheckout(token, 2_500);
+
+    expect(adapter.createTopUpCheckout).toHaveBeenCalledWith({
+      amountCents: 2_500,
+      purpose: { ownerId: actor.ownerId, credits: 250_000 },
+      customerId: null,
+      successUrl: expect.stringMatching(new RegExp(`/fund/${token}\\?paid=1$`)),
+      cancelUrl: expect.stringMatching(new RegExp(`/fund/${token}$`)),
+    });
+    expect(adapter.listSavedCards).not.toHaveBeenCalled();
+    expect(adapter.chargeSavedCard).not.toHaveBeenCalled();
+    expect(adapter.createCustomer).not.toHaveBeenCalled();
+  });
+
+  it("refuses an expired link before touching Stripe", async () => {
+    const token = fundingToken(new Date(Date.now() - 31 * 60_000));
+
+    await expect(startFundingLinkCheckout(token, 2_500)).rejects
+      .toBeInstanceOf(TopUpError);
+    expect(adapter.createTopUpCheckout).not.toHaveBeenCalled();
+  });
+
+  it("refuses a tampered link", async () => {
+    const token = fundingToken();
+    const forged = token.slice(0, -2) + (token.endsWith("AA") ? "BB" : "AA");
+
+    await expect(startFundingLinkCheckout(forged, 2_500)).rejects
+      .toBeInstanceOf(TopUpError);
+    expect(adapter.createTopUpCheckout).not.toHaveBeenCalled();
+  });
+
+  it("holds a link to the same $10 to $2,000 limits", async () => {
+    await expect(startFundingLinkCheckout(fundingToken(), 999)).rejects
+      .toBeInstanceOf(TopUpError);
+    expect(adapter.createTopUpCheckout).not.toHaveBeenCalled();
+  });
+
+  it("suggests the shortfall, rounded up, and names the owner", async () => {
+    expect(await readFundingPage(fundingToken())).toMatchObject({
+      status: "valid",
+      ownerName: "Acme",
+      shortfallCredits: 123_456,
+      suggestedCents: 1_235,
+      minutesLeft: 30,
+    });
+  });
+
+  it("treats a link to an owner that no longer exists as invalid", async () => {
+    state.ownerExists = false;
+    expect(await readFundingPage(fundingToken())).toEqual({ status: "invalid" });
   });
 });

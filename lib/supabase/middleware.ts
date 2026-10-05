@@ -9,6 +9,16 @@ const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 // route added under app/(protected)) requires one.
 const PUBLIC_ROUTES = ["/", "/sign-in", "/sign-up"];
 
+// Route prefixes reachable without a session. /fund/<token> is the funding
+// link an agent hands its human, who is usually signed out; the token is the
+// page's own authority.
+const PUBLIC_PREFIXES = ["/fund/"];
+
+function isPublicRoute(pathname: string): boolean {
+  return PUBLIC_ROUTES.includes(pathname) ||
+    PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
 // Auth routes an already-signed-in user shouldn't see.
 const AUTH_ROUTES = ["/sign-in", "/sign-up"];
 
@@ -43,7 +53,7 @@ export async function updateSession(request: NextRequest) {
 
   // Remember where they were going, query included, so the CLI's approval
   // link survives the trip through sign-in with its ?code= intact.
-  if (!user && !PUBLIC_ROUTES.includes(pathname)) {
+  if (!user && !isPublicRoute(pathname)) {
     const signIn = new URL("/sign-in", request.url);
     signIn.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(signIn);
