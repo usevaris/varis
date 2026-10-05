@@ -5,6 +5,7 @@ import {
   CardNotFoundError,
   InvalidWebhookError,
   type PaymentEvent,
+  type TopUpPayment,
   type ChargeSavedCardResult,
   type PaymentAdapter,
   type SavedCard,
@@ -89,34 +90,10 @@ export function createStripePaymentAdapter(
         return { type: "ignored", reason: `unhandled event ${event.type}` };
       }
 
-      const intent = event.data.object;
-      const ownerId = intent.metadata?.owner_id;
-      const credits = intent.metadata?.credits;
-
-      // A payment Varis did not create, such as one from `stripe trigger`.
-      if (!ownerId || !credits) {
-        return { type: "ignored", reason: `${intent.id} is not a top-up` };
-      }
-      if (intent.currency !== "usd") {
-        return {
-          type: "ignored",
-          reason: `${intent.id} is in ${intent.currency}, not usd`,
-        };
-      }
-      if (!/^[1-9][0-9]*$/.test(credits)) {
-        return {
-          type: "ignored",
-          reason: `${intent.id} has malformed credits metadata`,
-        };
-      }
-
-      return {
-        type: "top_up_succeeded",
-        paymentId: intent.id,
-        ownerId,
-        credits: Number(credits),
-        amountReceivedCents: intent.amount_received,
-      };
+      const read = readTopUp(event.data.object);
+      return "reason" in read
+        ? { type: "ignored", reason: read.reason }
+        : { type: "top_up_succeeded", ...read };
     },
 
     async platformBalanceCents() {
@@ -126,6 +103,34 @@ export function createStripePaymentAdapter(
           .filter((a) => a.currency === "usd")
           .reduce((sum, a) => sum + a.amount, 0);
       return usd(balance.available) + usd(balance.pending);
+    },
+
+    async listSucceededTopUps(since) {
+      const topUps: TopUpPayment[] = [];
+      for await (
+        const intent of stripe.paymentIntents.list({
+          created: { gte: Math.floor(since.getTime() / 1000) },
+          limit: 100,
+        })
+      ) {
+        if (intent.status !== "succeeded") continue;
+        const read = readTopUp(intent);
+        if (!("reason" in read)) topUps.push(read);
+      }
+      return topUps.reverse();
+    },
+
+    async findTopUpPayment(paymentId) {
+      let intent: Stripe.PaymentIntent;
+      try {
+        intent = await stripe.paymentIntents.retrieve(paymentId);
+      } catch (err) {
+        if (err instanceof Stripe.errors.StripeInvalidRequestError) return null;
+        throw err;
+      }
+      if (intent.status !== "succeeded") return null;
+      const read = readTopUp(intent);
+      return "reason" in read ? null : read;
     },
 
     async createCustomer({ ownerId, ownerName }) {
@@ -267,6 +272,33 @@ export function paymentAdapter(): PaymentAdapter {
     adapter = createStripePaymentAdapter(new Stripe(key));
   }
   return adapter;
+}
+
+/**
+ * A PaymentIntent as a top-up, or why it isn't one. The webhook and the
+ * reconciliation job both read payments through here, so they can never
+ * disagree about what a payment was for.
+ */
+function readTopUp(
+  intent: Stripe.PaymentIntent,
+): TopUpPayment | { reason: string } {
+  const ownerId = intent.metadata?.owner_id;
+  const credits = intent.metadata?.credits;
+
+  // A payment Varis did not create, such as one from `stripe trigger`.
+  if (!ownerId || !credits) return { reason: `${intent.id} is not a top-up` };
+  if (intent.currency !== "usd") {
+    return { reason: `${intent.id} is in ${intent.currency}, not usd` };
+  }
+  if (!/^[1-9][0-9]*$/.test(credits)) {
+    return { reason: `${intent.id} has malformed credits metadata` };
+  }
+  return {
+    paymentId: intent.id,
+    ownerId,
+    credits: Number(credits),
+    amountReceivedCents: intent.amount_received,
+  };
 }
 
 /**

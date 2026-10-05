@@ -1,12 +1,13 @@
-// What the Stripe webhook does with an event the adapter has already
-// verified and read. Separate from the route so it can be tested without a
-// signed request.
+import "server-only";
+
+// Turns a succeeded top-up payment into credits. Shared by the Stripe webhook,
+// which hears about payments as they happen, and the reconciliation job,
+// which finds any the webhook missed. Both pass through credit_topup, so a
+// payment seen by both is credited once.
 
 import { adminClient } from "@/lib/supabase/admin";
 import { centsToCredits } from "@/lib/money";
-import type { PaymentEvent } from "@/lib/payments/adapter";
-
-export type TopUpSucceeded = Extract<PaymentEvent, { type: "top_up_succeeded" }>;
+import type { TopUpPayment } from "./adapter";
 
 export type TopUpOutcome =
   | { outcome: "credited"; transactionId: string }
@@ -18,11 +19,11 @@ export type TopUpOutcome =
    * answers 200 and the log line is what someone acts on.
    */
   | { outcome: "amount_mismatch"; paymentId: string }
-  /** The database failed. The route answers 500 so Stripe retries. */
+  /** The database failed. The webhook answers 500 so Stripe retries. */
   | { outcome: "failed" };
 
-export async function creditTopUpFromEvent(
-  event: TopUpSucceeded,
+export async function creditTopUpPayment(
+  event: TopUpPayment,
 ): Promise<TopUpOutcome> {
   // The metadata says what the payment was for; amount_received says what
   // arrived. They must agree to the credit, because metadata is only as good

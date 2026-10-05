@@ -57,21 +57,23 @@ export type ChargeSavedCardResult =
   /** Declined. The message is the processor's, written for the cardholder. */
   | { status: "declined"; message: string };
 
+/** A succeeded payment that Varis created as a top-up. */
+export type TopUpPayment = {
+  /** The processor's payment ID: credit_topup's external reference. */
+  paymentId: string;
+  ownerId: string;
+  /** The credits the payment was created for, from its metadata. */
+  credits: number;
+  /** What actually arrived, in US cents. */
+  amountReceivedCents: number;
+};
+
 /**
  * A processor event, as Varis cares about it. Everything else the processor
  * sends arrives as "ignored", with a reason for the log.
  */
 export type PaymentEvent =
-  | {
-    type: "top_up_succeeded";
-    /** The processor's payment ID: credit_topup's external reference. */
-    paymentId: string;
-    ownerId: string;
-    /** The credits the payment was created for, from its metadata. */
-    credits: number;
-    /** What actually arrived, in US cents. */
-    amountReceivedCents: number;
-  }
+  | ({ type: "top_up_succeeded" } & TopUpPayment)
   | {
     /** A payout from the platform's balance to its own bank account. */
     type: "platform_payout";
@@ -91,6 +93,15 @@ export interface PaymentAdapter {
    * platform_position subtracts that.
    */
   platformBalanceCents(): Promise<number>;
+
+  /** Every succeeded top-up created at or after `since`, oldest first. */
+  listSucceededTopUps(since: Date): Promise<TopUpPayment[]>;
+
+  /**
+   * One payment by ID, if it is a succeeded top-up. Null when it doesn't
+   * exist, hasn't succeeded, or isn't a top-up.
+   */
+  findTopUpPayment(paymentId: string): Promise<TopUpPayment | null>;
 
   /**
    * Verifies a webhook request's signature and reads its event. Throws

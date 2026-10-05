@@ -20,7 +20,7 @@
 
 import { InvalidWebhookError } from "@/lib/payments/adapter";
 import { paymentAdapter } from "@/lib/payments/stripe";
-import { creditTopUpFromEvent } from "./_lib/credit-top-up";
+import { creditTopUpPayment } from "@/lib/payments/credit-top-up";
 import { recordPlatformPayoutFromEvent } from "./_lib/record-platform-payout";
 
 export async function POST(request: Request) {
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   }
 
   const result = event.type === "top_up_succeeded"
-    ? await creditTopUpFromEvent(event)
+    ? await creditTopUpPayment(event)
     : await recordPlatformPayoutFromEvent(event);
 
   if (result.outcome === "failed") {
