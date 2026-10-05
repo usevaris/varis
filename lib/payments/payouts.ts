@@ -37,12 +37,19 @@ const ONBOARDING_URLS = {
   returnUrl: `${VARIS_APP_URL}/dashboard?panel=earnings`,
 };
 
-/**
- * The owner's payouts status. While the owner is mid-onboarding it is read
- * from Stripe and stored, so a provider returning from onboarding sees where
- * they stand without waiting for the webhook.
- */
+/** The owner's payouts status as stored. No call to Stripe. */
 export async function readOwnerPayoutsStatus(
+  actor: Actor,
+): Promise<PayoutsStatus> {
+  return (await ownerPayoutAccount(actor)).status;
+}
+
+/**
+ * The owner's payouts status, read from Stripe and stored while onboarding
+ * is unfinished, so a provider returning from onboarding sees where they
+ * stand without waiting for the webhook.
+ */
+export async function syncOwnerPayoutsStatus(
   actor: Actor,
 ): Promise<PayoutsStatus> {
   const account = await ownerPayoutAccount(actor);

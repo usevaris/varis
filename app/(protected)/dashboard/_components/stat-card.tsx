@@ -14,6 +14,7 @@ export function StatCard({
   value,
   hint,
   href,
+  onClick,
   action,
   emphasis = false,
 }: {
@@ -21,6 +22,8 @@ export function StatCard({
   value: ReactNode;
   hint?: ReactNode;
   href?: string;
+  /** Makes the card a button, for opening a panel on this page. */
+  onClick?: () => void;
   /**
    * A small control in the top-right corner, such as Top up. Not combined
    * with href: a button inside a link is invalid HTML.
@@ -48,6 +51,18 @@ export function StatCard({
 
   const className =
     "flex flex-col gap-1.5 rounded-2xl border border-fg/8 p-4 min-w-0";
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className={`${className} cursor-pointer text-left transition-colors hover:bg-fg/5`}
+      >
+        {body}
+      </button>
+    );
+  }
 
   if (href) {
     return (

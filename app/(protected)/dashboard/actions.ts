@@ -18,6 +18,7 @@ import {
   PayoutsError,
   readOwnerPayoutsStatus,
   startPayoutOnboarding,
+  syncOwnerPayoutsStatus,
 } from "@/lib/payments/payouts";
 
 export async function deleteAccountAction(): Promise<{ error?: string }> {
@@ -146,6 +147,19 @@ export async function payoutsStatusAction(): Promise<
   if (!auth.ok) return { ok: false, error: auth.error };
   try {
     return { ok: true, data: await readOwnerPayoutsStatus(auth.actor) };
+  } catch (err) {
+    return payoutsFailure(err, "Could not load your payouts status.");
+  }
+}
+
+/** Fresh from Stripe while onboarding is unfinished. For the open panel. */
+export async function syncPayoutsStatusAction(): Promise<
+  PayoutsActionResult<PayoutsStatus>
+> {
+  const auth = await resolveActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  try {
+    return { ok: true, data: await syncOwnerPayoutsStatus(auth.actor) };
   } catch (err) {
     return payoutsFailure(err, "Could not load your payouts status.");
   }

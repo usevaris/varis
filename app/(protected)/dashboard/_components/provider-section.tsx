@@ -12,6 +12,7 @@ import {
 import type { FailureReason } from "@/lib/queries/invocations";
 import { Skeleton } from "@/app/_shared/components/skeleton";
 import { Section, SectionError, StatCard, StatCardSkeleton } from "./stat-card";
+import { useOpenEarningsPanel } from "./payouts-status";
 
 // Shown only to owners with at least one published service.
 //
@@ -43,6 +44,7 @@ export function ProviderSection({
   const activity = providerActivityQuery(ownerId, true);
   const balance = balanceQuery();
   const failures = failureBreakdownQuery(ownerId, true);
+  const openEarnings = useOpenEarningsPanel();
 
   return (
     <Section
@@ -58,7 +60,7 @@ export function ProviderSection({
               label="Accrued earnings"
               value={formatCredits(balance.data.available_earnings)}
               hint="Paid out monthly."
-              href="/dashboard?panel=earnings"
+              onClick={openEarnings}
             />
           )}
 

@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ExternalLink, Globe } from "lucide-react";
-import { Badge, type BadgeTone } from "@/app/_shared/components/badge";
 import { Button } from "@/app/_shared/components/button";
 import { SelectField } from "@/app/_shared/components/inputs";
 import { SidePanel } from "@/app/_shared/components/side-panel";
@@ -20,11 +19,19 @@ import type { PayoutsStatus } from "@/lib/payments/payouts";
 import {
   continuePayoutOnboardingAction,
   openPayoutDashboardAction,
-  payoutsStatusAction,
   type PayoutsActionResult,
   startPayoutOnboardingAction,
+  syncPayoutsStatusAction,
 } from "../actions";
 import { SectionError, StatCard, StatCardSkeleton } from "./stat-card";
+import {
+  EARNINGS_PANEL_PARAM,
+  EARNINGS_PANEL_VALUE,
+  PayoutsStatusBadge,
+  payoutsStatusQueryKey,
+  usePayoutsStatus,
+} from "./payouts-status";
+import Image from "next/image";
 
 // Accrued earnings and payout verification, in a side panel over the
 // dashboard, opened by ?panel=earnings. The URL is what opens it, so the
@@ -34,42 +41,32 @@ import { SectionError, StatCard, StatCardSkeleton } from "./stat-card";
 // The two are shown apart: a provider earns from the first paid call whether
 // or not Stripe has verified them, and the monthly transfer job pays them.
 
-const PANEL_PARAM = "panel";
-const PANEL_VALUE = "earnings";
-
 /** The picker's choice for a country Varis can't pay out to yet. */
 const OTHER_COUNTRY = "other";
-
-const STATUS_BADGES: Record<PayoutsStatus, { tone: BadgeTone; label: string }> =
-  {
-    not_started: { tone: "neutral", label: "Not set up" },
-    pending: { tone: "warning", label: "In progress" },
-    verified: { tone: "positive", label: "Verified" },
-    restricted: { tone: "critical", label: "Restricted" },
-  };
 
 export function EarningsPanel() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const open = params.get(PANEL_PARAM) === PANEL_VALUE;
+  const open = params.get(EARNINGS_PANEL_PARAM) === EARNINGS_PANEL_VALUE;
   const failed = params.get("payouts") === "failed";
 
   // Shown once: drop the flag so a reload doesn't repeat it.
   useEffect(() => {
     if (!failed) return;
     showToast("error", "Could not reopen payout setup. Try again.");
-    router.replace(`${pathname}?${PANEL_PARAM}=${PANEL_VALUE}`, {
-      scroll: false,
-    });
+    router.replace(
+      `${pathname}?${EARNINGS_PANEL_PARAM}=${EARNINGS_PANEL_VALUE}`,
+      {
+        scroll: false,
+      },
+    );
   }, [failed, pathname, router]);
 
   return (
     <SidePanel
       open={open}
       onClose={() => router.replace(pathname, { scroll: false })}
-      title="Earnings"
-      description="What you've earned, and how it reaches your bank."
     >
       <EarningsContent enabled={open} />
     </SidePanel>
@@ -78,49 +75,54 @@ export function EarningsPanel() {
 
 function EarningsContent({ enabled }: { enabled: boolean }) {
   const balance = balanceQuery();
-  const status = useQuery({
-    queryKey: ["payouts", "status"],
+  const status = usePayoutsStatus();
+  const queryClient = useQueryClient();
+
+  // While open, read the status fresh from Stripe and share it with the
+  // dashboard card. Mid-onboarding, the stored one may lag the webhook.
+  const synced = useQuery({
+    queryKey: [...payoutsStatusQueryKey, "synced"],
     queryFn: async () => {
-      const result = await payoutsStatusAction();
+      const result = await syncPayoutsStatusAction();
       if (!result.ok) throw new Error(result.error);
       return result.data;
     },
-    // Reads Stripe while onboarding is unfinished, so only when it's open.
     enabled,
   });
+  useEffect(() => {
+    if (synced.data) {
+      queryClient.setQueryData(payoutsStatusQueryKey, synced.data);
+    }
+  }, [synced.data, queryClient]);
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="grid gap-4 sm:grid-cols-2">
-        {balance.isError
-          ? <SectionError>Could not load earnings.</SectionError>
-          : balance.isPending
-          ? <StatCardSkeleton count={1} />
-          : (
-            <StatCard
-              label="Accrued earnings"
-              value={formatCredits(balance.data.available_earnings)}
-              emphasis
-              hint="Paid monthly once they reach $25."
-            />
-          )}
-        {status.isError
-          ? <SectionError>{status.error.message}</SectionError>
-          : status.isPending
-          ? <StatCardSkeleton count={1} />
-          : (
-            <StatCard
-              label="Payouts"
-              value={
-                <Badge tone={STATUS_BADGES[status.data].tone}>
-                  {STATUS_BADGES[status.data].label}
-                </Badge>
-              }
-              hint="Verified by Stripe."
-            />
-          )}
-      </div>
+    <div className="flex flex-col pt-6 gap-4">
+      <h1 className="text-lg font-semibold">Earnings</h1>
 
+      {balance.isError
+        ? <SectionError>Could not load earnings.</SectionError>
+        : balance.isPending
+        ? <StatCardSkeleton count={1} />
+        : (
+          <StatCard
+            label="Accrued earnings"
+            value={formatCredits(balance.data.available_earnings)}
+            action={
+              <div className="flex text-xs gap-1">
+                <span className="text-fg/60 font-medium">Powered by</span>
+                <Image
+                  width={32}
+                  height={16}
+                  alt="Powered by Stripe"
+                  src="/brands/stripe.svg"
+                />
+              </div>
+            }
+            emphasis
+            hint="Paid out monthly."
+          />
+        )}
+      <div className="h-3" />
       {status.isPending
         ? <Skeleton className="h-40 w-full rounded-2xl" />
         : status.isSuccess && <PayoutsSetup status={status.data} />}
@@ -182,13 +184,11 @@ function StartPayouts() {
   const unsupported = country === OTHER_COUNTRY;
 
   return (
-    <Block
-      title="Set up payouts"
-      body="Stripe verifies your identity and bank account. It takes about five minutes, and you can publish and earn before it's done."
-    >
+    <Block title="Set up payouts">
       <SelectField
         label="Where you or your business are based"
         placeholder="Choose a country"
+        wrapperClassName="mt-4"
         value={country}
         onChange={(event) => setCountry(event.target.value)}
         options={[
@@ -235,8 +235,8 @@ function Block({
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h3 className="text-sm font-semibold">{title}</h3>
-        {body && <p className="mt-1 text-xs text-fg/60">{body}</p>}
+        <h3 className="text-md font-semibold">{title}</h3>
+        {body && <p className="mt-2 text-sm text-fg/60">{body}</p>}
       </div>
       {children}
     </section>
