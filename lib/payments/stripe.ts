@@ -5,6 +5,8 @@ import {
   CardNotFoundError,
   InvalidWebhookError,
   type PaymentEvent,
+  type PayoutAccountEvent,
+  type PayoutAccountStatus,
   type TopUpPayment,
   type ChargeSavedCardResult,
   type PaymentAdapter,
@@ -18,6 +20,12 @@ import {
 // Top-ups are card-only. Cards settle at once and are what the modal lists,
 // so a payment method saved in Checkout is always one the dashboard can show
 // and charge again.
+//
+// Provider payout accounts use Accounts v2: a recipient account, which can
+// receive transfers from the platform's balance, with the Express Dashboard.
+// Stripe now treats v1's type=express as legacy. Varis collects every
+// payment itself and transfers earnings monthly (separate charges and
+// transfers), so the account never takes payments of its own.
 
 /** What the payment is for, on every statement and receipt. */
 const TOP_UP_PRODUCT_NAME = "Varis credits";
@@ -28,6 +36,8 @@ const TOP_UP_PRODUCT_NAME = "Varis credits";
 export function createStripePaymentAdapter(
   stripe: Stripe,
   webhookSecret: string | undefined = process.env.STRIPE_WEBHOOK_SECRET,
+  accountWebhookSecret: string | undefined =
+    process.env.STRIPE_ACCOUNT_WEBHOOK_SECRET,
 ): PaymentAdapter {
   /** The card, only if it is saved on this customer. */
   async function ownedCard(customerId: string, cardId: string) {
@@ -259,7 +269,142 @@ export function createStripePaymentAdapter(
           };
       }
     },
+
+    async createPayoutAccount({ ownerId, ownerName, country }) {
+      const account = await stripe.v2.core.accounts.create(
+        {
+          display_name: ownerName,
+          dashboard: "express",
+          identity: { country: country.toLowerCase() },
+          // Varis pays Stripe's fees and carries negative balances, as a
+          // marketplace does. A recipient account never takes payments, so
+          // neither should arise in practice.
+          defaults: {
+            responsibilities: {
+              fees_collector: "application",
+              losses_collector: "application",
+            },
+          },
+          configuration: {
+            recipient: {
+              capabilities: {
+                stripe_balance: { stripe_transfers: { requested: true } },
+              },
+            },
+          },
+          metadata: { owner_id: ownerId },
+        },
+        // A double click makes one account, not two. The country is in the
+        // key because Stripe rejects a reused key with different parameters.
+        { idempotencyKey: `owner-payout-account-${ownerId}-${country}` },
+      );
+      return account.id;
+    },
+
+    async createPayoutOnboardingLink({ accountId, refreshUrl, returnUrl }) {
+      const link = await stripe.v2.core.accountLinks.create({
+        account: accountId,
+        use_case: {
+          type: "account_onboarding",
+          account_onboarding: {
+            refresh_url: refreshUrl,
+            return_url: returnUrl,
+            // Everything Stripe will eventually need, asked once now, so a
+            // verified provider isn't stopped later for more.
+            collection_options: { fields: "eventually_due" },
+          },
+        },
+      });
+      return { url: link.url };
+    },
+
+    async createPayoutDashboardLink(accountId) {
+      // A v1 endpoint, which takes a v2 account's ID.
+      const link = await stripe.accounts.createLoginLink(accountId);
+      return { url: link.url };
+    },
+
+    async readPayoutAccountStatus(accountId) {
+      const account = await stripe.v2.core.accounts.retrieve(accountId, {
+        include: ["configuration.recipient"],
+      });
+      return payoutAccountStatus(
+        account.configuration?.recipient?.capabilities?.stripe_balance
+          ?.stripe_transfers,
+      );
+    },
+
+    parsePayoutAccountEvent(rawBody, signature): PayoutAccountEvent {
+      if (!accountWebhookSecret) {
+        throw new Error("STRIPE_ACCOUNT_WEBHOOK_SECRET is not set");
+      }
+
+      let notification;
+      try {
+        notification = stripe.parseEventNotification(
+          rawBody,
+          signature,
+          accountWebhookSecret,
+        );
+      } catch (err) {
+        throw new InvalidWebhookError(
+          err instanceof Error ? err.message : "Invalid signature",
+        );
+      }
+
+      // v2.core.account.updated and v2.core.account[...].*, but not
+      // v2.core.account_link.* or v2.core.account_person.*.
+      if (!/^v2\.core\.account[.[]/.test(notification.type)) {
+        return {
+          type: "ignored",
+          reason: `unhandled event ${notification.type}`,
+        };
+      }
+      const related = "related_object" in notification
+        ? notification.related_object
+        : null;
+      const accountId = related && "id" in related ? related.id : null;
+      if (typeof accountId !== "string" || !accountId.startsWith("acct_")) {
+        return {
+          type: "ignored",
+          reason: `${notification.type} names no account`,
+        };
+      }
+      return { type: "payout_account_changed", accountId };
+    },
   };
+}
+
+type TransfersCapability = {
+  status: "active" | "pending" | "rejected" | "restricted" | "unsupported";
+  status_details: Array<{
+    resolution: "contact_stripe" | "no_resolution" | "provide_info";
+  }>;
+};
+
+/**
+ * The transfers capability, in payouts_status terms. Restricted is kept for
+ * what the provider can't fix by finishing onboarding: Stripe asks for more
+ * information on every new account, and that is pending, not restricted.
+ */
+export function payoutAccountStatus(
+  transfers: TransfersCapability | undefined,
+): PayoutAccountStatus {
+  switch (transfers?.status) {
+    case "active":
+      return "verified";
+    case "rejected":
+    case "unsupported":
+      return "restricted";
+    case "restricted":
+      return transfers.status_details.some((detail) =>
+          detail.resolution !== "provide_info"
+        )
+        ? "restricted"
+        : "pending";
+    default:
+      return "pending";
+  }
 }
 
 let adapter: PaymentAdapter | null = null;

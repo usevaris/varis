@@ -20,6 +20,7 @@ import {
   KeyRound,
   LayoutDashboardIcon,
   Terminal,
+  WalletIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -65,6 +66,11 @@ const items = [
   //   href: "/balances",
   //   icon: <CreditCardIcon size={16} />,
   // },
+  {
+    title: "Earnings",
+    href: "/earnings",
+    icon: <WalletIcon size={16} />,
+  },
   {
     title: "Transactions",
     href: "/transactions",

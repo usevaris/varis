@@ -86,6 +86,23 @@ export type PaymentEvent =
   }
   | { type: "ignored"; reason: string };
 
+/**
+ * Where a provider's payout account stands. Varis stores this as
+ * payouts_status; not_started is the absence of an account, so the
+ * processor never reports it.
+ */
+export type PayoutAccountStatus = "pending" | "verified" | "restricted";
+
+/**
+ * A change to a provider's payout account, as Varis cares about it. The
+ * processor sends only a notice that something changed; the status is read
+ * fresh from the processor, so events arriving out of order can't leave a
+ * stale one.
+ */
+export type PayoutAccountEvent =
+  | { type: "payout_account_changed"; accountId: string }
+  | { type: "ignored"; reason: string };
+
 export interface PaymentAdapter {
   /**
    * Everything in the platform's own account, available and pending, in US
@@ -149,6 +166,45 @@ export interface PaymentAdapter {
     cardId: string;
     idempotencyKey: string;
   }): Promise<ChargeSavedCardResult>;
+
+  /**
+   * Creates the account a provider's earnings are paid into, in a country
+   * from payout-countries.ts. Repeating it for the same owner within a day
+   * returns the same account.
+   */
+  createPayoutAccount(args: {
+    ownerId: string;
+    ownerName: string;
+    /** ISO 3166-1 alpha-2, uppercase. */
+    country: string;
+  }): Promise<string>;
+
+  /**
+   * A single-use link into the processor's hosted onboarding for this
+   * account. It expires within minutes, so create it only to redirect.
+   */
+  createPayoutOnboardingLink(args: {
+    accountId: string;
+    /** Where an expired or reused link sends the provider, to get a new one. */
+    refreshUrl: string;
+    /** Where the provider lands after leaving onboarding, finished or not. */
+    returnUrl: string;
+  }): Promise<{ url: string }>;
+
+  /** A single-use sign-in to the provider's own payouts dashboard. */
+  createPayoutDashboardLink(accountId: string): Promise<{ url: string }>;
+
+  /** The account's status, read from the processor now. */
+  readPayoutAccountStatus(accountId: string): Promise<PayoutAccountStatus>;
+
+  /**
+   * Verifies a payout account notification's signature and reads it. Throws
+   * InvalidWebhookError when the signature does not check out.
+   */
+  parsePayoutAccountEvent(
+    rawBody: string,
+    signature: string,
+  ): PayoutAccountEvent;
 }
 
 /** The card is unknown, or saved on a different customer. */
