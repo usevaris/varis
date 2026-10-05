@@ -72,9 +72,26 @@ export type PaymentEvent =
     /** What actually arrived, in US cents. */
     amountReceivedCents: number;
   }
+  | {
+    /** A payout from the platform's balance to its own bank account. */
+    type: "platform_payout";
+    payoutId: string;
+    /** Paid, or returned by the bank after being paid. */
+    outcome: "paid" | "failed";
+    amountCents: number;
+    /** When the processor says it happened. */
+    occurredAt: Date;
+  }
   | { type: "ignored"; reason: string };
 
 export interface PaymentAdapter {
+  /**
+   * Everything in the platform's own account, available and pending, in US
+   * cents. Includes money that belongs to customers and providers;
+   * platform_position subtracts that.
+   */
+  platformBalanceCents(): Promise<number>;
+
   /**
    * Verifies a webhook request's signature and reads its event. Throws
    * InvalidWebhookError when the signature does not check out.

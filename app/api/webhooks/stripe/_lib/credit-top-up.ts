@@ -6,11 +6,12 @@ import { adminClient } from "@/lib/supabase/admin";
 import { centsToCredits } from "@/lib/money";
 import type { PaymentEvent } from "@/lib/payments/adapter";
 
+export type TopUpSucceeded = Extract<PaymentEvent, { type: "top_up_succeeded" }>;
+
 export type TopUpOutcome =
   | { outcome: "credited"; transactionId: string }
   /** Seen before: a redelivery, or the reconciliation job got there first. */
   | { outcome: "already_credited"; transactionId: string }
-  | { outcome: "ignored"; reason: string }
   /**
    * The payment's metadata and the money received disagree. Nothing is
    * credited, and retrying would not change that, so the route still
@@ -21,12 +22,8 @@ export type TopUpOutcome =
   | { outcome: "failed" };
 
 export async function creditTopUpFromEvent(
-  event: PaymentEvent,
+  event: TopUpSucceeded,
 ): Promise<TopUpOutcome> {
-  if (event.type === "ignored") {
-    return { outcome: "ignored", reason: event.reason };
-  }
-
   // The metadata says what the payment was for; amount_received says what
   // arrived. They must agree to the credit, because metadata is only as good
   // as the code that wrote it.

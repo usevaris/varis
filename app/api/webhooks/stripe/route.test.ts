@@ -7,6 +7,7 @@ vi.hoisted(() => {
 });
 
 const db = vi.hoisted(() => ({
+  payouts: [] as Record<string, unknown>[],
   calls: [] as Record<string, unknown>[],
   credited: new Set<string>(),
   fail: false,
@@ -15,6 +16,14 @@ const db = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/admin", () => ({
   adminClient: () => ({
     rpc: (name: string, args: Record<string, unknown>) => {
+      if (name === "record_platform_payout") {
+        const seen = db.payouts.some((p) =>
+          p.arg_stripe_payout_id === args.arg_stripe_payout_id &&
+          p.arg_kind === args.arg_kind
+        );
+        if (!seen) db.payouts.push(args);
+        return Promise.resolve({ data: !seen, error: null });
+      }
       if (name !== "credit_topup") throw new Error(`unexpected rpc ${name}`);
       db.calls.push(args);
       const reference = args.arg_external_reference as string;
@@ -78,7 +87,24 @@ function deliver(event: unknown, { signWith = SECRET } = {}) {
   );
 }
 
+function payoutEvent(
+  type: "payout.paid" | "payout.failed",
+  overrides: { account?: string } = {},
+) {
+  return {
+    id: "evt_payout_1",
+    object: "event",
+    type,
+    created: 1_791_160_000,
+    ...(overrides.account ? { account: overrides.account } : {}),
+    data: {
+      object: { id: "po_Test1", object: "payout", amount: 1_500, currency: "usd" },
+    },
+  };
+}
+
 beforeEach(() => {
+  db.payouts = [];
   db.calls = [];
   db.credited = new Set();
   db.fail = false;
@@ -164,5 +190,35 @@ describe("POST /api/webhooks/stripe", () => {
     const response = await deliver(paymentEvent());
 
     expect(response.status).toBe(500);
+  });
+
+  it("records a payout to the platform's bank, once", async () => {
+    const first = await deliver(payoutEvent("payout.paid"));
+    const again = await deliver(payoutEvent("payout.paid"));
+
+    expect(await first.json()).toMatchObject({ outcome: "payout_recorded" });
+    expect(await again.json()).toMatchObject({ outcome: "payout_already_recorded" });
+    expect(db.payouts).toEqual([{
+      arg_stripe_payout_id: "po_Test1",
+      arg_kind: "paid",
+      arg_amount_cents: 1_500,
+      arg_occurred_at: new Date(1_791_160_000 * 1000).toISOString(),
+    }]);
+  });
+
+  it("records a payout the bank returned as failed", async () => {
+    await deliver(payoutEvent("payout.paid"));
+    await deliver(payoutEvent("payout.failed"));
+
+    expect(db.payouts.map((p) => p.arg_kind)).toEqual(["paid", "failed"]);
+  });
+
+  it("ignores a payout on a connected provider's account", async () => {
+    const response = await deliver(
+      payoutEvent("payout.paid", { account: "acct_Provider1" }),
+    );
+
+    expect(await response.json()).toMatchObject({ outcome: "ignored" });
+    expect(db.payouts).toEqual([]);
   });
 });

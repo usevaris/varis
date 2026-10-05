@@ -61,6 +61,30 @@ export function createStripePaymentAdapter(
         );
       }
 
+      if (event.type === "payout.paid" || event.type === "payout.failed") {
+        // A connected provider's payout is theirs, not the platform's.
+        if (event.account) {
+          return {
+            type: "ignored",
+            reason: `payout on connected account ${event.account}`,
+          };
+        }
+        const payout = event.data.object;
+        if (payout.currency !== "usd" || payout.amount <= 0) {
+          return {
+            type: "ignored",
+            reason: `${payout.id} is ${payout.amount} ${payout.currency}`,
+          };
+        }
+        return {
+          type: "platform_payout",
+          payoutId: payout.id,
+          outcome: event.type === "payout.paid" ? "paid" : "failed",
+          amountCents: payout.amount,
+          occurredAt: new Date(event.created * 1000),
+        };
+      }
+
       if (event.type !== "payment_intent.succeeded") {
         return { type: "ignored", reason: `unhandled event ${event.type}` };
       }
@@ -93,6 +117,15 @@ export function createStripePaymentAdapter(
         credits: Number(credits),
         amountReceivedCents: intent.amount_received,
       };
+    },
+
+    async platformBalanceCents() {
+      const balance = await stripe.balance.retrieve();
+      const usd = (amounts: { amount: number; currency: string }[]) =>
+        amounts
+          .filter((a) => a.currency === "usd")
+          .reduce((sum, a) => sum + a.amount, 0);
+      return usd(balance.available) + usd(balance.pending);
     },
 
     async createCustomer({ ownerId, ownerName }) {
