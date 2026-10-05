@@ -503,7 +503,7 @@ export function CreateServiceModal({
   return (
     <>
       <Modal open={open} onClose={reset} size="full">
-        <div className="h-full w-full flex overflow-hidden rounded-4xl border border-fg/8 bg-bg shadow-xl">
+        <div className="h-full w-full flex overflow-hidden rounded-4xl spectrum-border bg-bg shadow-xl">
           {/* Left Pane */}
           <FormPanel
             title={title}
@@ -840,7 +840,7 @@ function CodePanel(
     <div className="flex min-h-0 p-3 shrink-0 bg-fg/5 w-1/2 flex-col">
       <div className="w-full flex items-center gap-3 justify-between">
         <p className="mb-2 pl-2 shrink-0 text-xs font-medium text-fg/50">
-          service.json
+          varis.json
         </p>
         <button
           type="button"

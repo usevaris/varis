@@ -14,18 +14,27 @@ export function StatCard({
   value,
   hint,
   href,
+  action,
   emphasis = false,
 }: {
   label: string;
   value: ReactNode;
   hint?: ReactNode;
   href?: string;
+  /**
+   * A small control in the top-right corner, such as Top up. Not combined
+   * with href: a button inside a link is invalid HTML.
+   */
+  action?: ReactNode;
   /** The one number a section leads with, rendered larger. */
   emphasis?: boolean;
 }) {
   const body = (
     <>
-      <p className="text-xs text-fg/60">{label}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-xs text-fg/60">{label}</p>
+        {action}
+      </div>
       <p
         className={`tabular-nums ${
           emphasis ? "text-3xl font-semibold" : "text-xl font-medium"

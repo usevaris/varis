@@ -51,6 +51,7 @@ describe("the session proxy", () => {
     expect(runsOn("/api/v1/services")).toBe(false);
     expect(runsOn("/v1/mcp")).toBe(false);
     expect(runsOn("/api/v1/mcp")).toBe(false);
+    expect(runsOn("/api/webhooks/stripe")).toBe(false);
     expect(runsOn("/.well-known/varis-signing-keys")).toBe(false);
   });
 

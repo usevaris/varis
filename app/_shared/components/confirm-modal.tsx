@@ -30,7 +30,7 @@ export function ConfirmModal({
 }: ConfirmModalProps) {
   return (
     <Modal open={open} onClose={onClose}>
-      <div className="w-full shrink-0 rounded-3xl border border-fg/8 bg-bg p-5 shadow-xl">
+      <div className="w-full shrink-0 rounded-3xl spectrum-border bg-bg p-5 shadow-xl">
         <div className="flex items-start gap-3">
           <div
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${

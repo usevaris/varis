@@ -10,6 +10,7 @@ const { publicKeyPem } = vi.hoisted(() => {
     privateKey.export({ type: "pkcs8", format: "pem" }),
   ).toString("base64");
   process.env.VARIS_SIGNING_KEY_ID = "test-key";
+  process.env.FUNDING_LINK_SECRET = "test-funding-secret";
   return {
     publicKeyPem: publicKey.export({ type: "spki", format: "pem" }) as string,
   };

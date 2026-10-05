@@ -1,0 +1,340 @@
+import "server-only";
+import Stripe from "stripe";
+import {
+  type CardBrand,
+  CardNotFoundError,
+  InvalidWebhookError,
+  type PaymentEvent,
+  type TopUpPayment,
+  type ChargeSavedCardResult,
+  type PaymentAdapter,
+  type SavedCard,
+  type TopUpPurpose,
+} from "./adapter";
+
+// The only file that speaks Stripe. Everything it returns is in adapter.ts
+// terms, so no Stripe type leaves lib/payments.
+//
+// Top-ups are card-only. Cards settle at once and are what the modal lists,
+// so a payment method saved in Checkout is always one the dashboard can show
+// and charge again.
+
+/** What the payment is for, on every statement and receipt. */
+const TOP_UP_PRODUCT_NAME = "Varis credits";
+
+/**
+ * Wraps a Stripe client. Tests pass a fake; the app uses paymentAdapter().
+ */
+export function createStripePaymentAdapter(
+  stripe: Stripe,
+  webhookSecret: string | undefined = process.env.STRIPE_WEBHOOK_SECRET,
+): PaymentAdapter {
+  /** The card, only if it is saved on this customer. */
+  async function ownedCard(customerId: string, cardId: string) {
+    let card: Stripe.PaymentMethod;
+    try {
+      card = await stripe.paymentMethods.retrieve(cardId);
+    } catch (err) {
+      if (err instanceof Stripe.errors.StripeInvalidRequestError) {
+        throw new CardNotFoundError();
+      }
+      throw err;
+    }
+    const owner = typeof card.customer === "string"
+      ? card.customer
+      : card.customer?.id;
+    if (owner !== customerId || card.type !== "card") {
+      throw new CardNotFoundError();
+    }
+    return card;
+  }
+
+  return {
+    parseWebhookEvent(rawBody, signature): PaymentEvent {
+      if (!webhookSecret) throw new Error("STRIPE_WEBHOOK_SECRET is not set");
+
+      let event: Stripe.Event;
+      try {
+        event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
+      } catch (err) {
+        throw new InvalidWebhookError(
+          err instanceof Error ? err.message : "Invalid signature",
+        );
+      }
+
+      if (event.type === "payout.paid" || event.type === "payout.failed") {
+        // A connected provider's payout is theirs, not the platform's.
+        if (event.account) {
+          return {
+            type: "ignored",
+            reason: `payout on connected account ${event.account}`,
+          };
+        }
+        const payout = event.data.object;
+        if (payout.currency !== "usd" || payout.amount <= 0) {
+          return {
+            type: "ignored",
+            reason: `${payout.id} is ${payout.amount} ${payout.currency}`,
+          };
+        }
+        return {
+          type: "platform_payout",
+          payoutId: payout.id,
+          outcome: event.type === "payout.paid" ? "paid" : "failed",
+          amountCents: payout.amount,
+          occurredAt: new Date(event.created * 1000),
+        };
+      }
+
+      if (event.type !== "payment_intent.succeeded") {
+        return { type: "ignored", reason: `unhandled event ${event.type}` };
+      }
+
+      const read = readTopUp(event.data.object);
+      return "reason" in read
+        ? { type: "ignored", reason: read.reason }
+        : { type: "top_up_succeeded", ...read };
+    },
+
+    async platformBalanceCents() {
+      const balance = await stripe.balance.retrieve();
+      const usd = (amounts: { amount: number; currency: string }[]) =>
+        amounts
+          .filter((a) => a.currency === "usd")
+          .reduce((sum, a) => sum + a.amount, 0);
+      return usd(balance.available) + usd(balance.pending);
+    },
+
+    async listSucceededTopUps(since) {
+      const topUps: TopUpPayment[] = [];
+      for await (
+        const intent of stripe.paymentIntents.list({
+          created: { gte: Math.floor(since.getTime() / 1000) },
+          limit: 100,
+        })
+      ) {
+        if (intent.status !== "succeeded") continue;
+        const read = readTopUp(intent);
+        if (!("reason" in read)) topUps.push(read);
+      }
+      return topUps.reverse();
+    },
+
+    async findTopUpPayment(paymentId) {
+      let intent: Stripe.PaymentIntent;
+      try {
+        intent = await stripe.paymentIntents.retrieve(paymentId);
+      } catch (err) {
+        if (err instanceof Stripe.errors.StripeInvalidRequestError) return null;
+        throw err;
+      }
+      if (intent.status !== "succeeded") return null;
+      const read = readTopUp(intent);
+      return "reason" in read ? null : read;
+    },
+
+    async createCustomer({ ownerId, ownerName }) {
+      const customer = await stripe.customers.create(
+        { name: ownerName, metadata: { owner_id: ownerId } },
+        // Two first top-ups at once make one customer, not two.
+        { idempotencyKey: `owner-customer-${ownerId}` },
+      );
+      return customer.id;
+    },
+
+    async listSavedCards(customerId) {
+      // Only cards the owner chose to save. Checkout marks those
+      // allow_redisplay 'always'; a card used once without saving is not
+      // shown again.
+      const cards = await stripe.customers.listPaymentMethods(customerId, {
+        type: "card",
+        allow_redisplay: "always",
+        limit: 20,
+      });
+      return cards.data.flatMap((method): SavedCard[] =>
+        method.card
+          ? [{
+            id: method.id,
+            ...cardBrand(method.card.display_brand ?? method.card.brand),
+            last4: method.card.last4,
+            expMonth: method.card.exp_month,
+            expYear: method.card.exp_year,
+          }]
+          : []
+      );
+    },
+
+    async removeSavedCard(customerId, cardId) {
+      await ownedCard(customerId, cardId);
+      await stripe.paymentMethods.detach(cardId);
+    },
+
+    async createTopUpCheckout({
+      amountCents,
+      purpose,
+      customerId,
+      successUrl,
+      cancelUrl,
+    }) {
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        allowed_payment_method_types: ["card"],
+        line_items: [{
+          quantity: 1,
+          price_data: {
+            currency: "usd",
+            unit_amount: amountCents,
+            product_data: { name: TOP_UP_PRODUCT_NAME },
+          },
+        }],
+        // The payment, not the session, carries the purpose: both the
+        // checkout and the one-click path end in a PaymentIntent, and that is
+        // what gets credited.
+        payment_intent_data: { metadata: purposeMetadata(purpose) },
+        ...(customerId
+          ? {
+            customer: customerId,
+            // The payer ticks a box to save the card. Saved this way, it is
+            // offered again in the modal and in later checkouts.
+            saved_payment_method_options: { payment_method_save: "enabled" },
+          }
+          : {}),
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      });
+
+      if (!session.url) throw new Error("Checkout session has no URL");
+      return { url: session.url };
+    },
+
+    async chargeSavedCard({
+      amountCents,
+      purpose,
+      customerId,
+      cardId,
+      idempotencyKey,
+    }): Promise<ChargeSavedCardResult> {
+      await ownedCard(customerId, cardId);
+
+      let intent: Stripe.PaymentIntent;
+      try {
+        intent = await stripe.paymentIntents.create(
+          {
+            amount: amountCents,
+            currency: "usd",
+            customer: customerId,
+            payment_method: cardId,
+            allowed_payment_method_types: ["card"],
+            confirm: true,
+            metadata: purposeMetadata(purpose),
+          },
+          { idempotencyKey },
+        );
+      } catch (err) {
+        if (err instanceof Stripe.errors.StripeCardError) {
+          return {
+            status: "declined",
+            message: err.message || "Your card was declined.",
+          };
+        }
+        throw err;
+      }
+
+      switch (intent.status) {
+        case "succeeded":
+          return { status: "succeeded", paymentId: intent.id };
+        case "processing":
+          return { status: "processing", paymentId: intent.id };
+        case "requires_action":
+          // There is no Stripe.js on the page to run 3D Secure, so the caller
+          // sends the payer to Checkout. Cancel this one so an abandoned
+          // authentication can never complete it later as a second payment.
+          await stripe.paymentIntents.cancel(intent.id);
+          return { status: "requires_action" };
+        default:
+          return {
+            status: "declined",
+            message: intent.last_payment_error?.message ??
+              "The payment did not go through.",
+          };
+      }
+    },
+  };
+}
+
+let adapter: PaymentAdapter | null = null;
+
+/** The app's payment adapter, built on first use. */
+export function paymentAdapter(): PaymentAdapter {
+  if (!adapter) {
+    const key = process.env.STRIPE_SECRET_KEY;
+    if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
+    adapter = createStripePaymentAdapter(new Stripe(key));
+  }
+  return adapter;
+}
+
+/**
+ * A PaymentIntent as a top-up, or why it isn't one. The webhook and the
+ * reconciliation job both read payments through here, so they can never
+ * disagree about what a payment was for.
+ */
+function readTopUp(
+  intent: Stripe.PaymentIntent,
+): TopUpPayment | { reason: string } {
+  const ownerId = intent.metadata?.owner_id;
+  const credits = intent.metadata?.credits;
+
+  // A payment Varis did not create, such as one from `stripe trigger`.
+  if (!ownerId || !credits) return { reason: `${intent.id} is not a top-up` };
+  if (intent.currency !== "usd") {
+    return { reason: `${intent.id} is in ${intent.currency}, not usd` };
+  }
+  if (!/^[1-9][0-9]*$/.test(credits)) {
+    return { reason: `${intent.id} has malformed credits metadata` };
+  }
+  return {
+    paymentId: intent.id,
+    ownerId,
+    credits: Number(credits),
+    amountReceivedCents: intent.amount_received,
+  };
+}
+
+/**
+ * Metadata values are strings in Stripe. Numbers go in as integers written
+ * out in full, so the webhook reads back exactly what was sent.
+ */
+function purposeMetadata(purpose: TopUpPurpose): Record<string, string> {
+  return {
+    owner_id: purpose.ownerId,
+    credits: String(purpose.credits),
+    ...(purpose.userId ? { user_id: purpose.userId } : {}),
+  };
+}
+
+/** Stripe's brand strings, both display_brand and the older brand field. */
+const BRANDS: Record<string, { brand: CardBrand; brandName: string }> = {
+  visa: { brand: "visa", brandName: "Visa" },
+  mastercard: { brand: "mastercard", brandName: "Mastercard" },
+  american_express: { brand: "amex", brandName: "Amex" },
+  amex: { brand: "amex", brandName: "Amex" },
+  discover: { brand: "discover", brandName: "Discover" },
+  diners_club: { brand: "diners", brandName: "Diners Club" },
+  diners: { brand: "diners", brandName: "Diners Club" },
+  jcb: { brand: "jcb", brandName: "JCB" },
+  union_pay: { brand: "unionpay", brandName: "UnionPay" },
+  unionpay: { brand: "unionpay", brandName: "UnionPay" },
+  cartes_bancaires: {
+    brand: "cartes_bancaires",
+    brandName: "Cartes Bancaires",
+  },
+  eftpos_australia: { brand: "eftpos", brandName: "eftpos" },
+  interac: { brand: "interac", brandName: "Interac" },
+};
+
+function cardBrand(
+  stripeBrand: string,
+): { brand: CardBrand; brandName: string } {
+  return BRANDS[stripeBrand] ?? { brand: "unknown", brandName: "Card" };
+}

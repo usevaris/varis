@@ -1,5 +1,6 @@
 "use client";
 
+import { AuroraCard } from "@/app/_shared/components/aurora-card";
 import { type ReactNode, useCallback, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -226,7 +227,7 @@ function EmptyState() {
   return (
     <div className="h-full w-full mt-8 flex flex-col gap-2 justify-between">
       <p className="text-sm text-fg/70">No transactions yet.</p>
-      <div className="waitlist-arc shadow-sm max-w-md w-full flex flex-col gap-2 mb-6 self-end p-4 rounded-2xl">
+      <AuroraCard className="max-w-md w-full mb-6 self-end">
         <p className="text-sm font-semibold">About Transactions</p>
         <p className="text-xs text-fg/70">
           A transactions is recorded every time your agents invoke paid
@@ -236,7 +237,7 @@ function EmptyState() {
           Let your agents invoke services, or publish a service of your own, to
           start completing transactions.
         </p>
-      </div>
+      </AuroraCard>
     </div>
   );
 }

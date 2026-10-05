@@ -2,6 +2,15 @@
 
 import { adminClient } from "@/lib/supabase/admin";
 import { serverClient } from "@/lib/supabase/server";
+import { resolveActor } from "@/lib/supabase/actor";
+import { CardNotFoundError, type SavedCard } from "@/lib/payments/adapter";
+import {
+  chargeOwnerSavedCard,
+  listOwnerSavedCards,
+  removeOwnerSavedCard,
+  startTopUpCheckout,
+  TopUpError,
+} from "@/lib/payments/top-up";
 
 export async function deleteAccountAction(): Promise<{ error?: string }> {
   const supabase = await serverClient();
@@ -25,4 +34,79 @@ export async function deleteAccountAction(): Promise<{ error?: string }> {
   await supabase.auth.signOut();
 
   return {};
+}
+
+// --- Top-ups -----------------------------------------------------------------
+//
+// Thin wrappers over lib/payments/top-up.ts. The owner and user always come
+// from the session through resolveActor, never from the browser.
+
+export type TopUpActionResult<T> = { ok: true; data: T } | {
+  ok: false;
+  error: string;
+};
+
+/** A member-facing message for anything a top-up throws. */
+function topUpFailure(err: unknown, fallback: string): { ok: false; error: string } {
+  if (err instanceof TopUpError) return { ok: false, error: err.message };
+  if (err instanceof CardNotFoundError) {
+    return { ok: false, error: "That card is no longer saved. Choose another." };
+  }
+  console.error("[top-up]", err);
+  return { ok: false, error: fallback };
+}
+
+export async function listSavedCardsAction(): Promise<
+  TopUpActionResult<SavedCard[]>
+> {
+  const auth = await resolveActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  try {
+    return { ok: true, data: await listOwnerSavedCards(auth.actor) };
+  } catch (err) {
+    return topUpFailure(err, "Could not load your saved cards.");
+  }
+}
+
+export async function removeSavedCardAction(
+  cardId: string,
+): Promise<TopUpActionResult<null>> {
+  const auth = await resolveActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  try {
+    await removeOwnerSavedCard(auth.actor, cardId);
+    return { ok: true, data: null };
+  } catch (err) {
+    return topUpFailure(err, "Could not remove the card. Try again.");
+  }
+}
+
+/** A Stripe Checkout URL for this amount. The browser goes there next. */
+export async function startTopUpCheckoutAction(
+  amountCents: number,
+): Promise<TopUpActionResult<{ url: string }>> {
+  const auth = await resolveActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  try {
+    return { ok: true, data: await startTopUpCheckout(auth.actor, amountCents) };
+  } catch (err) {
+    return topUpFailure(err, "Could not start the payment. Try again.");
+  }
+}
+
+export async function chargeSavedCardAction(input: {
+  cardId: string;
+  amountCents: number;
+  /** One per click, so a double click is one charge. */
+  idempotencyKey: string;
+}): Promise<
+  TopUpActionResult<Awaited<ReturnType<typeof chargeOwnerSavedCard>>>
+> {
+  const auth = await resolveActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  try {
+    return { ok: true, data: await chargeOwnerSavedCard(auth.actor, input) };
+  } catch (err) {
+    return topUpFailure(err, "Could not charge the card. Try again.");
+  }
 }

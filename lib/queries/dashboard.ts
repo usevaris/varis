@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { browserClient } from "@/lib/supabase/client";
 import {
   activityWindowStart,
@@ -54,6 +54,49 @@ async function fetchBalance(): Promise<BalanceSummary> {
     ...data,
     held_credits: data.settled_credits - data.available_credits,
   };
+}
+
+/**
+ * Waits between balance checks after a top-up, about 19 seconds in all.
+ * Stripe's webhook usually lands within a second or two; the tail covers a
+ * slow one without polling for long.
+ */
+const CREDIT_CHECK_DELAYS_MS = [1_000, 2_000, 3_000, 5_000, 8_000];
+
+/**
+ * After a top-up is paid, rechecks the balance until the webhook's credit
+ * shows, then refreshes the transaction lists too. Resolves true once the
+ * balance rose, false if it hadn't by the last check; the regular poll picks
+ * it up after that.
+ *
+ * A payment taken by Checkout may already be credited by the time the
+ * dashboard loads. Then the balance never rises from here, and this simply
+ * runs out its checks.
+ */
+export async function refreshBalanceUntilCredited(
+  queryClient: QueryClient,
+): Promise<boolean> {
+  const before = await queryClient.ensureQueryData({
+    queryKey: balanceQueryKey,
+    queryFn: fetchBalance,
+  });
+
+  let credited = false;
+  for (const delay of CREDIT_CHECK_DELAYS_MS) {
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    const now = await queryClient.fetchQuery({
+      queryKey: balanceQueryKey,
+      queryFn: fetchBalance,
+      staleTime: 0,
+    });
+    if (now.available_credits > before.available_credits) {
+      credited = true;
+      break;
+    }
+  }
+
+  void queryClient.invalidateQueries({ queryKey: ["transactions"] });
+  return credited;
 }
 
 /** Balances move on every call, so this refetches on a short poll. */

@@ -1,0 +1,144 @@
+-- supabase/tests/platform_position_test.sql
+--
+-- platform_position says what Varis may withdraw: settled fees not yet taken,
+-- never more than equity. The database may already hold other owners'
+-- money, so every check is a change from a snapshot, not an absolute total.
+
+begin;
+
+select plan (12);
+
+select ok (
+  not has_function_privilege ('authenticated', 'public.platform_position(bigint)', 'execute')
+  and not has_function_privilege ('authenticated', 'public.record_platform_payout(text, text, bigint, timestamptz)', 'execute'),
+  'signed-in users cannot read or write the platform position'
+);
+
+-- A Stripe balance large enough that equity never limits withdrawable, so
+-- the fee arithmetic shows on its own.
+create temporary table let_plenty as select 1000000000::bigint as cents;
+
+create temporary table let_start as
+select * from public.platform_position ((select cents from let_plenty));
+
+-- Fixtures: two signups (each brings a 50,000-credit grant), a consumer agent,
+-- and a provider's $1 service.
+
+insert into auth.users (id, email)
+values
+  ('00000000-0000-0000-0000-000000000001', 'consumer@test.varis.my'),
+  ('00000000-0000-0000-0000-000000000002', 'provider@test.varis.my');
+
+create temporary table let_fixtures as
+select
+  (select owner_id from public.members
+    where user_id = '00000000-0000-0000-0000-000000000001') as consumer,
+  (select owner_id from public.members
+    where user_id = '00000000-0000-0000-0000-000000000002') as provider;
+
+select is (
+  (select customer_credits_cents from public.platform_position (0))
+    - (select customer_credits_cents from let_start),
+  1000::bigint,
+  'two signup grants add $10 owed to customers'
+);
+
+select is (
+  (select equity_cents from public.platform_position ((select cents from let_plenty)))
+    - (select equity_cents from let_start),
+  -1000::bigint,
+  'grants lower equity: credits nobody paid for'
+);
+
+-- A $10 top-up arrives.
+select * from public.credit_topup ((select consumer from let_fixtures), 100000, 'pi_test_position');
+
+create temporary table let_topped_up as
+select * from public.platform_position ((select cents from let_plenty));
+
+select is (
+  (select fees_earned_cents from let_topped_up) - (select fees_earned_cents from let_start),
+  0::bigint,
+  'a top-up alone earns no fee'
+);
+
+-- The consumer spends $1 on the provider's service.
+insert into public.agents (id, owner_id, name)
+select 'var_agnt_positiontest01', consumer, 'Position agent' from let_fixtures;
+
+insert into public.services (
+  id, owner_id, created_by_user_id, name, slug, status, service_type,
+  price_credits, endpoint_url, input_schema, output_schema
+)
+select
+  'var_serv_positiontest01', provider, '00000000-0000-0000-0000-000000000002',
+  'Position service', 'position-service', 'published', 'tool', 10000,
+  'https://example.test/invoke', '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb
+from let_fixtures;
+
+create temporary table let_call as
+select id from public.begin_invocation (
+  'var_agnt_positiontest01', 'var_serv_positiontest01', 'idem-position', 'req-position'
+);
+select public.hold_invocation_credits ((select id from let_call));
+select public.settle_invocation ((select id from let_call));
+
+create temporary table let_spent as
+select * from public.platform_position ((select cents from let_plenty));
+
+select is (
+  (select fees_earned_cents from let_spent) - (select fees_earned_cents from let_topped_up),
+  20::bigint,
+  'spending $1 earns the 20% fee'
+);
+
+select is (
+  (select provider_earnings_cents from let_spent) - (select provider_earnings_cents from let_topped_up),
+  80::bigint,
+  'and owes the provider the other 80 cents'
+);
+
+select is (
+  (select withdrawable_cents from let_spent) - (select withdrawable_cents from let_topped_up),
+  20::bigint,
+  'the fee becomes withdrawable'
+);
+
+-- Varis withdraws 15 cents.
+select is (
+  public.record_platform_payout ('po_TestPosition01', 'paid', 15, now()),
+  true,
+  'a payout is recorded'
+);
+
+select is (
+  public.record_platform_payout ('po_TestPosition01', 'paid', 15, now()),
+  false,
+  'the same payout again records nothing'
+);
+
+select is (
+  (select withdrawable_cents from public.platform_position ((select cents from let_plenty)))
+    - (select withdrawable_cents from let_spent),
+  -15::bigint,
+  'a withdrawal lowers withdrawable, once'
+);
+
+-- The bank sends it back.
+select public.record_platform_payout ('po_TestPosition01', 'failed', 15, now());
+
+select is (
+  (select withdrawable_cents from public.platform_position ((select cents from let_plenty))),
+  (select withdrawable_cents from let_spent),
+  'a failed payout counts as never withdrawn'
+);
+
+select is (
+  (select withdrawable_cents from public.platform_position (0)),
+  0::bigint,
+  'with less in Stripe than is owed, nothing is withdrawable'
+);
+
+select * from finish ();
+
+rollback;

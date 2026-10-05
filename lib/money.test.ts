@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import {
+  centsToDollarInput,
+  parseDollarsToCents,
+  suggestedTopUpCents,
+  topUpAmountError,
+} from "./money";
+
+describe("parseDollarsToCents", () => {
+  it.each([
+    ["25", 2_500],
+    ["12.5", 1_250],
+    ["12.50", 1_250],
+    ["$10", 1_000],
+    ["$ 1,000.05", 100_005],
+    [" 2000 ", 200_000],
+  ])("reads %j as %i cents", (input, cents) => {
+    expect(parseDollarsToCents(input)).toBe(cents);
+  });
+
+  it.each(["", "abc", "10.001", "-10", "1,00", "10.", ".5", "1e3"])(
+    "rejects %j",
+    (input) => {
+      expect(parseDollarsToCents(input)).toBeNull();
+    },
+  );
+});
+
+describe("topUpAmountError", () => {
+  it("allows $10 to $2,000", () => {
+    expect(topUpAmountError(1_000)).toBeNull();
+    expect(topUpAmountError(200_000)).toBeNull();
+  });
+
+  it("names the limit an amount breaks", () => {
+    expect(topUpAmountError(999)).toBe("The minimum top-up is $10.00.");
+    expect(topUpAmountError(200_001)).toBe("The maximum top-up is $2,000.00.");
+  });
+
+  it("rejects fractions of a cent", () => {
+    expect(topUpAmountError(1_000.5)).not.toBeNull();
+  });
+});
+
+describe("suggestedTopUpCents", () => {
+  it.each([
+    [0, 1_000],
+    [700, 1_000],
+    [123_456, 1_235],
+    [5_000_000, 50_000],
+    [999_999_999, 200_000],
+  ])("suggests %i credits short as %i cents", (credits, cents) => {
+    expect(suggestedTopUpCents(credits)).toBe(cents);
+  });
+});
+
+describe("centsToDollarInput", () => {
+  it.each([[1_000, "10.00"], [1_235, "12.35"], [200_000, "2000.00"]])(
+    "writes %i cents as %j",
+    (cents, text) => {
+      expect(centsToDollarInput(cents)).toBe(text);
+      expect(parseDollarsToCents(text)).toBe(cents);
+    },
+  );
+});

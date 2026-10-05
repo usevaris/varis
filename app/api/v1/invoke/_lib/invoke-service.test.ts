@@ -9,6 +9,7 @@ vi.hoisted(() => {
     privateKey.export({ type: "pkcs8", format: "pem" }),
   ).toString("base64");
   process.env.VARIS_SIGNING_KEY_ID = "test-key";
+  process.env.FUNDING_LINK_SECRET = "test-funding-secret";
 });
 
 vi.mock("@/lib/supabase/admin", async () => ({
@@ -30,6 +31,7 @@ import { clearValidatorCache } from "@/lib/gateway/validators";
 import type { AgentActor } from "@/lib/supabase/gateway-actor";
 import { invokeService } from "./invoke-service";
 import { invokeResultToResponse } from "./errors";
+import { readFundingLink } from "@/lib/payments/funding-link";
 
 const fetchMock = vi.fn();
 
@@ -98,10 +100,18 @@ describe("invokeService", () => {
       code: "insufficient_funds",
       message: "The balance does not cover this call.",
       shortfall_credits: PRICE - 100,
-      funding_url: expect.stringMatching(/\/dashboard\/billing$/),
+      funding_url: expect.stringMatching(/\/fund\/[\w-]+\.[\w-]+$/),
     });
     expect(db.invocations).toHaveLength(0);
     expect(fetchMock).not.toHaveBeenCalled();
+
+    // The link funds this agent's owner and remembers how short it was.
+    const token = (result.error as { funding_url: string }).funding_url
+      .split("/fund/")[1];
+    expect(readFundingLink(token)).toMatchObject({
+      status: "valid",
+      link: { ownerId: CONSUMER, shortfallCredits: PRICE - 100 },
+    });
 
     const response = invokeResultToResponse(result);
     expect(response.status).toBe(402);

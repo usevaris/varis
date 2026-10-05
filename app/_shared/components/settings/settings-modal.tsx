@@ -37,7 +37,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
 
   return (
     <Modal open={open} onClose={onClose} size="lg">
-      <div className="flex h-full w-full overflow-hidden rounded-3xl border border-fg/5 bg-bg shadow-xl">
+      <div className="flex h-full w-full overflow-hidden rounded-3xl spectrum-border bg-bg shadow-xl">
         <nav
           aria-label="Settings"
           className="flex w-48 shrink-0 flex-col gap-1 border-r border-fg/8 bg-fg/2 p-3"

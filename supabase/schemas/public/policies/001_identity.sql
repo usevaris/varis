@@ -23,6 +23,12 @@ create policy owners_update on owners for
 update
   to authenticated using (is_member(id)) with check (is_member(id));
 
+-- A member renames their owner and changes nothing else. The policy decides
+-- which rows; this grant decides which columns. Without it a member could
+-- rewrite the id or any column added later.
+revoke update on public.owners from anon, authenticated;
+grant update (name) on public.owners to authenticated;
+
 create policy owners_select_published_providers on public.owners
   for select to authenticated
   using (
