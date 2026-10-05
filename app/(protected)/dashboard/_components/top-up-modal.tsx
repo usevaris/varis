@@ -14,7 +14,7 @@ import {
   parseDollarsToCents,
   topUpAmountError,
 } from "@/lib/money";
-import { balanceQueryKey } from "@/lib/queries/dashboard";
+import { refreshBalanceUntilCredited } from "@/lib/queries/dashboard";
 import type { SavedCard } from "@/lib/payments/adapter";
 import {
   chargeSavedCardAction,
@@ -154,7 +154,7 @@ export function TopUpModal({
       "success",
       `Payment of ${amountLabel} received. Your balance updates in a moment.`,
     );
-    void queryClient.invalidateQueries({ queryKey: balanceQueryKey });
+    void refreshBalanceUntilCredited(queryClient);
     onClose();
   }
 
