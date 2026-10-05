@@ -4,6 +4,7 @@ import { CheckCircle2, Clock, Link2Off } from "lucide-react";
 import { formatCredits } from "@/lib/money";
 import { readFundingPage } from "@/lib/payments/top-up";
 import { FundForm } from "./_components/fund-form";
+import Image from "next/image";
 
 // /fund/<token>: where an agent's funding link lands.
 //
@@ -14,7 +15,7 @@ import { FundForm } from "./_components/fund-form";
 // owner's saved cards.
 
 export const metadata: Metadata = {
-  title: "Add funds · Varis",
+  title: "Add funds | Varis",
   // A link that moves money: keep it out of search and out of Referer
   // headers on the way to Stripe.
   robots: { index: false, follow: false },
@@ -97,7 +98,13 @@ export default async function FundPage({
 function Shell({ children }: { children: ReactNode }) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-bg px-4 py-16">
-      <p className="mb-10 text-lg font-semibold tracking-tight">Varis</p>
+      <Image
+        className="mb-10 dark:invert"
+        height={40}
+        width={40}
+        alt="Varis logo"
+        src="/varis_icon.svg"
+      />
       <div className="relative isolate w-full max-w-md">
         <div aria-hidden="true" className="modal-aurora" />
         <div className="spectrum-border w-full rounded-3xl bg-bg px-8 pt-8 pb-8 shadow-xl sm:px-10">
