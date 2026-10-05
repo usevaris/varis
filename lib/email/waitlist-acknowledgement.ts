@@ -6,7 +6,7 @@
 // layout CSS, so everything here is tables and inline styles, and the grid is
 // drawn with bordered cells rather than a background.
 
-export const WAITLIST_FROM = "Guxtin from Varis <gxtn@m.varis.my>";
+export const WAITLIST_FROM = "Guxtin from Varis <gxtn@m.usevaris.com>";
 
 /** The page's colour tokens, from app/globals.css (light theme). */
 const C = {
@@ -173,7 +173,7 @@ export function waitlistAcknowledgement(email: string): {
       <td align="left" style="font-family:${MONO};font-size:11px;line-height:16px;letter-spacing:0.12em;text-transform:uppercase;color:${C.faint};"><span style="font-family:${SANS};font-size:14px;font-weight:600;letter-spacing:-0.02em;text-transform:none;color:${C.fg};">varis</span>&nbsp;&nbsp;Sell to agents, everywhere</td>
       <td align="right" style="font-family:${MONO};font-size:11px;line-height:16px;letter-spacing:0.12em;text-transform:uppercase;color:${C.faint};">&copy; ${year} Varis</td>
     </tr></table>
-    <p style="margin:20px 0 0;font-family:${SANS};font-size:12px;line-height:18px;color:${C.faint};">You&rsquo;re receiving this because ${safeEmail} joined the waitlist at <a href="https://varis.my" style="color:${C.faint};">varis.my</a>. If that wasn&rsquo;t you, ignore this email and you won&rsquo;t hear from us again.</p>`,
+    <p style="margin:20px 0 0;font-family:${SANS};font-size:12px;line-height:18px;color:${C.faint};">You&rsquo;re receiving this because ${safeEmail} joined the waitlist at <a href="https://usevaris.com" style="color:${C.faint};">usevaris.com</a>. If that wasn&rsquo;t you, ignore this email and you won&rsquo;t hear from us again.</p>`,
     "24px 36px",
   )}
 
@@ -202,7 +202,7 @@ export function waitlistAcknowledgement(email: string): {
     "",
     "--",
     "Varis. Sell to agents, everywhere.",
-    `You're receiving this because ${email} joined the waitlist at varis.my. If that wasn't you, ignore this email and you won't hear from us again.`,
+    `You're receiving this because ${email} joined the waitlist at usevaris.com. If that wasn't you, ignore this email and you won't hear from us again.`,
   ].join("\n");
 
   return { subject: "You're on the Varis waitlist", html, text };

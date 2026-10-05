@@ -49,7 +49,7 @@ describe("joinWaitlist", () => {
     });
     expect(fake.sent).toHaveLength(1);
     expect(fake.sent[0]).toMatchObject({
-      from: "Guxtin from Varis <gxtn@m.varis.my>",
+      from: "Guxtin from Varis <gxtn@m.usevaris.com>",
       to: "ada@example.test",
       subject: "You're on the Varis waitlist",
       idempotencyKey: "waitlist-ack:ada@example.test",
