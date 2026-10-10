@@ -340,7 +340,7 @@ select throws_ok(
 
 -- Categories ----------------------------------------------------------------------------------
 
--- The list mirrors ServiceCategory in the SDK and openapi.yaml (varis-ts).
+-- The list mirrors ServiceCategory in the SDK and openapi.yaml (usevaris/docs).
 -- If this count changes, both sides changed together.
 select is(
   (select count(*)::int from public.service_categories),
