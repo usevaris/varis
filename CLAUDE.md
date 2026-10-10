@@ -1,4 +1,4 @@
 @AGENTS.md
 @.docs/project.md
 @.docs/cli-plan.md
-@.docs/weekend-5-plan.md
+@.docs/weekend-6-plan.md
