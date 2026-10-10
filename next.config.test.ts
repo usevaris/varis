@@ -11,16 +11,10 @@ import {
   unstable_doesMiddlewareMatch,
   unstable_getResponseFromNextConfig,
 } from "next/experimental/testing/server";
-import { describe, expect, it, vi } from "vitest";
-import { VARIS_API_HOST } from "@/lib/constants";
+import { describe, expect, it } from "vitest";
+import { VARIS_API_HOST, VARIS_DOCS_ORIGIN as DOCS_ORIGIN } from "@/lib/constants";
 import nextConfig from "./next.config";
 import { config as proxyConfig } from "./proxy";
-
-// lib/constants reads it when next.config.ts is imported, so set it first.
-const DOCS_ORIGIN = vi.hoisted(() => {
-  process.env.VARIS_DOCS_ORIGIN = "https://varis-docs.example.test";
-  return process.env.VARIS_DOCS_ORIGIN;
-});
 
 async function route(url: string) {
   const host = new URL(url).host;
@@ -49,6 +43,10 @@ describe("the API host rewrite", () => {
 });
 
 describe("the docs rewrite", () => {
+  it("forwards to a bare origin, or /docs redirects in a loop", () => {
+    expect(new URL(DOCS_ORIGIN).origin).toBe(DOCS_ORIGIN);
+  });
+
   it("serves usevaris.com/docs from the docs app", async () => {
     const response = await route("https://usevaris.com/docs");
 
