@@ -1,6 +1,7 @@
 // Routing for the public API host: api.usevaris.com/v1/... must reach the
 // route handlers under app/api/v1, and must never pass through the session
-// proxy, which would send it to sign-in.
+// proxy, which would send it to sign-in. usevaris.com/docs must reach the
+// docs app, and must not pass through the session proxy either.
 
 import {
   getRewrittenUrl,
@@ -10,10 +11,16 @@ import {
   unstable_doesMiddlewareMatch,
   unstable_getResponseFromNextConfig,
 } from "next/experimental/testing/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { VARIS_API_HOST } from "@/lib/constants";
 import nextConfig from "./next.config";
 import { config as proxyConfig } from "./proxy";
+
+// lib/constants reads it when next.config.ts is imported, so set it first.
+const DOCS_ORIGIN = vi.hoisted(() => {
+  process.env.VARIS_DOCS_ORIGIN = "https://varis-docs.example.test";
+  return process.env.VARIS_DOCS_ORIGIN;
+});
 
 async function route(url: string) {
   const host = new URL(url).host;
@@ -41,6 +48,31 @@ describe("the API host rewrite", () => {
   });
 });
 
+describe("the docs rewrite", () => {
+  it("serves usevaris.com/docs from the docs app", async () => {
+    const response = await route("https://usevaris.com/docs");
+
+    expect(getRewrittenUrl(response)).toBe(`${DOCS_ORIGIN}/docs`);
+  });
+
+  it("serves docs pages, assets, and search, query included", async () => {
+    expect(getRewrittenUrl(await route("https://usevaris.com/docs/reference/invoke")))
+      .toBe(`${DOCS_ORIGIN}/docs/reference/invoke`);
+    expect(getRewrittenUrl(await route("https://usevaris.com/docs/_next/static/chunks/a.js")))
+      .toBe(`${DOCS_ORIGIN}/docs/_next/static/chunks/a.js`);
+    expect(getRewrittenUrl(await route("https://usevaris.com/docs/api/search?query=invoke")))
+      .toBe(`${DOCS_ORIGIN}/docs/api/search?query=invoke`);
+  });
+
+  it("leaves paths that only start with docs alone", async () => {
+    expect(isRewrite(await route("https://usevaris.com/docsearch"))).toBe(false);
+  });
+
+  it("leaves /docs alone on the API host", async () => {
+    expect(isRewrite(await route(`https://${VARIS_API_HOST}/docs`))).toBe(false);
+  });
+});
+
 describe("the session proxy", () => {
   const runsOn = (url: string) =>
     unstable_doesMiddlewareMatch({ config: proxyConfig, nextConfig, url });
@@ -55,9 +87,15 @@ describe("the session proxy", () => {
     expect(runsOn("/.well-known/varis-signing-keys")).toBe(false);
   });
 
+  it("never runs on the docs", () => {
+    expect(runsOn("/docs")).toBe(false);
+    expect(runsOn("/docs/reference/invoke")).toBe(false);
+  });
+
   it("still runs on dashboard pages, including ones that start with v1", () => {
     expect(runsOn("/dashboard")).toBe(true);
     expect(runsOn("/authorisation/device")).toBe(true);
     expect(runsOn("/v1-notes")).toBe(true);
+    expect(runsOn("/docsearch")).toBe(true);
   });
 });
