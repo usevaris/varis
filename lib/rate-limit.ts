@@ -1,10 +1,30 @@
 // Rate limits: one Postgres fixed-window counter, public.hit_rate_limit,
 // behind every limited endpoint. No new infrastructure.
 //
-// Each limit counts per subject: the agent for the gateway and the MCP
-// server, the caller's IP for unauthenticated endpoints. A subject over its
-// limit gets 429 with Retry-After, from rateLimitedResponse or the
-// endpoint's own error shape.
+// HOW A LIMITED REQUEST FLOWS
+//   1. The route calls hitRateLimit(name, subject) near its start. For the
+//      gateway and MCP this is after authentication, so only a real agent
+//      can use up its own limit.
+//   2. hitRateLimit builds the bucket '<name>:<subject>' and calls
+//      public.hit_rate_limit with the limit and window from RATE_LIMITS.
+//   3. The database adds one to that bucket's count for the current window
+//      and says whether the count is within the limit. See
+//      private.rate_limit_windows for a worked example.
+//   4. Within the limit, the route carries on as before. Over it, the route
+//      answers 429 with Retry-After (rateLimitedResponse, or the endpoint's
+//      own error shape) and does nothing else.
+//
+// WHO IS COUNTED: the subject
+//   limit          subject            where
+//   invoke         agent ID           app/api/v1/invoke/_lib/invoke.ts
+//   mcp            agent ID           app/api/v1/mcp/_lib/auth.ts
+//   deviceCode     ip:<hmac of IP>    app/api/v1/cli/device/_lib/code.ts
+//   deviceToken    ip:<hmac of IP>    app/api/v1/cli/device/_lib/token.ts
+//   fundPage       ip:<hmac of IP>    app/fund/[token]/page.tsx
+//   fundCheckout   ip:<hmac of IP>    app/fund/[token]/actions.ts
+//
+// Each subject has its own count. One busy agent or one noisy IP never uses
+// up anyone else's limit.
 //
 // Not here, because the browser talks to Supabase Auth directly and this
 // server never sees those requests: sign-up and sign-in. Supabase Auth limits
