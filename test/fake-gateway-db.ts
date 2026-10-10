@@ -184,6 +184,7 @@ const RPC: Record<string, (args: Row) => ReturnType<typeof rpcResult>> = {
         slug: "weather",
         name: "Weather",
         description: "Current weather for a city.",
+        instructions: "Pass the city's full name, not a code.",
         service_type: "api",
         version: "1.0.0",
         provider_name: "Provider",

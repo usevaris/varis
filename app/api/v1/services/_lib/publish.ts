@@ -18,6 +18,7 @@ import {
   checkDescription,
   checkEndpointUrl,
   checkGetInput,
+  checkInstructions,
   checkMethod,
   checkName,
   checkPriceCents,
@@ -97,6 +98,12 @@ export async function POST(request: Request) {
     : DEFAULT_PRICE_CENTS;
   if ("price_cents" in body) checkPriceCents(body.price_cents, errors);
 
+  // Declarative too: omitted, null, or blank removes stored instructions.
+  if ("instructions" in body) checkInstructions(body.instructions, errors);
+  const instructions = typeof body.instructions === "string"
+    ? body.instructions.trim() || null
+    : null;
+
   // Publishing is declarative: the body is the whole definition, so an omitted
   // method means the default, even when the stored service is POST.
   const method = "method" in body ? body.method : DEFAULT_SERVICE_METHOD;
@@ -138,6 +145,7 @@ export async function POST(request: Request) {
     arg_version: version as string,
     arg_status: status as string,
     arg_method: method as string,
+    arg_instructions: instructions,
   });
 
   if (error) {

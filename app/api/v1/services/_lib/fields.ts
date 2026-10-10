@@ -24,6 +24,8 @@ export const MAX_SLUG = 64;
 export const MAX_NAME = 128;
 export const MIN_DESCRIPTION = 20;
 export const MAX_DESCRIPTION = 1024;
+/** Mirrors services_instructions_valid and ServiceInput in openapi.yaml. */
+export const MAX_INSTRUCTIONS = 2000;
 
 /** Mirrors the services_type_valid check constraint and ServiceType in openapi.yaml. */
 export const SERVICE_TYPES = [
@@ -109,6 +111,22 @@ export function checkDescription(value: unknown, errors: FieldErrors) {
     );
   } else if (value.length > MAX_DESCRIPTION) {
     errors.add("/description", `must be at most ${MAX_DESCRIPTION} characters`);
+  }
+}
+
+/**
+ * Optional. How an agent should use the service, when the input alone
+ * doesn't say. null, or a blank string, means none.
+ */
+export function checkInstructions(value: unknown, errors: FieldErrors) {
+  if (value === null) return;
+  if (typeof value !== "string") {
+    errors.add("/instructions", "must be a string or null");
+  } else if (value.trim().length > MAX_INSTRUCTIONS) {
+    errors.add(
+      "/instructions",
+      `must be at most ${MAX_INSTRUCTIONS} characters`,
+    );
   }
 }
 

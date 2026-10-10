@@ -19,6 +19,7 @@ type SearchRow = {
   slug: string;
   name: string;
   description: string | null;
+  instructions: string | null;
   service_type: string;
   price_credits: number;
   version: string;
@@ -222,6 +223,7 @@ function toPublicService(row: SearchRow) {
     slug: row.slug,
     name: row.name,
     description: row.description,
+    instructions: row.instructions,
     service_type: row.service_type,
     price_cents: creditsToCents(row.price_credits),
     version: row.version,

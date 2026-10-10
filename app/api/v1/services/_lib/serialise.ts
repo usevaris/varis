@@ -10,7 +10,7 @@ import { creditsToCents } from "@/lib/money";
 
 /** Columns every serializer below expects to have selected. */
 export const SERVICE_COLUMNS =
-  "id, owner_id, slug, name, description, service_type, price_credits, status, version, method, endpoint_url, input_schema, output_schema, created_at, updated_at, service_category_assignments(category_slug)";
+  "id, owner_id, slug, name, description, instructions, service_type, price_credits, status, version, method, endpoint_url, input_schema, output_schema, created_at, updated_at, service_category_assignments(category_slug)";
 
 type ServiceRow = {
   id: string;
@@ -18,6 +18,7 @@ type ServiceRow = {
   slug: string;
   name: string;
   description: string;
+  instructions: string | null;
   service_type: string;
   price_credits: number;
   status: string;
@@ -37,6 +38,7 @@ function base(row: ServiceRow) {
     slug: row.slug,
     name: row.name,
     description: row.description,
+    instructions: row.instructions,
     service_type: row.service_type,
     price_cents: creditsToCents(row.price_credits),
     version: row.version,

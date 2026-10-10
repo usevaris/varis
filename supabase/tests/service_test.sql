@@ -10,7 +10,7 @@
 -- error aborts the rest of the file.
 
 begin;
-select plan(34);
+select plan(46);
 
 -- Owners and members come from handle_new_user, so the tests exercise the real
 -- signup path. Owner ids are generated and format-constrained, so they cannot
@@ -327,28 +327,28 @@ select is(
 
 select ok(
   not has_function_privilege('anon',
-    'public.publish_service(text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text)',
+    'public.publish_service(text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text, text)',
     'execute'),
   'anon cannot execute publish_service'
 );
 
 select ok(
   not has_function_privilege('authenticated',
-    'public.publish_service(text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text)',
+    'public.publish_service(text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text, text)',
     'execute'),
   'authenticated cannot execute publish_service'
 );
 
 select ok(
   not has_function_privilege('anon',
-    'public.update_service(text, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text)',
+    'public.update_service(text, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text, text)',
     'execute'),
   'anon cannot execute update_service'
 );
 
 select ok(
   not has_function_privilege('authenticated',
-    'public.update_service(text, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text)',
+    'public.update_service(text, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text, text)',
     'execute'),
   'authenticated cannot execute update_service'
 );
@@ -421,6 +421,135 @@ select is(
    where owner_id = (select alice from t_owner) and slug = 'post-thing'),
   'POST',
   'update_service changes the method'
+);
+
+-- Instructions ---------------------------------------------------------------------
+--
+-- How an agent should use a service. Optional, never blank, part of the hash,
+-- and declarative on publish: leaving them out removes them.
+
+create temporary table t_instructed on commit drop as
+select service_id from public.publish_service(
+  (select alice from t_owner), '11111111-1111-1111-1111-111111111111'::uuid, 'org-lookup', 'Org lookup',
+  'Looks up one organisation', 'data', array[(select c1 from t_cat)],
+  '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
+  'https://example.com/org', 10::integer,
+  arg_instructions => '  Call org-search first, and pass its id.  ');
+
+select is(
+  (select instructions from public.services where id = (select service_id from t_instructed)),
+  'Call org-search first, and pass its id.',
+  'publish_service stores instructions, trimmed'
+);
+
+select is(
+  (select unchanged from public.publish_service(
+    (select alice from t_owner), '11111111-1111-1111-1111-111111111111'::uuid, 'org-lookup', 'Org lookup',
+    'Looks up one organisation', 'data', array[(select c1 from t_cat)],
+    '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
+    'https://example.com/org', 10::integer,
+    arg_instructions => 'Call org-search first, and pass its id.')),
+  true,
+  'republishing the same instructions is unchanged'
+);
+
+select is(
+  (select unchanged from public.publish_service(
+    (select alice from t_owner), '11111111-1111-1111-1111-111111111111'::uuid, 'org-lookup', 'Org lookup',
+    'Looks up one organisation', 'data', array[(select c1 from t_cat)],
+    '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
+    'https://example.com/org', 10::integer,
+    arg_instructions => 'Call org-search first.')),
+  false,
+  'changed instructions are detected as a change'
+);
+
+select public.publish_service(
+  (select alice from t_owner), '11111111-1111-1111-1111-111111111111'::uuid, 'org-lookup', 'Org lookup',
+  'Looks up one organisation', 'data', array[(select c1 from t_cat)],
+  '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
+  'https://example.com/org', 10::integer);
+
+select is(
+  (select instructions from public.services where id = (select service_id from t_instructed)),
+  null,
+  'republishing without instructions removes them'
+);
+
+select is(
+  (select unchanged from public.publish_service(
+    (select alice from t_owner), '11111111-1111-1111-1111-111111111111'::uuid, 'org-lookup', 'Org lookup',
+    'Looks up one organisation', 'data', array[(select c1 from t_cat)],
+    '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb,
+    'https://example.com/org', 10::integer, arg_instructions => '   ')),
+  true,
+  'blank instructions mean none, the same as leaving them out'
+);
+
+-- No instructions hashes exactly as it did before the column existed, so
+-- adding the column doesn't make every existing service report "updated".
+select is(
+  private.service_content_hash('n', 'd', 'data', '{}'::jsonb, '{}'::jsonb,
+    'https://example.com', 0, '1.0.0', 'published', array['a'], 'GET', null),
+  encode(extensions.digest(concat_ws(E'\n', 'n', 'd', 'data', '{}', '{}',
+    'https://example.com', '0', '1.0.0', 'published', 'a', 'GET'), 'sha256'), 'hex'),
+  'a service without instructions keeps its previous hash'
+);
+
+select public.update_service(
+  arg_owner_id => (select alice from t_owner),
+  arg_service_id => (select service_id from t_instructed),
+  arg_instructions => 'Pass the organisation id from org-search.');
+
+select is(
+  (select instructions from public.services where id = (select service_id from t_instructed)),
+  'Pass the organisation id from org-search.',
+  'update_service sets instructions'
+);
+
+select is(
+  (select instructions from public.search_services(arg_query => 'organisation')
+   where id = (select service_id from t_instructed)),
+  'Pass the organisation id from org-search.',
+  'search_services returns instructions'
+);
+
+select public.update_service(
+  arg_owner_id => (select alice from t_owner),
+  arg_service_id => (select service_id from t_instructed),
+  arg_name => 'Organisation lookup');
+
+select is(
+  (select instructions from public.services where id = (select service_id from t_instructed)),
+  'Pass the organisation id from org-search.',
+  'update_service leaves instructions alone when they are not supplied'
+);
+
+select public.update_service(
+  arg_owner_id => (select alice from t_owner),
+  arg_service_id => (select service_id from t_instructed),
+  arg_instructions => '');
+
+select is(
+  (select instructions from public.services where id = (select service_id from t_instructed)),
+  null,
+  'update_service removes instructions given an empty string'
+);
+
+select throws_ok(
+  format($$ update public.services set instructions = '  ' where id = %L $$,
+    (select service_id from t_instructed)),
+  '23514'::text,
+  null::text,
+  'the column rejects blank instructions'
+);
+
+select throws_ok(
+  format($$ update public.services set instructions = repeat('x', 2001) where id = %L $$,
+    (select service_id from t_instructed)),
+  '23514'::text,
+  null::text,
+  'the column rejects instructions over 2,000 characters'
 );
 
 select * from finish();

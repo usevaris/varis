@@ -42,6 +42,8 @@ export interface ServiceDetail {
   slug: string;
   name: string;
   description: string;
+  /** Null when the provider gave none. Never blank. */
+  instructions: string | null;
   service_type: ServiceType;
   input_schema: Record<string, unknown>;
   output_schema: Record<string, unknown>;
@@ -112,7 +114,7 @@ async function fetchServiceDetail(serviceId: string): Promise<ServiceDetail> {
   const { data, error } = await supabase
     .from("services")
     .select(
-      `id, owner_id, slug, name, description, service_type, input_schema,
+      `id, owner_id, slug, name, description, instructions, service_type, input_schema,
        output_schema, endpoint_url, method, price_credits, version, status,
        published_at, created_at, updated_at, created_by_user_id,
        created_by:users!services_created_by_user_id_fkey (
@@ -232,6 +234,7 @@ export interface CreateDraftServiceInput {
   name: string;
   slug: string;
   description?: string;
+  instructions?: string;
   serviceType: ServiceType;
   endpointUrl: string;
   method: ServiceMethod;
@@ -257,6 +260,8 @@ export function useCreateDraftService() {
           name: input.name,
           slug: input.slug,
           description: input.description ?? "",
+          // The column holds null for none, never a blank string.
+          instructions: input.instructions?.trim() || null,
           service_type: input.serviceType,
           endpoint_url: input.endpointUrl,
           method: input.method,
@@ -294,6 +299,8 @@ export interface UpdateServicePatch {
   name?: string;
   slug?: string;
   description?: string;
+  /** Blank removes them. */
+  instructions?: string;
   serviceType?: ServiceType;
   endpointUrl?: string;
   method?: ServiceMethod;
@@ -318,6 +325,9 @@ export function useUpdateService(serviceId: string | null) {
           ...(patch.slug !== undefined && { slug: patch.slug }),
           ...(patch.description !== undefined && {
             description: patch.description,
+          }),
+          ...(patch.instructions !== undefined && {
+            instructions: patch.instructions.trim() || null,
           }),
           ...(patch.serviceType !== undefined && {
             service_type: patch.serviceType,

@@ -35,6 +35,9 @@ export interface SchemaField {
   /** Only meaningful when type is "array" and itemType is "object" — the keys
    * each item carries. Empty means an unconstrained object. */
   itemFields?: SchemaField[];
+  /** The schema's `description`, which agents read. `varis build` writes it
+   * from code comments; the builder carries it through unchanged. */
+  description?: string;
 }
 
 /** Seeded on draft creation, before the user has defined any fields. */
@@ -65,6 +68,12 @@ export function withAllRequired(fields: SchemaField[]): SchemaField[] {
 }
 
 function propertySchemaFor(field: SchemaField): Record<string, unknown> {
+  const schema = shapeSchemaFor(field);
+  // First, matching where varis build puts it.
+  return field.description ? { description: field.description, ...schema } : schema;
+}
+
+function shapeSchemaFor(field: SchemaField): Record<string, unknown> {
   if (field.type === "array") {
     if (field.itemType === "object") {
       return {
@@ -102,7 +111,19 @@ function fieldFromPropertySchema(
   required: boolean,
 ): SchemaField | null {
   if (typeof value !== "object" || value === null) return null;
-  const schema = value as Record<string, unknown>;
+  // A string description is carried on the field; the shape checks below see
+  // the schema without it.
+  const { description, ...schema } = value as Record<string, unknown>;
+  if (description !== undefined && typeof description !== "string") return null;
+  const field = shapeFieldFrom(key, schema, required);
+  return field && description ? { ...field, description } : field;
+}
+
+function shapeFieldFrom(
+  key: string,
+  schema: Record<string, unknown>,
+  required: boolean,
+): SchemaField | null {
   const type = schema.type;
 
   if (type === "string" || type === "number" || type === "integer" || type === "boolean") {
@@ -177,7 +198,8 @@ export function jsonSchemaToFields(
     requiredList.filter((v): v is string => typeof v === "string"),
   );
 
-  const knownRootKeys = new Set(["type", "properties", "required"]);
+  // A root description is kept by schemaStateToJson in draft-payload.ts.
+  const knownRootKeys = new Set(["type", "properties", "required", "description"]);
   let lossy = Object.keys(root).some((k) => !knownRootKeys.has(k));
 
   const fields: SchemaField[] = [];

@@ -36,6 +36,7 @@ export function ServiceContract({ service }: { service: ServiceDetail }) {
       name: service.name,
       slug: service.slug,
       description: service.description,
+      ...(service.instructions && { instructions: service.instructions }),
       service_type: service.service_type,
       endpoint_url: service.endpoint_url,
       price_credits: service.price_credits,
@@ -65,6 +66,16 @@ export function ServiceContract({ service }: { service: ServiceDetail }) {
       {view === "visual"
         ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {service.instructions && (
+              <div className="flex flex-col gap-2 rounded-3xl border border-fg/8 px-6 py-5 md:col-span-2">
+                <h3 className="text-xs font-medium uppercase tracking-wide text-fg/60">
+                  Instructions for agents
+                </h3>
+                <p className="whitespace-pre-line text-sm text-fg/90">
+                  {service.instructions}
+                </p>
+              </div>
+            )}
             <SchemaFieldList
               title="Input"
               fields={input.fields}
@@ -139,6 +150,12 @@ function SchemaFieldList({
                     </span>
                   </span>
                 </div>
+
+                {field.description && (
+                  <p className="whitespace-pre-line text-xs text-fg/60">
+                    {field.description}
+                  </p>
+                )}
 
                 {field.type === "array" && field.itemType === "object" &&
                   (field.itemFields?.length
