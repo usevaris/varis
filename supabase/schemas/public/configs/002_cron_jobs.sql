@@ -17,3 +17,14 @@ select cron.schedule_in_database(
   null,
   true
 );
+
+-- Deletes rate-limit windows older than a day. Windows last at most an hour,
+-- so nothing live is touched. See private.rate_limit_windows.
+select cron.schedule_in_database(
+  'prune-rate-limit-windows',
+  '17 * * * *',
+  'delete from private.rate_limit_windows where window_start < now() - interval ''1 day''',
+  'postgres',
+  null,
+  true
+);

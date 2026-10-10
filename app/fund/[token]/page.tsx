@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { CheckCircle2, Clock, Link2Off } from "lucide-react";
 import { formatCredits } from "@/lib/money";
 import { readFundingPage } from "@/lib/payments/top-up";
+import { hitRateLimit, ipSubject } from "@/lib/rate-limit";
+import { headers } from "next/headers";
 import { FundForm } from "./_components/fund-form";
 import Image from "next/image";
 
@@ -13,6 +15,9 @@ import Image from "next/image";
 // names the owner to fund and expires after 30 minutes. Payment always goes
 // through guest Checkout, so nobody holding the link can see or charge the
 // owner's saved cards.
+//
+// Limited per IP ("fundPage" in lib/rate-limit.ts). A page can't answer 429,
+// so a visitor over the limit sees a notice instead.
 
 export const metadata: Metadata = {
   title: "Add funds | Varis",
@@ -29,6 +34,18 @@ export default async function FundPage({
   params: Promise<{ token: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const limit = await hitRateLimit("fundPage", ipSubject(await headers()));
+  if (!limit.allowed) {
+    return (
+      <Notice icon={<Clock className="h-6 w-6 text-fg/50" />}>
+        <h1 className="text-xl font-semibold">Too many requests</h1>
+        <p className="mt-2 text-sm text-fg/60">
+          Wait {limit.retryAfterSeconds} seconds, then reload this page.
+        </p>
+      </Notice>
+    );
+  }
+
   const { token } = await params;
   const { paid } = await searchParams;
   const page = await readFundingPage(token);

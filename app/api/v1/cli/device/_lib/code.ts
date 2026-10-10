@@ -6,7 +6,8 @@
 // CLI sends the machine's name and gets back a device code to poll with, a
 // user code for the developer to type, and where to type it.
 //
-// Unauthenticated, because the developer has no token yet. The response uses
+// Unauthenticated, because the developer has no token yet, so limited per IP
+// ("deviceCode" in lib/rate-limit.ts). The response uses
 // RFC 8628's field names so the CLI, and any OAuth tooling, reads it without a
 // mapping.
 
@@ -14,6 +15,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
 import { DEVICE_VERIFICATION_URL } from "@/lib/constants";
 import { formatUserCode } from "@/lib/auth/user-code";
+import { hitRateLimit, ipSubject, rateLimitedResponse } from "@/lib/rate-limit";
 
 type Created = {
   device_code: string;
@@ -24,6 +26,11 @@ type Created = {
 
 export async function POST(request: Request) {
   const requestId = newRequestId();
+
+  const limit = await hitRateLimit("deviceCode", ipSubject(request.headers));
+  if (!limit.allowed) {
+    return rateLimitedResponse(requestId, limit.retryAfterSeconds);
+  }
 
   let body: unknown;
   try {

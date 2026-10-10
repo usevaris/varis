@@ -11,6 +11,11 @@ grant execute on function
   public.join_waitlist(text, text, text, text, text) to service_role;
 
 revoke execute on function
+  public.hit_rate_limit(text, integer, integer) from anon, authenticated;
+grant execute on function
+  public.hit_rate_limit(text, integer, integer) to service_role;
+
+revoke execute on function
   public.exchange_device_code(text) from anon, authenticated;
 grant execute on function
   public.exchange_device_code(text) to service_role;
@@ -26,3 +31,10 @@ revoke execute on function public.publish_service(
 grant execute on function public.publish_service(
   text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text
 ) to service_role;
+-- R2: see the matching block in configs/001_function_grants.sql.
+revoke execute on function public.handle_new_user() from anon, authenticated;
+revoke execute on function public.handle_user_updated() from anon, authenticated;
+revoke execute on function public.sync_agent_category_scope() from anon, authenticated;
+revoke execute on function public.is_member(text, uuid) from anon, authenticated;
+revoke execute on function public.is_member(text) from anon;
+revoke execute on function public.is_agent_member(text) from anon;

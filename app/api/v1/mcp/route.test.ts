@@ -18,6 +18,15 @@ vi.mock("@/lib/supabase/admin", async () => ({
 
 vi.mock("next/server", () => ({ after: () => {} }));
 
+vi.mock("@/lib/gateway/endpoint-address", () => ({
+  resolvesToPublicAddress: async () => true,
+}));
+
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
+  hitRateLimit: (await import("@/test/fake-rate-limit")).fakeHitRateLimit,
+}));
+
 import {
   AGENT_KEY,
   CONSUMER,
@@ -30,6 +39,7 @@ import {
 } from "@/test/fake-gateway-db";
 import { clearValidatorCache } from "@/lib/gateway/validators";
 import { POST } from "./route";
+import { rateLimit, resetRateLimit } from "@/test/fake-rate-limit";
 
 const fetchMock = vi.fn();
 
@@ -69,6 +79,7 @@ async function callTool(name: string, args: Record<string, unknown>) {
 }
 
 beforeEach(() => {
+  resetRateLimit();
   resetDb();
   clearValidatorCache();
   fetchMock.mockReset();
@@ -83,6 +94,15 @@ afterEach(() => {
 });
 
 describe("POST /api/v1/mcp", () => {
+  it("answers 429 with Retry-After past the agent's limit", async () => {
+    rateLimit.allowed = false;
+    const response = await rpc("tools/list");
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("30");
+    expect((await response.json()).error.code).toBe("rate_limited");
+    expect(rateLimit.calls[0]!.name).toBe("mcp");
+  });
+
   describe("authentication", () => {
     it.each([
       ["no token", null],

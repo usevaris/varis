@@ -16,7 +16,13 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
+  hitRateLimit: (await import("@/test/fake-rate-limit")).fakeHitRateLimit,
+}));
+
 import { POST } from "./route";
+import { rateLimit, resetRateLimit } from "@/test/fake-rate-limit";
 
 const DEVICE_CODE = "var_dc_" + "a".repeat(40);
 
@@ -47,11 +53,22 @@ function outcome(
 }
 
 beforeEach(() => {
+  resetRateLimit();
   rpc.calls = [];
   outcome("authorization_pending");
 });
 
 describe("POST /v1/cli/device/token", () => {
+  it("answers 429 slow_down with Retry-After past the per-IP limit, without polling", async () => {
+    rateLimit.allowed = false;
+    const res = await poll();
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("30");
+    expect((await res.json()).error).toBe("slow_down");
+    expect(rpc.calls).toEqual([]);
+    expect(rateLimit.calls[0]!.name).toBe("deviceToken");
+  });
+
   it("returns the token on approval, uncached", async () => {
     outcome("approved", {
       device_token: "var_dt_" + "b".repeat(40),

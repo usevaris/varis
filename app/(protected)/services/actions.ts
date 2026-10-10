@@ -4,6 +4,7 @@ import { resolveActor } from "@/lib/supabase/actor";
 import { adminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { flatInputProblems, isServiceMethod } from "@/lib/schema/flat-input";
+import { isPrivateAddress } from "@/lib/gateway/endpoint-address";
 import type { PublishServiceInput, PublishServiceResult } from "./types";
 
 export type { PublishServiceInput, PublishServiceResult };
@@ -78,6 +79,26 @@ export async function publishServiceAction(
       ok: false,
       error:
         "The endpoint can't include a query string. Add query values as input fields instead.",
+      field: "endpointUrl",
+    };
+  }
+
+  // The API's publish check, in the dashboard: a local or private address
+  // can never be called. lib/gateway/endpoint-address.ts explains the layers.
+  let endpointHost: string;
+  try {
+    endpointHost = new URL(input.endpointUrl.trim()).hostname;
+  } catch {
+    return { ok: false, error: "The endpoint isn't a valid URL.", field: "endpointUrl" };
+  }
+  if (
+    endpointHost === "localhost" ||
+    endpointHost === "host.docker.internal" ||
+    isPrivateAddress(endpointHost)
+  ) {
+    return {
+      ok: false,
+      error: "The endpoint must be publicly reachable, not a local or private address.",
       field: "endpointUrl",
     };
   }

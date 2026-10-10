@@ -12,6 +12,7 @@
 // per round trip is a bad afternoon.
 
 import type { ErrorDetail } from "@/lib/api/response";
+import { isPrivateAddress } from "@/lib/gateway/endpoint-address";
 import {
   flatInputProblems,
   isServiceMethod,
@@ -172,7 +173,10 @@ export function checkEndpointUrl(value: unknown, errors: FieldErrors) {
   if (parsed.hash !== "" || value.includes("#")) {
     errors.add("/endpoint_url", "must not include a fragment");
   }
-  if (BLOCKED_HOSTS.has(parsed.hostname)) {
+  // isPrivateAddress covers private IPs written out, such as 10.0.0.5 or
+  // [::1]. A hostname that resolves privately is caught on every call instead
+  // (lib/gateway/endpoint-address.ts), because DNS can change after publish.
+  if (BLOCKED_HOSTS.has(parsed.hostname) || isPrivateAddress(parsed.hostname)) {
     errors.add(
       "/endpoint_url",
       "must be publicly reachable, not a local address",

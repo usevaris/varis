@@ -316,7 +316,20 @@ vi.mock("next/server", () => ({
   after: (cb: () => unknown) => db.afterCallbacks.push(cb),
 }));
 
+// Whether the provider's host resolves to a public address. Real DNS isn't
+// reachable in tests; lib/gateway/endpoint-address.test.ts covers the check.
+const endpoint = vi.hoisted(() => ({ isPublic: true }));
+vi.mock("@/lib/gateway/endpoint-address", () => ({
+  resolvesToPublicAddress: async () => endpoint.isPublic,
+}));
+
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
+  hitRateLimit: (await import("@/test/fake-rate-limit")).fakeHitRateLimit,
+}));
+
 import { POST } from "./route";
+import { rateLimit, resetRateLimit } from "@/test/fake-rate-limit";
 import { clearValidatorCache } from "@/lib/gateway/validators";
 
 // --- Fixtures ---------------------------------------------------------------
@@ -478,6 +491,8 @@ function providerReturns(status: number, body: unknown) {
 }
 
 beforeEach(() => {
+  resetRateLimit();
+  endpoint.isPublic = true;
   db.credentials = [];
   db.agents = [];
   db.services = [];
@@ -510,6 +525,25 @@ const txnOfType = (type: string) =>
 // --- Tests ------------------------------------------------------------------
 
 describe("POST /api/v1/invoke", () => {
+  it("counts each call against the agent", async () => {
+    providerReturns(200, { temp_c: 21 });
+    await invoke();
+    expect(rateLimit.calls).toHaveLength(1);
+    expect(rateLimit.calls[0]!.name).toBe("invoke");
+    expect(rateLimit.calls[0]!.subject).toBe(db.agents[0]!.id);
+  });
+
+  it("answers 429 with Retry-After past the limit, without calling the provider or the ledger", async () => {
+    rateLimit.allowed = false;
+    const res = await invoke();
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("30");
+    expect((await res.json()).error.code).toBe("rate_limited");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(db.invocations).toEqual([]);
+    expect(db.transactions).toEqual([]);
+  });
+
   // --- The happy path -------------------------------------------------------
 
   it("invokes the provider, records success, and settles the ledger", async () => {
@@ -803,6 +837,18 @@ describe("POST /api/v1/invoke", () => {
       expect(db.invocations[0].failure_reason).toBe("timeout");
     },
   );
+
+  it("never calls an endpoint that resolves to a private address, and refunds the hold", async () => {
+    endpoint.isPublic = false;
+
+    const res = await invoke();
+    expect(res.status).toBe(502);
+    expect((await res.json()).error.code).toBe("provider_error");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(db.invocations[0].failure_reason).toBe("provider_error");
+    expect(rpcNames()).toContain("fail_invocation_credits");
+    expect(db.balances[CONSUMER]).toBe(1_000);
+  });
 
   it("records provider_error on a network failure", async () => {
     fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));

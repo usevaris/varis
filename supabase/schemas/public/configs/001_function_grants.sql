@@ -46,6 +46,13 @@ revoke all on function public.exchange_device_code(text) from public;
 
 grant execute on function public.exchange_device_code(text) to service_role;
 
+revoke all on function public.hit_rate_limit(text, integer, integer) from public;
+
+grant execute on function public.hit_rate_limit(text, integer, integer) to service_role;
+
+revoke all on function private.hit_rate_limit_at(text, integer, integer, timestamptz)
+  from public;
+
 revoke all on function private.generate_user_code() from public;
 
 revoke all on function private.generate_secret(text, integer) from public;
@@ -58,3 +65,22 @@ grant execute on function private.hash_secret(text) to service_role;
 -- invoking role, so authenticated needs execute or every dashboard read fails.
 grant execute on function public.is_member(text) to authenticated;
 grant execute on function public.is_agent_member(text) to authenticated;
+-- Security definer functions nobody outside the database calls (R2, from the
+-- Supabase security advisor). Each was executable by anon and authenticated
+-- through /rest/v1/rpc.
+--
+-- Trigger functions: Postgres checks EXECUTE only when a trigger is created,
+-- never when it fires, so revoking it leaves every trigger working.
+revoke all on function public.handle_new_user() from public;
+revoke all on function public.handle_user_updated() from public;
+revoke all on function public.sync_agent_category_scope() from public;
+
+-- The two-argument is_member answers "is this user a member of this owner?"
+-- for any user, so a browser could probe other people's memberships. Only
+-- security definer functions call it, and they run as its owner.
+revoke all on function public.is_member(text, uuid) from public;
+
+-- The policy helpers stay with authenticated (above). No policy applies to
+-- anon, so anon never needs them.
+revoke all on function public.is_member(text) from public;
+revoke all on function public.is_agent_member(text) from public;

@@ -6,6 +6,7 @@
 
 import { requireAgent } from "@/lib/supabase/gateway-actor";
 import { newRequestId } from "@/lib/api/response";
+import { hitRateLimit, rateLimitedResponse } from "@/lib/rate-limit";
 import { fail, invokeResultToResponse } from "./errors";
 import { invokeService } from "./invoke-service";
 
@@ -77,7 +78,14 @@ export async function POST(request: Request) {
     );
   }
 
-  // 3. Run the call ---------------------------------------------------------
+  // 3. Rate limit, per agent -----------------------------------------------
+
+  const limit = await hitRateLimit("invoke", auth.actor.agentId);
+  if (!limit.allowed) {
+    return rateLimitedResponse(requestId, limit.retryAfterSeconds);
+  }
+
+  // 4. Run the call ---------------------------------------------------------
 
   const result = await invokeService({
     actor: auth.actor,

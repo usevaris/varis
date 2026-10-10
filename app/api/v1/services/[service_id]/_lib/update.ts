@@ -198,10 +198,21 @@ export async function PATCH(
         requestId,
       );
     }
-    // 22023 is the function's own raise for an invalid argument. 23503 is a
-    // foreign key violation, which here means an unknown category slug.
-    if (error.code === "22023" || error.code === "23503") {
+    // Both are the caller's fault, so both are 400. 22023 is the function's
+    // own raise, written for developers, so its message is passed on. 23503 is
+    // a foreign key violation, which here means an unknown category slug;
+    // Postgres's message names tables and constraints, so it is replaced.
+    if (error.code === "22023") {
       return apiError(400, "invalid_request", error.message, requestId);
+    }
+    if (error.code === "23503") {
+      return apiError(
+        400,
+        "invalid_request",
+        "categories contains a slug that isn't a Varis category.",
+        requestId,
+        { details: [{ path: "/categories", message: "contains an unknown category" }] },
+      );
     }
 
     console.error("[api] update_service failed", {

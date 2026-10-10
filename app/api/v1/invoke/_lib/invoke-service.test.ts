@@ -18,6 +18,10 @@ vi.mock("@/lib/supabase/admin", async () => ({
 
 vi.mock("next/server", () => ({ after: () => {} }));
 
+vi.mock("@/lib/gateway/endpoint-address", () => ({
+  resolvesToPublicAddress: async () => true,
+}));
+
 import {
   AGENT_ID,
   CONSUMER,

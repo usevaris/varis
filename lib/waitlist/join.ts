@@ -1,6 +1,6 @@
 import "server-only";
-import { createHmac } from "node:crypto";
 import { adminClient } from "@/lib/supabase/admin";
+import { hashIp } from "@/lib/rate-limit";
 import { sendEmail } from "@/lib/email/resend";
 import {
   WAITLIST_FROM,
@@ -24,18 +24,8 @@ export type SignUpLocation = {
   city?: string | null;
 };
 
-/**
- * The visitor's IP as the database stores it: an HMAC keyed with a server
- * secret, so private.waitlist never holds an address, and a leaked row can't
- * be reversed by hashing all four billion IPv4 addresses.
- *
- * Keyed with SUPABASE_SECRET_KEY, which every server environment already
- * has. Rotating that key only resets the rate-limit counts.
- */
-export function hashIp(ip: string): string {
-  const key = process.env.SUPABASE_SECRET_KEY ?? "";
-  return createHmac("sha256", key).update(ip).digest("hex");
-}
+// The waitlist's IP hash is the rate limiter's, so one secret keys both.
+export { hashIp };
 
 /**
  * Adds an email to the waitlist, within rate limits, and acknowledges it once.

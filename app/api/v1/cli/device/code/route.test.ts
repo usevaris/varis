@@ -17,8 +17,14 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
+  hitRateLimit: (await import("@/test/fake-rate-limit")).fakeHitRateLimit,
+}));
+
 import { POST } from "./route";
 import { DEVICE_VERIFICATION_URL } from "@/lib/constants";
+import { rateLimit, resetRateLimit } from "@/test/fake-rate-limit";
 
 function start(body: unknown) {
   return POST(
@@ -31,6 +37,7 @@ function start(body: unknown) {
 }
 
 beforeEach(() => {
+  resetRateLimit();
   rpc.calls = [];
   rpc.result = {
     data: {
@@ -44,6 +51,22 @@ beforeEach(() => {
 });
 
 describe("POST /v1/cli/device/code", () => {
+  it("counts each request against the caller's IP", async () => {
+    await start({ device_name: "alice-laptop" });
+    expect(rateLimit.calls).toHaveLength(1);
+    expect(rateLimit.calls[0]!.name).toBe("deviceCode");
+    expect(rateLimit.calls[0]!.subject).toMatch(/^ip:[0-9a-f]{64}$/);
+  });
+
+  it("answers 429 with Retry-After past the limit, without starting a sign-in", async () => {
+    rateLimit.allowed = false;
+    const res = await start({ device_name: "alice-laptop" });
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("30");
+    expect((await res.json()).error.code).toBe("rate_limited");
+    expect(rpc.calls).toEqual([]);
+  });
+
   it("returns the RFC 8628 fields", async () => {
     const res = await start({ device_name: "alice-laptop" });
     expect(res.status).toBe(200);
