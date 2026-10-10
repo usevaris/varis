@@ -12,6 +12,7 @@ import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
 import {
   checkCategories,
   checkDescription,
+  checkInstructions,
   checkEndpointUrl,
   checkGetInput,
   checkMethod,
@@ -39,6 +40,7 @@ type UpdateBody = Record<string, unknown>;
 const UPDATABLE = [
   "name",
   "description",
+  "instructions",
   "service_type",
   "categories",
   "input_schema",
@@ -110,6 +112,7 @@ export async function PATCH(
   // this and publish, and why the checks live in service-fields.ts.
   if ("name" in body) checkName(body.name, errors);
   if ("description" in body) checkDescription(body.description, errors);
+  if ("instructions" in body) checkInstructions(body.instructions, errors);
   if ("service_type" in body) checkServiceType(body.service_type, errors);
   if ("categories" in body) checkCategories(body.categories, errors);
   if ("input_schema" in body) {
@@ -178,6 +181,11 @@ export async function PATCH(
     arg_version: arg<string>("version"),
     arg_status: arg<string>("status"),
     arg_method: arg<string>("method"),
+    // null to update_service means "leave alone", so a JSON null, which
+    // removes them, goes as the empty string.
+    arg_instructions: "instructions" in body
+      ? (body.instructions as string | null) ?? ""
+      : null,
   });
 
   if (error) {

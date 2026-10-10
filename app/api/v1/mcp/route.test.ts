@@ -138,6 +138,7 @@ describe("POST /api/v1/mcp", () => {
       id: SERVICE_ID,
       name: "Weather",
       description: "Current weather for a city.",
+      instructions: "Pass the city's full name, not a code.",
       price_cents: 5,
       categories: ["weather"],
       input_schema: db.services[0].input_schema,
