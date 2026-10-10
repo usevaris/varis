@@ -26,6 +26,8 @@ export type PublishServiceInput = {
   slug: string;
   name: string;
   description: string;
+  /** How an agent should use the service. Blank means none. */
+  instructions: string;
   serviceType: ServiceType;
   categorySlugs: string[];
   /** Raw text from the form. Parsed here, not by the caller. */

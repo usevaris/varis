@@ -33,13 +33,20 @@ export function schemaStateFromJson(json: unknown): SchemaState {
 }
 
 export function schemaStateToJson(state: SchemaState): Record<string, unknown> {
-  return state.lossy ? state.raw : fieldsToJsonSchema(state.fields);
+  if (state.lossy) return state.raw;
+  // The builder edits fields only, so keep the schema's own description.
+  const description = state.raw.description;
+  return typeof description === "string" && description
+    ? { description, ...fieldsToJsonSchema(state.fields) }
+    : fieldsToJsonSchema(state.fields);
 }
 
 export interface DraftFormState {
   name: string;
   slug: string;
   description: string;
+  /** Blank means none. */
+  instructions: string;
   serviceType: ServiceType | "";
   endpointUrl: string;
   method: ServiceMethod;
@@ -62,6 +69,8 @@ export function buildPayloadJson(
     name: state.name,
     slug: state.slug,
     description: state.description,
+    // Left out when blank, as varis build leaves it out of varis.json.
+    ...(state.instructions.trim() && { instructions: state.instructions }),
     service_type: state.serviceType || null,
     endpoint_url: state.endpointUrl,
     method: state.method,
@@ -76,6 +85,7 @@ export interface ExtractedPayload {
   name?: string;
   slug?: string;
   description?: string;
+  instructions?: string;
   serviceType?: ServiceType;
   endpointUrl?: string;
   method?: ServiceMethod;
@@ -102,6 +112,11 @@ export function extractPayload(parsed: unknown): ExtractedPayload {
   if (typeof obj.name === "string") result.name = obj.name;
   if (typeof obj.slug === "string") result.slug = obj.slug.toLowerCase();
   if (typeof obj.description === "string") result.description = obj.description;
+  if (typeof obj.instructions === "string") {
+    result.instructions = obj.instructions;
+  } else if (obj.instructions === null) {
+    result.instructions = "";
+  }
   if (
     typeof obj.service_type === "string" &&
     SERVICE_TYPE_SET.includes(obj.service_type)

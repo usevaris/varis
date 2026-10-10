@@ -58,6 +58,16 @@ export async function publishServiceAction(
     return { ok: false, error: "Give the service a name.", field: "name" };
   }
 
+  // Mirrors services_instructions_valid. Blank means none.
+  const instructions = input.instructions.trim() || null;
+  if (instructions && instructions.length > 2000) {
+    return {
+      ok: false,
+      error: "Keep the instructions to 2,000 characters or fewer.",
+      field: "instructions",
+    };
+  }
+
   if (input.categorySlugs.length === 0) {
     return {
       ok: false,
@@ -159,6 +169,7 @@ export async function publishServiceAction(
       arg_version: input.version.trim() || "1.0.0",
       arg_status: input.status,
       arg_method: input.method,
+      arg_instructions: instructions,
     })
     .single<{ service_id: string; created: boolean; unchanged: boolean }>();
 

@@ -94,6 +94,7 @@ function initialState(): ModalState {
     name: "",
     slug: "",
     description: "",
+    instructions: "",
     slugTouched: false,
     serviceType: "",
     endpointUrl: "",
@@ -112,6 +113,7 @@ function stateFromService(service: ServiceDetail): ModalState {
     name: service.name,
     slug: service.slug,
     description: service.description,
+    instructions: service.instructions ?? "",
     slugTouched: true,
     serviceType: service.service_type,
     endpointUrl: service.endpoint_url,
@@ -171,6 +173,7 @@ export function CreateServiceModal({
     name,
     slug,
     description,
+    instructions,
     serviceType,
     endpointUrl,
     method,
@@ -273,6 +276,7 @@ export function CreateServiceModal({
         name: name.trim(),
         slug,
         description: description.trim(),
+        instructions,
         serviceType: serviceType as ServiceType,
         endpointUrl: endpointUrl.trim(),
         method,
@@ -305,6 +309,7 @@ export function CreateServiceModal({
         typeof mutationsRef.current.updateService.mutate
       >[0] = {
         description: description.trim(),
+        instructions,
         inputSchema: schemaStateToJson(inputSchema),
         outputSchema: schemaStateToJson(outputSchema),
       };
@@ -338,6 +343,7 @@ export function CreateServiceModal({
     name,
     slug,
     description,
+    instructions,
     serviceType,
     endpointUrl,
     method,
@@ -392,6 +398,9 @@ export function CreateServiceModal({
       ...(extracted.description !== undefined && {
         description: extracted.description,
       }),
+      ...(extracted.instructions !== undefined && {
+        instructions: extracted.instructions,
+      }),
       ...(extracted.serviceType !== undefined && {
         serviceType: extracted.serviceType,
       }),
@@ -443,6 +452,7 @@ export function CreateServiceModal({
         slug,
         name: name.trim(),
         description: description.trim(),
+        instructions,
         serviceType,
         categorySlugs: Array.from(categorySlugs),
         inputSchemaText: JSON.stringify(schemaStateToJson(inputSchema)),
@@ -510,6 +520,7 @@ export function CreateServiceModal({
             name={name}
             slug={slug}
             description={description}
+            instructions={instructions}
             slugAvailable={slugAvailable}
             checkingSlug={checkingSlug}
             endpointUrl={endpointUrl}
@@ -554,6 +565,7 @@ function FormPanel(
     name,
     slug,
     description,
+    instructions,
     slugAvailable,
     checkingSlug,
     endpointUrl,
@@ -583,6 +595,7 @@ function FormPanel(
     name: string;
     slug: string;
     description: string;
+    instructions: string;
     priceCentsText: string;
     endpointUrl: string;
     method: ServiceMethod;
@@ -665,6 +678,23 @@ function FormPanel(
                 description: e.target.value,
               }))}
             placeholder="What this service does, and why agents would call it."
+            rows={3}
+          />
+
+          <TextareaField
+            label="Instructions (optional)"
+            value={instructions}
+            className="rounded-3xl!"
+            onChange={(e) =>
+              setState((prev) => ({
+                ...prev,
+                instructions: e.target.value,
+              }))}
+            placeholder="How agents should use this service, e.g. call search-organisations first and pass its id."
+            helperText="Agents read this before calling. Leave blank if the description says enough."
+            error={instructions.trim().length > 2000
+              ? "Keep it to 2,000 characters or fewer."
+              : undefined}
             rows={3}
           />
 
@@ -814,7 +844,8 @@ function FormPanel(
                 <Button
                   onClick={handleSubmit}
                   disabled={!serviceId || !detailsValid ||
-                    inputFlatError !== undefined || isSubmitting}
+                    inputFlatError !== undefined ||
+                    instructions.trim().length > 2000 || isSubmitting}
                 >
                   {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
                   {submitLabel}
