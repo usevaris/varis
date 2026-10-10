@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { VARIS_API_HOST } from "./lib/constants";
+import { VARIS_API_HOST, VARIS_DOCS_ORIGIN } from "./lib/constants";
 
 const nextConfig: NextConfig = {
   async rewrites() {
@@ -22,6 +22,25 @@ const nextConfig: NextConfig = {
           has: [{ type: "host", value: VARIS_API_HOST }],
           destination: "/api/v1/:path*",
         },
+        // The docs are their own Next.js app (usevaris/docs) with basePath
+        // /docs: a multi-zone. Every /docs path, its /docs/_next assets
+        // included, is proxied to that app as is. Not on the API host.
+        // proxy.ts skips /docs too, or signed-out readers would be sent to
+        // sign-in.
+        ...(VARIS_DOCS_ORIGIN
+          ? [
+            {
+              source: "/docs",
+              missing: [{ type: "host" as const, value: VARIS_API_HOST }],
+              destination: `${VARIS_DOCS_ORIGIN}/docs`,
+            },
+            {
+              source: "/docs/:path+",
+              missing: [{ type: "host" as const, value: VARIS_API_HOST }],
+              destination: `${VARIS_DOCS_ORIGIN}/docs/:path+`,
+            },
+          ]
+          : []),
       ],
       afterFiles: [],
       fallback: [],

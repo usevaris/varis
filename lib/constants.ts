@@ -25,6 +25,13 @@ export const VARIS_APP_URL = process.env.VARIS_APP_URL ??
  */
 export const DEVICE_VERIFICATION_URL = `${VARIS_APP_URL}/authorisation/device`;
 
+/**
+ * Origin of the docs app (usevaris/docs), which next.config.ts proxies at
+ * usevaris.com/docs. Its own Vercel URL in production, http://localhost:3001
+ * locally. Unset, /docs is not routed.
+ */
+export const VARIS_DOCS_ORIGIN = process.env.VARIS_DOCS_ORIGIN;
+
 /** Fixed credit rate: 500 credits is $0.05, so one credit is $0.0001. */
 export const CREDITS_PER_USD = 10_000;
 
