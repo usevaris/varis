@@ -11,12 +11,17 @@ export const VARIS_API_BASE_URL = `https://${VARIS_API_HOST}`;
  */
 export const VARIS_APP_HOST = "usevaris.com";
 
+/** True under `next dev`; Next sets NODE_ENV to production for every build. */
+const IS_LOCAL_DEV = process.env.NODE_ENV === "development";
+
 /**
- * The dashboard origin. VARIS_APP_URL overrides it for local development, so
- * a CLI pointed at localhost is sent to the local approval page.
+ * The dashboard origin, for links the API hands out (CLI sign-in, funding
+ * links, Stripe return URLs). Under `next dev` it is the local app, so a CLI
+ * pointed at localhost is sent to the local approval page.
  */
-export const VARIS_APP_URL = process.env.VARIS_APP_URL ??
-  `https://${VARIS_APP_HOST}`;
+export const VARIS_APP_URL = IS_LOCAL_DEV
+  ? "http://localhost:3000"
+  : `https://${VARIS_APP_HOST}`;
 
 /**
  * Where the CLI sends the developer to approve a sign-in (RFC 8628). Under
@@ -26,11 +31,16 @@ export const VARIS_APP_URL = process.env.VARIS_APP_URL ??
 export const DEVICE_VERIFICATION_URL = `${VARIS_APP_URL}/authorisation/device`;
 
 /**
- * Origin of the docs app (usevaris/docs), which next.config.ts proxies at
- * usevaris.com/docs. Its own Vercel URL in production, http://localhost:3001
- * locally. Unset, /docs is not routed.
+ * Where the docs app (usevaris/docs) runs. Vercel domains are hostnames, so
+ * usevaris.com/docs can't point at the docs project directly: usevaris.com
+ * belongs to this app, and next.config.ts forwards /docs to this origin.
+ * Bare origin only, no path or trailing slash: https://….vercel.app/docs/
+ * would request /docs//docs, which the docs app redirects to /docs/docs,
+ * looping forever.
  */
-export const VARIS_DOCS_ORIGIN = process.env.VARIS_DOCS_ORIGIN;
+export const VARIS_DOCS_ORIGIN = IS_LOCAL_DEV
+  ? "http://localhost:3001"
+  : "https://varis-docs.vercel.app";
 
 /** Fixed credit rate: 500 credits is $0.05, so one credit is $0.0001. */
 export const CREDITS_PER_USD = 10_000;

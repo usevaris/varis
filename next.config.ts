@@ -27,20 +27,16 @@ const nextConfig: NextConfig = {
         // included, is proxied to that app as is. Not on the API host.
         // proxy.ts skips /docs too, or signed-out readers would be sent to
         // sign-in.
-        ...(VARIS_DOCS_ORIGIN
-          ? [
-            {
-              source: "/docs",
-              missing: [{ type: "host" as const, value: VARIS_API_HOST }],
-              destination: `${VARIS_DOCS_ORIGIN}/docs`,
-            },
-            {
-              source: "/docs/:path+",
-              missing: [{ type: "host" as const, value: VARIS_API_HOST }],
-              destination: `${VARIS_DOCS_ORIGIN}/docs/:path+`,
-            },
-          ]
-          : []),
+        {
+          source: "/docs",
+          missing: [{ type: "host", value: VARIS_API_HOST }],
+          destination: `${VARIS_DOCS_ORIGIN}/docs`,
+        },
+        {
+          source: "/docs/:path+",
+          missing: [{ type: "host", value: VARIS_API_HOST }],
+          destination: `${VARIS_DOCS_ORIGIN}/docs/:path+`,
+        },
       ],
       afterFiles: [],
       fallback: [],
