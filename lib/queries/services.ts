@@ -6,6 +6,7 @@ import type {
   ServiceType,
 } from "@/app/(protected)/services/types";
 import { EMPTY_OBJECT_SCHEMA } from "@/lib/schema/json-schema";
+import { fetchWorkspace } from "@/lib/queries/identity";
 import type { ServiceMethod } from "@/lib/schema/flat-input";
 import {
   type InvocationStatus,
@@ -91,11 +92,15 @@ export const slugAvailabilityQueryKey = (
 
 async function fetchServicesList(): Promise<ServiceListRow[]> {
   const supabase = browserClient();
+  // Filtered to the user's owner: RLS also shows every owner's published
+  // services, which belong in discovery, not in this list.
+  const workspace = await fetchWorkspace();
   const { data, error } = await supabase
     .from("services")
     .select(
       "id, slug, name, service_type, description, price_credits, endpoint_url, method, status, updated_at",
     )
+    .eq("owner_id", workspace.id)
     .order("updated_at", { ascending: false });
 
   if (error) throw error;

@@ -17,8 +17,8 @@ export type ActorResult =
  * function takes owner_id and the acting user id explicitly, because
  * service_role carries no session and auth.uid() is null inside it.
  *
- * The owners select runs through RLS with the user's own session, so it can
- * only return an owner the user is a member of. That is what makes it safe to
+ * The members select runs through RLS with the user's own session, and is
+ * filtered to the user, so it can only return an owner the user belongs to. That is what makes it safe to
  * pass the result to a function running with elevated rights.
  */
 export async function resolveActor(): Promise<ActorResult> {
@@ -32,16 +32,20 @@ export async function resolveActor(): Promise<ActorResult> {
     return { ok: false, error: "Not signed in." };
   }
 
-  // One user to one owner in the MVP.
-  const { data: owner, error } = await supabase
-    .from("owners")
-    .select("id")
+  // One user to one owner in the MVP. Read from members, never owners: the
+  // owners policy also shows every owner with a published service, so an
+  // unfiltered owners select can return someone else's.
+  const { data: membership, error } = await supabase
+    .from("members")
+    .select("owner_id")
+    .eq("user_id", user.id)
+    .order("created_at")
     .limit(1)
-    .single();
+    .single<{ owner_id: string }>();
 
-  if (error || !owner) {
+  if (error || !membership) {
     return { ok: false, error: "No workspace found for this account." };
   }
 
-  return { ok: true, actor: { userId: user.id, ownerId: owner.id } };
+  return { ok: true, actor: { userId: user.id, ownerId: membership.owner_id } };
 }
