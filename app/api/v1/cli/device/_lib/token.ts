@@ -14,12 +14,16 @@
 //   400 { error: "authorization_pending" | "slow_down" | "access_denied"
 //              | "expired_token" | "invalid_grant" | "invalid_request",
 //         error_description, interval? }
+//   429 { error: "slow_down", ... } with Retry-After, past the per-IP
+//       "deviceToken" limit in lib/rate-limit.ts. The CLI backs off and
+//       keeps polling, as it does for a 400 slow_down.
 //
 // request_id rides along in the body and the X-Varis-Request-Id header, the
 // same as every other route.
 
 import { adminClient } from "@/lib/supabase/admin";
 import { newRequestId } from "@/lib/api/response";
+import { hitRateLimit, ipSubject } from "@/lib/rate-limit";
 
 type Exchange = {
   outcome:
@@ -74,6 +78,13 @@ function oauthError(
 
 export async function POST(request: Request) {
   const requestId = newRequestId();
+
+  const limit = await hitRateLimit("deviceToken", ipSubject(request.headers));
+  if (!limit.allowed) {
+    const response = oauthError(requestId, "slow_down", {}, 429);
+    response.headers.set("Retry-After", String(limit.retryAfterSeconds));
+    return response;
+  }
 
   let body: unknown;
   try {

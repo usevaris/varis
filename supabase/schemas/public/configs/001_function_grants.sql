@@ -46,6 +46,13 @@ revoke all on function public.exchange_device_code(text) from public;
 
 grant execute on function public.exchange_device_code(text) to service_role;
 
+revoke all on function public.hit_rate_limit(text, integer, integer) from public;
+
+grant execute on function public.hit_rate_limit(text, integer, integer) to service_role;
+
+revoke all on function private.hit_rate_limit_at(text, integer, integer, timestamptz)
+  from public;
+
 revoke all on function private.generate_user_code() from public;
 
 revoke all on function private.generate_secret(text, integer) from public;

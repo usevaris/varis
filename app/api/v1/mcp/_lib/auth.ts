@@ -1,4 +1,5 @@
-// Who may talk to the MCP server: agents, and nobody else.
+// Who may talk to the MCP server: agents, and nobody else, within the "mcp"
+// rate limit in lib/rate-limit.ts.
 //
 // Every request needs Authorization: Bearer with an agent credential. Anything
 // else, including a valid device token, is a 401 at the HTTP layer, before
@@ -13,6 +14,7 @@
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { apiError, newRequestId } from "@/lib/api/response";
 import { type AgentActor, requireAgent } from "@/lib/supabase/gateway-actor";
+import { hitRateLimit, rateLimitedResponse } from "@/lib/rate-limit";
 
 /** The one 401 the MCP server sends. */
 export function mcpUnauthorised(message: string): Response {
@@ -42,6 +44,12 @@ export function withAgentKey(
           ? "The MCP server accepts agent keys only. Create an agent in the dashboard and send its key."
           : auth.message,
       );
+    }
+
+    // Per agent, on every MCP request: listing tools, searching, invoking.
+    const limit = await hitRateLimit("mcp", auth.actor.agentId);
+    if (!limit.allowed) {
+      return rateLimitedResponse(newRequestId(), limit.retryAfterSeconds);
     }
 
     // mcp-handler passes request.auth to the SDK as the call's authInfo.
