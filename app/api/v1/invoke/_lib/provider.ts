@@ -7,6 +7,7 @@
 import { VARIS_API_BASE_URL } from "@/lib/constants";
 import { signRequest } from "@/lib/crypto/signing";
 import { toQueryString } from "@/lib/gateway/query-string";
+import { resolvesToPublicAddress } from "@/lib/gateway/endpoint-address";
 import type { FailureReason } from "./errors";
 
 /** How long the provider has to answer, body included. */
@@ -98,6 +99,23 @@ export async function callProvider(args: {
 
   const startedAt = new Date();
   let providerStatusCode: number | null = null;
+
+  // Checked on every call, not only at publish: DNS can change after publish,
+  // and a member can write endpoint_url without the publish checks. See
+  // lib/gateway/endpoint-address.ts.
+  if (!(await resolvesToPublicAddress(url.hostname))) {
+    console.warn("[gateway] provider endpoint is not a public address", {
+      requestId,
+      invocationId,
+      hostname: url.hostname,
+    });
+    return {
+      outcome: { status: "failed", reason: "provider_error" },
+      providerStatusCode,
+      startedAt,
+      completedAt: new Date(),
+    };
+  }
 
   try {
     const response = await fetch(url.href, {

@@ -316,6 +316,13 @@ vi.mock("next/server", () => ({
   after: (cb: () => unknown) => db.afterCallbacks.push(cb),
 }));
 
+// Whether the provider's host resolves to a public address. Real DNS isn't
+// reachable in tests; lib/gateway/endpoint-address.test.ts covers the check.
+const endpoint = vi.hoisted(() => ({ isPublic: true }));
+vi.mock("@/lib/gateway/endpoint-address", () => ({
+  resolvesToPublicAddress: async () => endpoint.isPublic,
+}));
+
 vi.mock("@/lib/rate-limit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
   hitRateLimit: (await import("@/test/fake-rate-limit")).fakeHitRateLimit,
@@ -485,6 +492,7 @@ function providerReturns(status: number, body: unknown) {
 
 beforeEach(() => {
   resetRateLimit();
+  endpoint.isPublic = true;
   db.credentials = [];
   db.agents = [];
   db.services = [];
@@ -829,6 +837,18 @@ describe("POST /api/v1/invoke", () => {
       expect(db.invocations[0].failure_reason).toBe("timeout");
     },
   );
+
+  it("never calls an endpoint that resolves to a private address, and refunds the hold", async () => {
+    endpoint.isPublic = false;
+
+    const res = await invoke();
+    expect(res.status).toBe(502);
+    expect((await res.json()).error.code).toBe("provider_error");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(db.invocations[0].failure_reason).toBe("provider_error");
+    expect(rpcNames()).toContain("fail_invocation_credits");
+    expect(db.balances[CONSUMER]).toBe(1_000);
+  });
 
   it("records provider_error on a network failure", async () => {
     fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
