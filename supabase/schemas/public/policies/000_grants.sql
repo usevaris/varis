@@ -26,10 +26,10 @@ grant execute on function
   public.create_device_authorisation(text) to service_role;
 
 revoke execute on function public.publish_service(
-  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text
+  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text, text
 ) from anon, authenticated;
 grant execute on function public.publish_service(
-  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text
+  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text, text
 ) to service_role;
 -- R2: see the matching block in configs/001_function_grants.sql.
 revoke execute on function public.handle_new_user() from anon, authenticated;

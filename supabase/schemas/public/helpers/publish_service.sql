@@ -11,6 +11,10 @@
 -- member leaves the original publisher in place; a future versions table
 -- records who published each version.
 --
+-- arg_instructions is optional, and declarative like everything else: null
+-- or blank stores null, removing any instructions already there. It is last
+-- so existing callers keep working.
+--
 -- arg_method defaults to GET, matching the column. Publishing is declarative,
 -- so omitting it on a republish sets GET even if the service was POST. The
 -- flat-input rule for GET is checked by the caller before this runs.
@@ -40,7 +44,8 @@ create function public.publish_service(
   arg_price_cents integer,
   arg_version text default '1.0.0',
   arg_status text default 'published',
-  arg_method text default 'GET'
+  arg_method text default 'GET',
+  arg_instructions text default null
 )
 returns table (service_id text, created boolean, unchanged boolean)
 language plpgsql
@@ -54,6 +59,7 @@ declare
   let_content_hash text;
   let_existing_hash text;
   let_description text;
+  let_instructions text;
   let_categories text[];
  let_price_credits integer := arg_price_cents * 100;
 begin
@@ -75,6 +81,8 @@ begin
   end if;
 
   let_description := coalesce(arg_description, '');
+  -- Blank means none. The column never holds a blank string.
+  let_instructions := nullif(trim(arg_instructions), '');
 
   -- Sort the slugs so ['media','finance'] and ['finance','media'] hash the
   -- same. Without this, reordering a list in varis.json reads as a change.
@@ -96,7 +104,8 @@ begin
     arg_version,
     arg_status,
     let_categories,
-    arg_method
+    arg_method,
+    let_instructions
   );
  
 
@@ -112,13 +121,13 @@ begin
   end if;
 
   insert into public.services (
-    owner_id, created_by_user_id, slug, name, description, service_type,
-    input_schema, output_schema, endpoint_url, method, price_credits, version,
-    status, content_hash, published_at
+    owner_id, created_by_user_id, slug, name, description, instructions,
+    service_type, input_schema, output_schema, endpoint_url, method,
+    price_credits, version, status, content_hash, published_at
   )
   values (
     arg_owner_id, arg_created_by_user_id, arg_slug, trim(arg_name),
-    let_description, arg_service_type,
+    let_description, let_instructions, arg_service_type,
     arg_input_schema, arg_output_schema, arg_endpoint_url, arg_method,
     let_price_credits, arg_version, arg_status,
     let_content_hash, now()
@@ -126,6 +135,7 @@ begin
   on conflict (owner_id, slug) do update set
     name = excluded.name,
     description = excluded.description,
+    instructions = excluded.instructions,
     service_type = excluded.service_type,
     input_schema = excluded.input_schema,
     output_schema = excluded.output_schema,

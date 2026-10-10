@@ -24,6 +24,11 @@ create table public.services (
   slug text not null,
   name text not null,
   description text not null default '',
+  -- How an agent should use the service, when the input alone doesn't say:
+  -- another service to call first, or where a value comes from. Agents read
+  -- it in discovery. Null when the provider gave none; never blank, so there
+  -- is one way to say "none" (services_instructions_valid).
+  instructions text,
   -- What shape of thing this is, as opposed to what domain it is about.
   -- Categories answer the domain question and live in their own junction table.
   -- A market data feed is service_type 'data' with categories finance, media,
@@ -102,6 +107,11 @@ create table public.services (
     check (position('?' in endpoint_url) = 0 and position('#' in endpoint_url) = 0),
   constraint services_method_valid
     check (method in ('GET', 'POST')),
+  constraint services_instructions_valid
+    check (
+      instructions is null
+      or (instructions ~ '\S' and char_length(instructions) <= 2000)
+    ),
   constraint services_slug_format
     check (slug ~ '^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$')
 );

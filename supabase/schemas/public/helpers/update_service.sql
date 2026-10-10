@@ -8,6 +8,10 @@
 -- is not null. If a nullable column is ever added, this convention stops
 -- working for it and that column needs a separate presence flag.
 --
+-- instructions is that nullable column, and it uses the blank string as its
+-- flag: null means "not supplied", and '' means "remove them". The API maps
+-- a JSON null to ''.
+--
 -- Separate from publish_service because the two key on different things.
 -- publish_service upserts by slug, which is what a CLI running against a
 -- codebase needs. This one targets an id, which is what a dashboard edit and a
@@ -29,7 +33,8 @@ create or replace function public.update_service (
   arg_price_cents integer default null,
   arg_version text default null,
   arg_status text default null,
-  arg_method text default null
+  arg_method text default null,
+  arg_instructions text default null
 )
 returns table (service_id text, unchanged boolean)
 language plpgsql
@@ -41,6 +46,7 @@ declare
   let_existing public.services;
   let_categories text[];
   let_price_credits integer;
+  let_instructions text;
   let_content_hash text;
 begin
   -- Ownership is checked in two steps on purpose. A service that does not
@@ -88,6 +94,11 @@ begin
     else arg_price_cents * 100
   end;
 
+  let_instructions := case
+    when arg_instructions is null then let_existing.instructions
+    else nullif(trim(arg_instructions), '')
+  end;
+
   -- Hash the MERGED definition, not the supplied fields. A PATCH that sets a
   -- field back to its current value has to come out unchanged.
   let_content_hash := private.service_content_hash(
@@ -101,7 +112,8 @@ begin
     coalesce(arg_version, let_existing.version),
     coalesce(arg_status, let_existing.status),
     let_categories,
-    coalesce(arg_method, let_existing.method)
+    coalesce(arg_method, let_existing.method),
+    let_instructions
   );
 
   if let_existing.content_hash = let_content_hash then
@@ -113,6 +125,7 @@ begin
   set
     name = trim(coalesce(arg_name, s.name)),
     description = coalesce(arg_description, s.description),
+    instructions = let_instructions,
     service_type = coalesce(arg_service_type, s.service_type),
     input_schema = coalesce(arg_input_schema, s.input_schema),
     output_schema = coalesce(arg_output_schema, s.output_schema),
@@ -142,8 +155,8 @@ begin
 end;
 $$;
 
-revoke all on function public.update_service (text, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text) from public, anon, authenticated;
-grant execute on function public.update_service (text, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text) to service_role;
+revoke all on function public.update_service (text, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.update_service (text, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text, text) to service_role;
 
 comment on function public.update_service is
   'Partial update of one service by id, for its own owner. Null arguments mean "not supplied". No-ops when the merged content hash matches.';

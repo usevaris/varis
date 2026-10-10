@@ -26,11 +26,11 @@ grant execute on function public.create_agent(text, text, uuid, integer, integer
   to service_role;
 
 revoke all on function public.publish_service(
-  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text
+  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text, text
 ) from public;
 
 grant execute on function public.publish_service(
-  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text
+  text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text, text
 ) to service_role;
 
 revoke all on function public.create_device_authorisation(text) from public;

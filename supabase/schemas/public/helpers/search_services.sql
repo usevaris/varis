@@ -6,6 +6,9 @@
 -- cursor comparison are both awkward to express through the client, and
 -- because the ranking rules are worth having in one readable place.
 --
+-- instructions are returned because agents choose and call services from
+-- this result: they may name another service to call first.
+--
 -- endpoint_url is deliberately absent from the return type. Discovery tells a
 -- caller what a service does and what it costs, never where it lives. Routing
 -- is the gateway's job.
@@ -25,6 +28,7 @@ returns table (
   slug text,
   name text,
   description text,
+  instructions text,
   service_type text,
   price_credits integer,
   version text,
@@ -69,6 +73,7 @@ begin
     s.slug,
     s.name,
     s.description,
+    s.instructions,
     s.service_type,
     s.price_credits,
     s.version,
