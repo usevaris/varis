@@ -10,16 +10,28 @@
 -- epoch: with a 60-second window, 12:00:00 to 12:00:59 is one window.
 
 begin;
-select plan(15);
+select plan(17);
 
 -- Counting to the limit ---------------------------------------------------------
 
+-- One call per statement: a lateral call that doesn't reference its outer row
+-- runs once, not once per row.
 select is(
-  (select array_agg(r.allowed order by n)
-   from generate_series(1, 3) as n,
-   lateral private.hit_rate_limit_at('test:a', 3, 60, '2026-10-10 12:00:05+00') as r),
-  array[true, true, true],
-  'hits up to the limit are allowed'
+  (select r.allowed from private.hit_rate_limit_at('test:a', 3, 60, '2026-10-10 12:00:05+00') as r),
+  true,
+  'the first hit is allowed'
+);
+
+select is(
+  (select r.allowed from private.hit_rate_limit_at('test:a', 3, 60, '2026-10-10 12:00:05+00') as r),
+  true,
+  'the second hit is allowed'
+);
+
+select is(
+  (select r.allowed from private.hit_rate_limit_at('test:a', 3, 60, '2026-10-10 12:00:05+00') as r),
+  true,
+  'the hit at the limit is allowed'
 );
 
 select is(
