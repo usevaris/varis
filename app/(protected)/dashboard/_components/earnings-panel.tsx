@@ -113,6 +113,7 @@ function EarningsContent({ enabled }: { enabled: boolean }) {
                 <Image
                   width={32}
                   height={16}
+                  className="dark:invert"
                   alt="Powered by Stripe"
                   src="/brands/stripe.svg"
                 />
