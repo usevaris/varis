@@ -17,8 +17,8 @@
 -- The rows themselves live in hand-written migrations, because schema diff
 -- never captures insert, update, or delete.
 --
--- The list's source of truth is ServiceCategory in the SDK and in
--- openapi.yaml, in varis-ts. varis build type-checks every service's
+-- The list's source of truth is ServiceCategory in the SDK, mirrored in
+-- openapi.yaml in usevaris/docs. varis build type-checks every service's
 -- categories against that list, so a slug missing here would build cleanly
 -- and then fail at publish. Add to both together.
 --
