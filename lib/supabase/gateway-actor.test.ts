@@ -8,6 +8,8 @@ type Row = Record<string, unknown>;
 const db = vi.hoisted(() => ({
   deviceTokens: [] as Row[],
   members: [] as Row[],
+  credentials: [] as Row[],
+  lookups: [] as string[],
   updates: [] as { table: string; values: Row; filters: [string, unknown][] }[],
   afterCallbacks: [] as (() => unknown)[],
 }));
@@ -16,10 +18,13 @@ function table(name: string) {
   const filters: [string, unknown][] = [];
   let pendingUpdate: Row | null = null;
 
+  const source = name === "device_tokens"
+    ? db.deviceTokens
+    : name === "agent_credentials"
+    ? db.credentials
+    : db.members;
   const rows = () =>
-    (name === "device_tokens" ? db.deviceTokens : db.members).filter((row) =>
-      filters.every(([col, val]) => row[col] === val)
-    );
+    source.filter((row) => filters.every(([col, val]) => row[col] === val));
 
   const chain: Record<string, unknown> = {
     select: () => chain,
@@ -35,7 +40,10 @@ function table(name: string) {
       pendingUpdate = values;
       return chain;
     },
-    maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
+    maybeSingle: async () => {
+      db.lookups.push(name);
+      return { data: rows()[0] ?? null, error: null };
+    },
     then: (resolve: (v: unknown) => unknown) => {
       if (pendingUpdate) {
         db.updates.push({ table: name, values: pendingUpdate, filters });
@@ -57,6 +65,7 @@ vi.mock("next/server", () => ({
 import {
   PERMISSIONS,
   requireAgent,
+  resolveAgentOrDeveloper,
   requireDeveloperWithMembership,
   requireStandaloneDeveloper,
 } from "@/lib/supabase/gateway-actor";
@@ -101,7 +110,24 @@ beforeEach(() => {
   db.members = [{ user_id: USER_ID, owner_id: OWNER_ID, role: "admin" }];
   db.updates = [];
   db.afterCallbacks = [];
+  db.credentials = [oauthCredential()];
+  db.lookups = [];
 });
+
+const OAUTH_TOKEN = "var_oat_" + "o".repeat(40);
+const AGENT = { id: "var_agnt_aaaaaaaaaaaaaa", owner_id: OWNER_ID, revoked_at: null };
+
+function oauthCredential(overrides: Row = {}) {
+  return {
+    id: "var_cred_aaaaaaaaaaaaaa",
+    credential_type: "oauth",
+    secret_hash: hash(OAUTH_TOKEN),
+    revoked_at: null,
+    expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    agents: AGENT,
+    ...overrides,
+  };
+}
 
 describe("requireDeveloperWithMembership with a device token", () => {
   it("resolves a valid token to the user and owner", async () => {
@@ -269,5 +295,64 @@ describe("requireStandaloneDeveloper", () => {
         headers({ token: "eyJhbGci.eyJzdWIi.c2lnbmF0dXJl" }),
       ),
     ).toMatchObject({ ok: false, status: 401, code: "invalid_credential" });
+  });
+});
+
+describe("OAuth access tokens", () => {
+  const bearer = (token: string) => headers({ token, owner: null });
+
+  it("work on the MCP server, which passes allowOAuth", async () => {
+    expect(await requireAgent(bearer(OAUTH_TOKEN), { allowOAuth: true })).toEqual({
+      ok: true,
+      actor: {
+        kind: "agent",
+        agentId: AGENT.id,
+        ownerId: OWNER_ID,
+        credentialId: "var_cred_aaaaaaaaaaaaaa",
+      },
+    });
+  });
+
+  it("are refused on the REST gateway with 403, before any lookup", async () => {
+    expect(await requireAgent(bearer(OAUTH_TOKEN))).toMatchObject({
+      ok: false,
+      status: 403,
+      code: "wrong_credential_type",
+    });
+    expect(db.lookups).toEqual([]);
+  });
+
+  it("are refused on discovery", async () => {
+    expect(await resolveAgentOrDeveloper(bearer(OAUTH_TOKEN))).toMatchObject({
+      ok: false,
+      status: 403,
+    });
+  });
+
+  it("answer 401 once expired", async () => {
+    db.credentials = [oauthCredential({ expires_at: new Date(Date.now() - 1000).toISOString() })];
+    expect(await requireAgent(bearer(OAUTH_TOKEN), { allowOAuth: true })).toMatchObject({
+      ok: false,
+      status: 401,
+      code: "credential_expired",
+    });
+  });
+
+  it("answer 401 once their agent is revoked", async () => {
+    db.credentials = [oauthCredential({ agents: { ...AGENT, revoked_at: new Date().toISOString() } })];
+    expect(await requireAgent(bearer(OAUTH_TOKEN), { allowOAuth: true })).toMatchObject({
+      ok: false,
+      status: 401,
+      code: "agent_revoked",
+    });
+  });
+
+  it("must resolve to an oauth row, not a key", async () => {
+    db.credentials = [oauthCredential({ credential_type: "key" })];
+    expect(await requireAgent(bearer(OAUTH_TOKEN), { allowOAuth: true })).toMatchObject({
+      ok: false,
+      status: 401,
+      code: "invalid_credential",
+    });
   });
 });

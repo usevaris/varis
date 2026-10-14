@@ -32,6 +32,8 @@ import {
   CONSUMER,
   db,
   DEVICE_TOKEN,
+  EXPIRED_OAUTH_TOKEN,
+  OAUTH_TOKEN,
   PRICE,
   resetDb,
   REVOKED_AGENT_KEY,
@@ -40,6 +42,7 @@ import {
 import { clearValidatorCache } from "@/lib/gateway/validators";
 import { POST } from "./route";
 import { rateLimit, resetRateLimit } from "@/test/fake-rate-limit";
+import { MCP_RESOURCE_METADATA_URL } from "@/lib/constants";
 
 const fetchMock = vi.fn();
 
@@ -86,6 +89,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, "info").mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -109,12 +113,34 @@ describe("POST /api/v1/mcp", () => {
       ["a device token", DEVICE_TOKEN],
       ["a revoked agent key", REVOKED_AGENT_KEY],
       ["an unknown token", "var_ak_" + "z".repeat(40)],
+      ["an expired OAuth token", EXPIRED_OAUTH_TOKEN],
     ])("returns 401 for %s", async (_label, token) => {
       const response = await rpc("tools/list", {}, token);
 
       expect(response.status).toBe(401);
       const body = await response.json();
       expect(body.error.code).toBe("unauthorized");
+    });
+
+    it("challenges a request with no token to start OAuth", async () => {
+      const response = await rpc("tools/list", {}, null);
+
+      expect(response.headers.get("WWW-Authenticate")).toBe(
+        `Bearer resource_metadata="${MCP_RESOURCE_METADATA_URL}"`,
+      );
+    });
+
+    it("adds invalid_token when a token was sent and failed", async () => {
+      const response = await rpc("tools/list", {}, EXPIRED_OAUTH_TOKEN);
+
+      expect(response.headers.get("WWW-Authenticate")).toBe(
+        `Bearer resource_metadata="${MCP_RESOURCE_METADATA_URL}", error="invalid_token"`,
+      );
+    });
+
+    it("accepts an OAuth access token", async () => {
+      const result = await resultOf(await rpc("tools/list", {}, OAUTH_TOKEN));
+      expect(result.tools).toHaveLength(2);
     });
   });
 
