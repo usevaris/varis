@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { getLogo } from "@/lib/brand";
 
 export default function MarketingLayout({ children }: LayoutProps<"/">) {
   return (
@@ -15,11 +15,8 @@ function NavBar() {
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-bg/80 backdrop-blur-md">
       <nav className="mx-auto flex w-full max-w-[1280px] items-center justify-between border-x border-line px-6 py-3.5 sm:px-5">
-        <Link
-          href="/"
-          className="flex text-3xl font-bold tracking-tighter leading-snug items-center"
-        >
-          varis
+        <Link href="/" className="flex items-center" aria-label="Varis home">
+          {getLogo("lg")}
         </Link>
         <a
           href="#waitlist"
@@ -37,9 +34,7 @@ function SiteFooter() {
     <footer>
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 border-x border-line px-6 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="flex items-center gap-6">
-          <span className="text-2xl font-bold tracking-tighter leading-snug">
-            varis
-          </span>
+          {getLogo("md")}
 
           <span className="font-mono mt-1 text-[11px] leading-snug tracking-[0.12em] text-fg/40 uppercase">
             Sell to agents, everywhere

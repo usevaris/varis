@@ -6,7 +6,7 @@ import { readFundingPage } from "@/lib/payments/top-up";
 import { hitRateLimit, ipSubject } from "@/lib/rate-limit";
 import { headers } from "next/headers";
 import { FundForm } from "./_components/fund-form";
-import Image from "next/image";
+import { getLogo } from "@/lib/brand";
 
 // /fund/<token>: where an agent's funding link lands.
 //
@@ -115,13 +115,7 @@ export default async function FundPage({
 function Shell({ children }: { children: ReactNode }) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-bg px-4 py-16">
-      <Image
-        className="mb-10 dark:invert"
-        height={40}
-        width={40}
-        alt="Varis logo"
-        src="/varis_icon.svg"
-      />
+      <div className="mb-10">{getLogo("lg")}</div>
       <div className="relative isolate w-full max-w-md">
         <div aria-hidden="true" className="modal-aurora" />
         <div className="spectrum-border w-full rounded-3xl bg-bg px-8 pt-8 pb-8 shadow-xl sm:px-10">
