@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Modal } from "@/app/_shared/components/modal";
 import { CopyableText, MetadataItem } from "@/app/_shared/components/metadata-item";
 import type { AgentCredentialRow } from "@/lib/queries/agent";
+import { formatClientHost } from "@/lib/format";
 
 export interface AgentMetadataDetail {
   id: string;
@@ -59,7 +60,17 @@ export function AgentMetadata({
       <MetadataItem label="Added by">{addedByName}</MetadataItem>
       <MetadataItem label="Categories">{categoryText}</MetadataItem>
       <MetadataItem label="Client">
-        {agent.clientName ?? "—"}
+        {agent.clientId
+          ? (
+            <div className="flex flex-col">
+              <span>
+                {agent.clientName ?? "Unnamed client"}{" "}
+                <span className="text-fg/60">({formatClientHost(agent.clientId)})</span>
+              </span>
+              <span className="text-xs text-fg/60">Connected through OAuth</span>
+            </div>
+          )
+          : "—"}
       </MetadataItem>
       <MetadataItem label="Client ID">
         {agent.clientId ? <CopyableText value={agent.clientId} /> : "—"}
