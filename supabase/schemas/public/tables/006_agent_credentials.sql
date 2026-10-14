@@ -18,7 +18,8 @@ create table agent_credentials (
   agent_id text not null references agents (id) on delete cascade,
 
   -- 'key'   minted in the dashboard, no expiry, for headless and custom agents
-  -- 'oauth' issued by the consent screen, weekend 7
+  -- 'oauth' an access token, issued by the token endpoint for one
+  --         oauth_grants row
   credential_type text not null
     constraint agent_credentials_type_valid check (credential_type in ('key', 'oauth')),
 
@@ -44,6 +45,14 @@ create table agent_credentials (
     credential_type = 'oauth' or expires_at is null
   ),
 
+  -- The approval an OAuth access token was issued under, so revoking the
+  -- grant revokes its tokens. The foreign key is added in
+  -- 016_oauth_grants.sql, which creates the table it points at.
+  grant_id text,
+  constraint agent_credentials_grant_shape check (
+    (credential_type = 'oauth') = (grant_id is not null)
+  ),
+
   revoked_at timestamptz,
 
   -- Written by the gateway. Useful for spotting credentials nobody uses, which
@@ -54,6 +63,9 @@ create table agent_credentials (
 );
 
 create index agent_credentials_agent_id_idx on agent_credentials (agent_id);
+
+create index agent_credentials_grant_id_idx on agent_credentials (grant_id)
+  where grant_id is not null;
 
 comment on table agent_credentials is
   'Bearer tokens resolving to an agent. Both API keys and OAuth tokens live here.';

@@ -50,6 +50,25 @@ revoke all on function public.hit_rate_limit(text, integer, integer) from public
 
 grant execute on function public.hit_rate_limit(text, integer, integer) to service_role;
 
+revoke all on function public.approve_oauth_grant(
+  uuid, text, text, text, text, text, text, integer, integer
+) from public;
+
+grant execute on function public.approve_oauth_grant(
+  uuid, text, text, text, text, text, text, integer, integer
+) to service_role;
+
+revoke all on function public.exchange_oauth_code(text, text, text, text, text) from public;
+
+grant execute on function public.exchange_oauth_code(text, text, text, text, text) to service_role;
+
+revoke all on function public.rotate_oauth_refresh_token(text, text, text) from public;
+
+grant execute on function public.rotate_oauth_refresh_token(text, text, text) to service_role;
+
+revoke all on function private.revoke_oauth_grant(text) from public;
+revoke all on function private.issue_oauth_tokens(text) from public;
+
 revoke all on function private.hit_rate_limit_at(text, integer, integer, timestamptz)
   from public;
 
