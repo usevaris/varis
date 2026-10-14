@@ -1,9 +1,9 @@
 import Link from "next/link";
 import Image from "next/image";
 
-// Focused pages that grant access: the CLI's device approval now, and the
-// agent consent screen at /authorisation/agent in weekend 7. No sidebar, so
-// the one decision on the page is the only thing on it.
+// Focused pages that grant access: the CLI's device approval, and the agent
+// consent screen at /authorisation/agent. No sidebar, so the one decision on
+// the page is the only thing on it. next.config.ts forbids framing both.
 export default function AuthorisationLayout(
   { children }: { children: React.ReactNode },
 ) {

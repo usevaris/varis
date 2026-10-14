@@ -52,7 +52,8 @@ export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
   // Remember where they were going, query included, so the CLI's approval
-  // link survives the trip through sign-in with its ?code= intact.
+  // link survives the trip through sign-in with its ?code= intact, and the
+  // agent consent screen with its signed ?request=.
   if (!user && !isPublicRoute(pathname)) {
     const signIn = new URL("/sign-in", request.url);
     signIn.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
