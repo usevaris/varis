@@ -1,4 +1,5 @@
 import { serverClient } from "@/lib/supabase/server";
+import { formatFullName } from "@/lib/format";
 
 /**
  * Who is about to grant access: name, email, and avatar, top right. Someone
@@ -22,7 +23,7 @@ export async function SignedInAccount() {
     }>();
 
   const email = profile?.email ?? user.email ?? "";
-  const name = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ");
+  const name = formatFullName(profile?.first_name, profile?.last_name);
   const initial = (name || email).charAt(0).toUpperCase() || "?";
 
   return (

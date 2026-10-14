@@ -6,7 +6,7 @@ import {
 } from "@/app/_shared/components/data-table";
 import type { AgentListRow } from "@/lib/queries/agent";
 import { Check, X } from "lucide-react";
-import { formatClientHost } from "@/lib/format";
+import { formatClientHost, formatFullName } from "@/lib/format";
 
 export type AgentRow = AgentListRow;
 
@@ -49,9 +49,9 @@ const columns: DataTableColumn<AgentRow>[] = [
     align: "left",
     render: (agent) => (
       <p className="text-sm text-fg">
-        {agent.users === null
-          ? "Unknown"
-          : `${agent.users.first_name} ${agent.users.last_name}`}
+        {(agent.users &&
+          formatFullName(agent.users.first_name, agent.users.last_name)) ||
+          "Unknown"}
       </p>
     ),
   },

@@ -5,6 +5,7 @@ import { Modal } from "@/app/_shared/components/modal";
 import { CopyableText, MetadataItem } from "@/app/_shared/components/metadata-item";
 import type { AgentCredentialRow } from "@/lib/queries/agent";
 import { formatClientHost } from "@/lib/format";
+import { formatFullName } from "@/lib/format";
 
 export interface AgentMetadataDetail {
   id: string;
@@ -12,7 +13,7 @@ export interface AgentMetadataDetail {
   clientId: string | null;
   dailyCreditLimit: number | null;
   perCallCreditLimit: number | null;
-  addedBy: { first_name: string; last_name: string } | null;
+  addedBy: { first_name: string | null; last_name: string | null } | null;
   categoryScope: "all" | "listed";
   categoryLabels: string[];
   revokedAt: string | null;
@@ -41,9 +42,9 @@ export function AgentMetadata({
   const [credentialsOpen, setCredentialsOpen] = useState(false);
   const mostRecent = credentials[0];
 
-  const addedByName = agent.addedBy
-    ? `${agent.addedBy.first_name} ${agent.addedBy.last_name}`
-    : "Unknown";
+  const addedByName = (agent.addedBy &&
+    formatFullName(agent.addedBy.first_name, agent.addedBy.last_name)) ||
+    "Unknown";
 
   const categoryText = agent.categoryScope === "all"
     ? "All categories"

@@ -8,6 +8,7 @@ import type { ServiceCategory } from "@/lib/queries/agent";
 import { profileQuery } from "@/lib/queries/identity";
 import type { ServiceDetail, ServicePublisher } from "@/lib/queries/services";
 import { toTitleCase } from "./create-service-modal";
+import { formatFullName } from "@/lib/format";
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleDateString(undefined, {
@@ -32,10 +33,8 @@ const STATUS_LABELS: Record<ServiceDetail["status"], string> = {
 /** Full name, else email. Null when RLS hid the row: a teammate's. */
 function publisherLabel(publisher: ServicePublisher | null): string {
   if (!publisher) return "Another member";
-  const name = [publisher.first_name, publisher.last_name]
-    .filter(Boolean)
-    .join(" ");
-  return name || publisher.email;
+  return formatFullName(publisher.first_name, publisher.last_name) ||
+    publisher.email;
 }
 
 export function ServiceMetadata({

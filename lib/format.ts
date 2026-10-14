@@ -20,3 +20,18 @@ export function formatClientHost(clientId: string): string {
     return clientId;
   }
 }
+
+/**
+ * A person's name for display: first and last joined by a space, skipping
+ * either when missing or blank. "" when both are, so each caller picks its
+ * own fallback, such as the email address. Never prints null or undefined.
+ */
+export function formatFullName(
+  firstName: string | null | undefined,
+  lastName: string | null | undefined,
+): string {
+  return [firstName, lastName]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(" ");
+}

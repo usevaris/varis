@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { formatFullName } from "@/lib/format";
 
 const RENAME_DEBOUNCE_MS = 500;
 
@@ -219,14 +220,9 @@ function UserCard({
   profile: Profile | undefined;
   onOpenProfile: () => void;
 }) {
-  const fullName =
-    [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") ||
-    "Your account";
-  const initial = (
-    profile?.first_name?.charAt(0) ??
-      profile?.last_name?.charAt(0) ??
-      "?"
-  ).toUpperCase();
+  const name = formatFullName(profile?.first_name, profile?.last_name);
+  const fullName = name || "Your account";
+  const initial = (name.charAt(0) || "?").toUpperCase();
 
   return (
     <button
