@@ -2,6 +2,7 @@
 
 import { Button } from "@/app/_shared/components/button";
 import { TextField } from "@/app/_shared/components/inputs";
+import { AuthDivider, GitHubButton } from "../_components/github-button";
 import { SwitchLink } from "../_components/switch-link";
 import { VerifyEmailStep } from "../_components/verify-email-step";
 import type { SubmitEvent } from "react";
@@ -39,7 +40,11 @@ export default function SignUp() {
       <h1 className="text-2xl font-semibold text-center text-fg">
         Create an account
       </h1>
-      <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-4">
+      <div className="mt-8">
+        <GitHubButton />
+      </div>
+      <AuthDivider />
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="flex items-center gap-2">
           <TextField
             label="First name"

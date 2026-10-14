@@ -7,7 +7,8 @@ const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 
 // Routes reachable without a session. Everything else (including any new
 // route added under app/(protected)) requires one.
-const PUBLIC_ROUTES = ["/", "/sign-in", "/sign-up"];
+// /auth/callback is where GitHub sign-in lands, before any session exists.
+const PUBLIC_ROUTES = ["/", "/sign-in", "/sign-up", "/auth/callback"];
 
 // Route prefixes reachable without a session. /fund/<token> is the funding
 // link an agent hands its human, who is usually signed out; the token is the
