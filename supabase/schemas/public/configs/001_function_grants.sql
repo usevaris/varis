@@ -103,3 +103,8 @@ revoke all on function public.is_member(text, uuid) from public;
 -- anon, so anon never needs them.
 revoke all on function public.is_member(text) from public;
 revoke all on function public.is_agent_member(text) from public;
+
+revoke all on function public.record_signup_utm(uuid, text, text, text) from public;
+
+grant execute on function public.record_signup_utm(uuid, text, text, text)
+  to service_role;

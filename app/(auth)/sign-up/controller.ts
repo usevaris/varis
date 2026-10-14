@@ -3,6 +3,7 @@ import { Validator } from "@/app/_shared/components/inputs";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { DEFAULT_SIGNED_IN_PATH, safeNextPath } from "@/lib/auth/next-path";
+import { utmCookieValue, utmFromCookie } from "@/lib/attribution";
 
 export default function SignUpController() {
   const router = useRouter();
@@ -43,11 +44,14 @@ export default function SignUpController() {
     clearError();
     setLoading(true);
 
+    // The first marketing touch, which handle_new_user stores once.
+    const utm = utmFromCookie(utmCookieValue(document.cookie));
+
     const supabase = browserClient();
     const { data, error: authError } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { first_name: fn, last_name: ln } },
+      options: { data: { first_name: fn, last_name: ln, ...utm } },
     });
 
     setLoading(false);

@@ -15,8 +15,8 @@ const FIVE_MINUTES = 5 * 60 * 1000;
 export type CategoryScope = "all" | "listed";
 
 interface AgentUser {
-  first_name: string;
-  last_name: string;
+  first_name: string | null;
+  last_name: string | null;
 }
 
 export interface AgentCredentialRow {
