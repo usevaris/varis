@@ -13,7 +13,12 @@
 -- writes an identical row each time.
 --
 -- Deliberately does not touch created_at or id. Those come from signup and
--- never change.
+-- never change. Nor the signup_utm_ columns: the metadata is user-editable,
+-- so handle_new_user reads those once.
+--
+-- Names go through private.user_names, the same split as signup. GitHub
+-- rewrites the metadata on every sign-in, so reading first_name alone here
+-- would null a GitHub user's name the second time they signed in.
 
 create function public.handle_user_updated()
 returns trigger
@@ -21,12 +26,19 @@ language plpgsql
 security definer
 set search_path = public, auth
 as $$
+declare
+  let_first_name text;
+  let_last_name text;
 begin
+  select n.first_name, n.last_name
+  into let_first_name, let_last_name
+  from private.user_names(new.raw_user_meta_data) n;
+
   update public.users
   set
     email = new.email,
-    first_name = nullif(trim(new.raw_user_meta_data ->> 'first_name'), ''),
-    last_name = nullif(trim(new.raw_user_meta_data ->> 'last_name'), '')
+    first_name = let_first_name,
+    last_name = let_last_name
   where id = new.id;
 
   return new;

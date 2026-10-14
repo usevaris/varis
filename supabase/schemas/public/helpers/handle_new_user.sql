@@ -23,9 +23,13 @@
 -- part produces 'G Okafor99s workspace' often enough to be embarrassing, and
 -- the dashboard lets them rename it in one field.
 --
--- Name metadata is best effort. An email signup carries none, an OAuth signup
--- carries whatever the provider sends under varying keys. Both nulls are a
--- valid outcome.
+-- Name metadata is best effort. An email signup carries first_name and
+-- last_name; a GitHub signup carries a full name, which private.user_names
+-- splits. Both nulls are a valid outcome.
+--
+-- The utm_ metadata is the first marketing touch, put there by the sign-up
+-- form from the varis_utm cookie. The metadata is user-editable, so it is read
+-- here once and never again: handle_user_updated does not mirror it.
 --
 -- If this function is wrong, every account created afterward is broken. That is
 -- why the test ships alongside it.
@@ -38,21 +42,38 @@ set search_path = public, auth
 as $$
 declare
   let_owner_id text;
+  let_first_name text;
+  let_last_name text;
   -- $2.00. One credit is $0.0001. Every granted credit spent on a paid service
   -- becomes a real provider payout, so this number is a liability per signup,
   -- not just a promotion.
   let_signup_grant_credits constant integer := 50000;
 begin
+  select n.first_name, n.last_name
+  into let_first_name, let_last_name
+  from private.user_names(new.raw_user_meta_data) n;
+
   insert into public.owners (name)
   values ('Untitled Workspace')
   returning id into let_owner_id;
 
-  insert into public.users (id, email, first_name, last_name)
+  insert into public.users (
+    id,
+    email,
+    first_name,
+    last_name,
+    signup_utm_source,
+    signup_utm_medium,
+    signup_utm_campaign
+  )
   values (
     new.id,
     new.email,
-    nullif(trim(new.raw_user_meta_data ->> 'first_name'), ''),
-    nullif(trim(new.raw_user_meta_data ->> 'last_name'), '')
+    let_first_name,
+    let_last_name,
+    private.clean_signup_utm(new.raw_user_meta_data ->> 'utm_source'),
+    private.clean_signup_utm(new.raw_user_meta_data ->> 'utm_medium'),
+    private.clean_signup_utm(new.raw_user_meta_data ->> 'utm_campaign')
   );
 
   -- Must precede the grant: grant_signup_credits checks every owner this user
