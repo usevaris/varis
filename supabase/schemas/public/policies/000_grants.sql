@@ -31,6 +31,25 @@ revoke execute on function public.publish_service(
 grant execute on function public.publish_service(
   text, uuid, text, text, text, text, text[], jsonb, jsonb, text, integer, text, text, text, text
 ) to service_role;
+revoke execute on function public.approve_oauth_grant(
+  uuid, text, text, text, text, text, text, integer, integer
+)
+  from anon, authenticated;
+grant execute on function public.approve_oauth_grant(
+  uuid, text, text, text, text, text, text, integer, integer
+)
+  to service_role;
+
+revoke execute on function public.exchange_oauth_code(text, text, text, text, text)
+  from anon, authenticated;
+grant execute on function public.exchange_oauth_code(text, text, text, text, text)
+  to service_role;
+
+revoke execute on function public.rotate_oauth_refresh_token(text, text, text)
+  from anon, authenticated;
+grant execute on function public.rotate_oauth_refresh_token(text, text, text)
+  to service_role;
+
 -- R2: see the matching block in configs/001_function_grants.sql.
 revoke execute on function public.handle_new_user() from anon, authenticated;
 revoke execute on function public.handle_user_updated() from anon, authenticated;

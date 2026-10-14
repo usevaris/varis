@@ -2,6 +2,20 @@ import type { NextConfig } from "next";
 import { VARIS_API_HOST, VARIS_DOCS_ORIGIN } from "./lib/constants";
 
 const nextConfig: NextConfig = {
+  async headers() {
+    return [
+      // The pages that grant access: CLI sign-in and agent consent. A framed
+      // copy could trick a signed-in user into clicking Approve
+      // (clickjacking), so no site may frame them.
+      {
+        source: "/authorisation/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return {
       // The public API lives at api.usevaris.com/v1/..., as openapi.yaml, the

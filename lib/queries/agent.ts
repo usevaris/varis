@@ -38,6 +38,8 @@ export interface AgentListRow {
   revoked_at: string | null;
   created_at: string;
   created_by_user_id: string | null;
+  /** Set for agents connected through OAuth: the client's CIMD URL. */
+  client_id: string | null;
   agent_credentials: { display_prefix: string | null }[];
   users: AgentUser | null;
 }
@@ -97,7 +99,7 @@ async function fetchAgentsList(): Promise<AgentListRow[]> {
     .from("agents")
     .select(
       `id, name, category_scope, daily_credit_limit, per_call_credit_limit,
-       revoked_at, created_at, created_by_user_id,
+       revoked_at, created_at, created_by_user_id, client_id,
        agent_credentials ( display_prefix ),
        users ( first_name, last_name )`,
     )
@@ -113,9 +115,8 @@ async function fetchAgentDetail(agentId: string): Promise<AgentDetail> {
   const [agentResult, credentialsResult] = await Promise.all([
     supabase
       .from("agents")
-      // client_name/client_id are read straight off agents — they're moving
-      // here from agent_credentials, so this select gets ahead of that
-      // migration rather than reading them off the credential.
+      // Client identity lives on agents, not the credential: an OAuth
+      // agent's access tokens come and go every hour.
       .select(
         `id, name, client_name, client_id, category_scope, daily_credit_limit,
          per_call_credit_limit, revoked_at, created_at, created_by_user_id,

@@ -6,6 +6,7 @@ import {
 } from "@/app/_shared/components/data-table";
 import type { AgentListRow } from "@/lib/queries/agent";
 import { Check, X } from "lucide-react";
+import { formatClientHost } from "@/lib/format";
 
 export type AgentRow = AgentListRow;
 
@@ -27,11 +28,20 @@ const columns: DataTableColumn<AgentRow>[] = [
   {
     key: "key",
     header: "Key",
-    render: (agent) => (
-      <p className="text-sm text-fg">
-        {agent.agent_credentials[0]?.display_prefix ?? "no key"}…
-      </p>
-    ),
+    // An OAuth agent's credentials are hourly access tokens nobody pastes
+    // anywhere, so its prefix means nothing. Show who connected it instead.
+    render: (agent) =>
+      agent.client_id
+        ? (
+          <p className="text-sm text-fg">
+            OAuth · <span className="text-fg/60">{formatClientHost(agent.client_id)}</span>
+          </p>
+        )
+        : (
+          <p className="text-sm text-fg">
+            {agent.agent_credentials[0]?.display_prefix ?? "no key"}…
+          </p>
+        ),
   },
   {
     key: "added-by",

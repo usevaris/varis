@@ -97,3 +97,15 @@ describe("the session proxy", () => {
     expect(runsOn("/docsearch")).toBe(true);
   });
 });
+
+describe("the authorisation pages", () => {
+  it.each(["/authorisation/agent", "/authorisation/device"])(
+    "can't be framed: %s",
+    async (path) => {
+      const response = await route(`https://usevaris.com${path}?request=x`);
+
+      expect(response.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+      expect(response.headers.get("x-frame-options")).toBe("DENY");
+    },
+  );
+});

@@ -31,6 +31,42 @@ export const VARIS_APP_URL = IS_LOCAL_DEV
 export const DEVICE_VERIFICATION_URL = `${VARIS_APP_URL}/authorisation/device`;
 
 /**
+ * The API's /v1 routes. On the API host the /v1 rewrite in next.config.ts
+ * serves them; under `next dev` there is no API host, so they answer at
+ * their file path, /api/v1, on the local app.
+ */
+const API_V1_URL = IS_LOCAL_DEV
+  ? "http://localhost:3000/api/v1"
+  : `${VARIS_API_BASE_URL}/v1`;
+
+/**
+ * The OAuth authorisation server's issuer: the `iss` on every authorisation
+ * response and the base of its metadata URL. The local app under `next dev`,
+ * so Claude Code can sign in against it.
+ */
+export const OAUTH_ISSUER = IS_LOCAL_DEV
+  ? "http://localhost:3000"
+  : VARIS_API_BASE_URL;
+
+/**
+ * The MCP server, as an OAuth protected resource (RFC 8707). The URL a user
+ * pastes into their client, and the only resource an OAuth token works at.
+ */
+export const MCP_RESOURCE_URL = `${API_V1_URL}/mcp`;
+
+export const OAUTH_AUTHORIZATION_ENDPOINT = `${API_V1_URL}/oauth/authorize`;
+export const OAUTH_TOKEN_ENDPOINT = `${API_V1_URL}/oauth/token`;
+
+/**
+ * Protected resource metadata (RFC 9728): the well-known prefix, then the
+ * resource's path. The MCP server's 401 points here.
+ */
+export const MCP_RESOURCE_METADATA_URL =
+  `${OAUTH_ISSUER}/.well-known/oauth-protected-resource${
+    new URL(MCP_RESOURCE_URL).pathname
+  }`;
+
+/**
  * Where the docs app (usevaris/docs) runs. Vercel domains are hostnames, so
  * usevaris.com/docs can't point at the docs project directly: usevaris.com
  * belongs to this app, and next.config.ts forwards /docs to this origin.

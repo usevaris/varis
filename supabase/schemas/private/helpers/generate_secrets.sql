@@ -3,7 +3,7 @@
 --   var_ak_9fK2mQ4pL7xR3nT8wY6zB1cD5eF0gH2jK4mN
 --   |   |  |
 --   |   |  40 random characters
---   |   2-letter kind
+--   |   2- or 3-letter kind
 --   platform prefix
 --
 -- Kinds in use:
@@ -11,6 +11,9 @@
 --   sk  retired: the developer key, replaced by device tokens (dt)
 --   dt  device token, the CLI's user token, one per signed-in machine
 --   dc  device code, the CLI's handle on a pending varis login, single use
+--   oac  OAuth authorisation code, single use, 5 minutes
+--   oat  OAuth access token, an agent credential, 1 hour
+--   ort  OAuth refresh token, rotated on every use
 --
 -- Different prefixes because the blast radius differs. A leaked agent key costs
 -- at most one day's spend limit. A leaked device token can publish as its
@@ -39,8 +42,8 @@ declare
   let_byte integer;
   let_i integer;
 begin
-  if arg_kind !~ '^[a-z]{2}$' then
-    raise exception 'kind must be exactly 2 lowercase letters, got %', arg_kind;
+  if arg_kind !~ '^[a-z]{2,3}$' then
+    raise exception 'kind must be 2 or 3 lowercase letters, got %', arg_kind;
   end if;
 
   if arg_length < 24 then

@@ -960,6 +960,18 @@ describe("POST /api/v1/invoke", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("rejects an OAuth access token with 403 before any lookup: it works on /v1/mcp only", async () => {
+    const res = await invoke({ key: "var_oat_" + "o".repeat(40) });
+    const json = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(json.error.code).toBe("forbidden");
+    expect(json.error.message).toEqual(expect.stringContaining("MCP"));
+    expect(db.fromCalls).toHaveLength(0);
+    expect(db.rpcCalls).toHaveLength(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["revoked agent", REVOKED_AGENT_KEY],
     ["revoked credential", REVOKED_CRED_KEY],

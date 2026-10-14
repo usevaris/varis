@@ -22,6 +22,7 @@
 //   deviceToken    ip:<hmac of IP>    app/api/v1/cli/device/_lib/token.ts
 //   fundPage       ip:<hmac of IP>    app/fund/[token]/page.tsx
 //   fundCheckout   ip:<hmac of IP>    app/fund/[token]/actions.ts
+//   oauthAuthorise ip:<hmac of IP>    app/api/v1/oauth/_lib/authorise.ts
 //
 // Each subject has its own count. One busy agent or one noisy IP never uses
 // up anyone else's limit.
@@ -47,6 +48,9 @@ import { apiError } from "@/lib/api/response";
  *   leaves room for several developers behind one address.
  * - fundPage, fundCheckout: per IP. A person opens a funding link a few
  *   times and pays once or twice.
+ * - oauthAuthorise: per IP. Each request fetches a client's metadata
+ *   document, so this also caps how often Varis can be made to fetch one.
+ *   A user connects a client a few times; 30 a minute is generous.
  */
 export const RATE_LIMITS = {
   invoke: { limit: 120, windowSeconds: 60 },
@@ -55,6 +59,7 @@ export const RATE_LIMITS = {
   deviceToken: { limit: 60, windowSeconds: 60 },
   fundPage: { limit: 60, windowSeconds: 60 },
   fundCheckout: { limit: 10, windowSeconds: 600 },
+  oauthAuthorise: { limit: 30, windowSeconds: 60 },
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;

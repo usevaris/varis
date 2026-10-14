@@ -16,8 +16,9 @@
 --
 --   API key   The owner fills a dashboard form. Agent and credential are
 --             written together in one transaction.
---   OAuth     The consent screen collects limits and creates the agent and
---             token together at approval. Weekend 7.
+--   OAuth     The consent screen collects limits and creates or reuses the
+--             agent at approval (approve_oauth_grant). Tokens follow at code
+--             exchange, one oauth_grants row per approval.
 --
 -- Both end here. The gateway cannot tell them apart.
 
@@ -66,9 +67,11 @@ create table agents (
 
 create index agents_owner_id_idx on agents (owner_id);
 
+-- One active agent per OAuth client per owner. Revoked agents fall outside
+-- the index, so a user can reconnect a client after revoking its agent.
 create unique index agents_owner_client_idx
   on public.agents (owner_id, client_id)
-  where client_id is not null;
+  where client_id is not null and revoked_at is null;
 
 comment on table agents is
   'The spending profile a credential resolves to. Owner, limits, revocation.';

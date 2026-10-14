@@ -33,6 +33,8 @@ export const LIMITED_AGENT_ID = "var_agnt_00000000000002";
 export const AGENT_KEY = "var_ak_" + "a".repeat(40);
 export const REVOKED_AGENT_KEY = "var_ak_" + "b".repeat(40);
 export const DEVICE_TOKEN = "var_dt_" + "c".repeat(40);
+export const OAUTH_TOKEN = "var_oat_" + "d".repeat(40);
+export const EXPIRED_OAUTH_TOKEN = "var_oat_" + "e".repeat(40);
 export const SERVICE_ID = "var_serv_00000000000001";
 export const ENDPOINT = "https://provider.example.com/weather";
 export const PRICE = 500;
@@ -56,6 +58,22 @@ export function resetDb() {
       secret_hash: sha256(REVOKED_AGENT_KEY),
       revoked_at: "2026-09-01T00:00:00Z",
       expires_at: null,
+    },
+    {
+      id: "var_cred_00000000000003",
+      agent_id: AGENT_ID,
+      credential_type: "oauth",
+      secret_hash: sha256(OAUTH_TOKEN),
+      revoked_at: null,
+      expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+    },
+    {
+      id: "var_cred_00000000000004",
+      agent_id: AGENT_ID,
+      credential_type: "oauth",
+      secret_hash: sha256(EXPIRED_OAUTH_TOKEN),
+      revoked_at: null,
+      expires_at: "2026-09-01T00:00:00Z",
     },
   ];
   db.agents = [

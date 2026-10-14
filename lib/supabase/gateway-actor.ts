@@ -44,7 +44,9 @@ import { adminClient } from "@/lib/supabase/admin";
  * Naming: resolve... identifies the caller; require... identifies them and
  * rejects the wrong kind, so a route gets the narrow type it needs.
  *
- *   requireAgent                     agent key only: the execution gateway
+ *   requireAgent                     agent credential only: the execution
+ *                                    gateway, and with allowOAuth the MCP
+ *                                    server
  *   requireDeveloperWithMembership   device token and owner header, checked
  *                                    against members: publishing, updating
  *   requireStandaloneDeveloper       device token only, no owner: listing
@@ -54,8 +56,9 @@ import { adminClient } from "@/lib/supabase/admin";
  *
  * Every agent credential type resolves through agent_credentials and returns
  * the same AgentActor, so the gateway cannot tell an API key from an OAuth
- * token. OAuth adds a prefix to AGENT_CREDENTIAL_PREFIXES and nothing else
- * changes.
+ * token. The one difference is where an OAuth token works: it was issued for
+ * the MCP server as its resource (RFC 8707), so it is refused everywhere
+ * unless the caller passes allowOAuth, which only the MCP route does.
  */
 
 /** Mirrors the check constraint on members.role. */
@@ -113,8 +116,20 @@ export type DeveloperActorResult =
  * Token prefix to the credential_type it must resolve to. A var_ak_ token that
  * somehow matches an oauth row is rejected rather than trusted.
  */
-const AGENT_CREDENTIAL_PREFIXES: Record<string, "key"> = {
+const AGENT_CREDENTIAL_PREFIXES: Record<string, "key" | "oauth"> = {
   var_ak_: "key",
+  var_oat_: "oauth",
+};
+
+/** An OAuth access token, issued by /v1/oauth/token for the MCP server. */
+const OAUTH_ACCESS_TOKEN_PREFIX = "var_oat_";
+
+export type ResolveOptions = {
+  /**
+   * Accept OAuth access tokens. Only the MCP route passes this: the token's
+   * resource is the MCP server, and it works nowhere else.
+   */
+  allowOAuth?: boolean;
 };
 
 /** The CLI's user token, issued by `varis login`. One per signed-in machine. */
@@ -216,6 +231,7 @@ function readHeader(headers: Headers, name: string): string | null {
  */
 export async function resolveAgentOrDeveloper(
   headers: Headers,
+  options: ResolveOptions = {},
 ): Promise<ApiActorResult> {
   const token = readBearerToken(headers);
   if (!token) {
@@ -234,6 +250,15 @@ export async function resolveAgentOrDeveloper(
   const prefix = Object.keys(AGENT_CREDENTIAL_PREFIXES).find((p) =>
     token.startsWith(p)
   );
+  if (prefix === OAUTH_ACCESS_TOKEN_PREFIX && !options.allowOAuth) {
+    // Answered from the prefix, before any lookup.
+    return fail(
+      403,
+      "wrong_credential_type",
+      "OAuth access tokens work on the MCP server only. Use an agent key here.",
+    );
+  }
+
   if (prefix) {
     return resolveAgentFromKey(token, prefix);
   }
@@ -477,11 +502,13 @@ export async function requireStandaloneDeveloper(
 }
 
 /**
- * Resolves an agent key for the execution gateway. A device token here is a
- * 403: the credential may be valid, it is not permitted for this operation.
+ * Resolves an agent credential for the execution gateway. A device token here
+ * is a 403: the credential may be valid, it is not permitted for this
+ * operation. So is an OAuth access token, unless options.allowOAuth.
  */
 export async function requireAgent(
   headers: Headers,
+  options: ResolveOptions = {},
 ): Promise<AgentActorResult> {
   // Answered from the prefix, before the resolver runs, so a device token
   // costs no lookup on an endpoint it can never use.
@@ -494,7 +521,7 @@ export async function requireAgent(
     );
   }
 
-  const result = await resolveAgentOrDeveloper(headers);
+  const result = await resolveAgentOrDeveloper(headers, options);
   if (!result.ok) return result;
 
   if (result.actor.kind !== "agent") {
