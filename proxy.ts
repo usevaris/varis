@@ -1,8 +1,30 @@
 import { type NextRequest } from "next/server";
 import { updateSession } from "./lib/supabase/middleware";
+import {
+  UTM_COOKIE,
+  UTM_COOKIE_MAX_AGE,
+  utmFromSearchParams,
+} from "./lib/attribution";
 
 export async function proxy(request: NextRequest) {
-  return await updateSession(request);
+  const response = await updateSession(request);
+
+  // First touch only: a later tagged visit never replaces the stored tags.
+  // Set on redirects too, so a tagged link to a signed-in page still counts.
+  const utm = utmFromSearchParams(request.nextUrl.searchParams);
+  if (utm && !request.cookies.has(UTM_COOKIE)) {
+    response.cookies.set(UTM_COOKIE, JSON.stringify(utm), {
+      maxAge: UTM_COOKIE_MAX_AGE,
+      // Not httpOnly: the sign-up form reads it in the browser.
+      httpOnly: false,
+      // Safari refuses Secure cookies on http://localhost.
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+    });
+  }
+
+  return response;
 }
 
 // The session check runs on dashboard pages only. API requests carry their
