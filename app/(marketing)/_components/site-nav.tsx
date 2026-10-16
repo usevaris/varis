@@ -8,8 +8,8 @@ import { Container } from "./container";
 import { GitHubMark } from "./github-mark";
 
 /**
- * The website's navigation bar. A translucent material over the page; its
- * hairline appears only once something has scrolled underneath it.
+ * The website's navigation bar. A translucent material over the page that
+ * fades into the content once something has scrolled underneath it.
  */
 export function SiteNav() {
   const [scrolled, setScrolled] = useState(false);
@@ -31,21 +31,23 @@ export function SiteNav() {
           {getLogo("lg")}
         </Link>
 
-        <nav className="flex items-center gap-1 text-[14px]">
-          <NavLink href={DOCS_PATH} display="hidden sm:inline-flex">
+        <nav className="flex items-center gap-2 text-[14px]">
+          <NavLink href={DOCS_PATH} display="hidden sm:inline-flex" newTab>
             Docs
           </NavLink>
-          <NavLink href={COMMUNITY_URL} display="hidden md:inline-flex">
+          <NavLink href={COMMUNITY_URL} display="hidden md:inline-flex" newTab>
             Community
           </NavLink>
           <a
             href={GITHUB_URL}
-            aria-label="Varis on GitHub"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Varis on GitHub (opens in a new tab)"
             className="press inline-flex size-9 items-center justify-center rounded-full text-fg/60 hover:bg-fg/5 hover:text-fg"
           >
             <GitHubMark />
           </a>
-          <span aria-hidden className="mx-1.5 hidden h-4 w-px bg-line-strong sm:block" />
+          <span aria-hidden className="mx-1 hidden h-4 w-px bg-line-strong sm:block" />
           <NavLink href="/sign-in">Sign in</NavLink>
           <Link
             href="/sign-up"
@@ -62,17 +64,21 @@ export function SiteNav() {
 function NavLink({
   href,
   display = "inline-flex",
+  newTab = false,
   children,
 }: {
   href: string;
   /** Display utilities, in full: a link hidden on phones passes its own. */
   display?: string;
+  /** Docs, Community, and GitHub open in a new tab; signing in doesn't. */
+  newTab?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <Link
       href={href}
-      className={`press h-9 items-center rounded-full px-3 whitespace-nowrap text-fg/65 hover:bg-fg/5 hover:text-fg ${display}`}
+      {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      className={`press h-9 items-center rounded-full px-3.5 whitespace-nowrap text-fg/65 hover:bg-fg/5 hover:text-fg ${display}`}
     >
       {children}
     </Link>
