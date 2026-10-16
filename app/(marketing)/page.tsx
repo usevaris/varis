@@ -3,7 +3,9 @@ import Link from "next/link";
 import { DOCS_PATH } from "@/lib/constants";
 import { CallTrace } from "./_components/call-trace";
 import { Container } from "./_components/container";
+import { PublishTerminal } from "./_components/publish-terminal";
 import { Reveal } from "./_components/reveal";
+import { RouteDiff } from "./_components/route-diff";
 
 export const metadata: Metadata = {
   title: { absolute: "Varis — Sell to agents, everywhere." },
@@ -16,6 +18,7 @@ export default function Home() {
     <main className="flex-1">
       <Hero />
       <UseCases />
+      <Implementation />
     </main>
   );
 }
@@ -162,6 +165,65 @@ function UseCases() {
               </article>
             </Reveal>
           ))}
+        </div>
+      </Container>
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+
+const ADDITIONS = [
+  "Import the SDK.",
+  "Describe the service next to its route. Your types become its schemas.",
+  "Check that the request really came from Varis.",
+];
+
+function Implementation() {
+  return (
+    <section className="border-t border-line py-24 sm:py-32">
+      <Container>
+        <SectionIntro
+          headline="Three commands and three lines of code."
+          lead="Install the SDK and the CLI, then publish. Varis reads the types you already wrote, so there are no schemas to maintain by hand."
+        />
+
+        <div className="mt-14 grid items-start gap-6 lg:mt-20 lg:grid-cols-12 lg:gap-8">
+          <Reveal className="min-w-0 lg:col-span-7">
+            <RouteDiff />
+          </Reveal>
+
+          <div className="flex min-w-0 flex-col gap-8 lg:col-span-5 lg:pt-2">
+            <Reveal delay={80}>
+              <ol className="space-y-5">
+                {ADDITIONS.map((line, i) => (
+                  <li key={line} className="flex gap-4">
+                    <span className="step-number flex size-7 shrink-0 items-center justify-center rounded-full font-mono text-[12px] font-bold">
+                      {i + 1}
+                    </span>
+                    <p className="pt-0.5 text-[16px] leading-relaxed text-fg/75">
+                      {line}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </Reveal>
+            <Reveal delay={160}>
+              <PublishTerminal />
+            </Reveal>
+            <Reveal delay={200}>
+              <p className="text-[14px] leading-relaxed text-fg/55">
+                Not on TypeScript yet? Write <code className="font-mono text-fg/80">varis.json</code>{" "}
+                by hand and publish it with the CLI or <code className="font-mono text-fg/80">curl</code>.{" "}
+                <Link
+                  href={`${DOCS_PATH}/sdks/other-languages`}
+                  className="whitespace-nowrap text-fg underline decoration-fg/25 underline-offset-[3px] hover:decoration-fg/60"
+                >
+                  See how
+                </Link>
+              </p>
+            </Reveal>
+          </div>
         </div>
       </Container>
     </section>

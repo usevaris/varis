@@ -110,7 +110,7 @@ function tokenise(text: string, grammar: Grammar, lineKey: number): ReactNode[] 
   return parts;
 }
 
-function highlightLine(line: string, lineKey: number): ReactNode {
+export function highlightLine(line: string, lineKey: number): ReactNode {
   // A shell prompt is punctuation, not content, and is never part of a copy.
   if (line.startsWith("$ ")) {
     return (

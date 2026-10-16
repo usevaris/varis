@@ -83,7 +83,7 @@ export function CodeTabs({
 }
 
 /** The OS doesn't change while the page is open. */
-function noSubscription() {
+export function noSubscription() {
   return () => {};
 }
 
@@ -99,7 +99,7 @@ export function withoutPrompts(code: string): string {
  * The visitor's desktop OS, or null when it can't run the CLI (a phone) or
  * can't be told. Prefers User-Agent Client Hints, where the browser has them.
  */
-function visitorOs(): DesktopOs | null {
+export function visitorOs(): DesktopOs | null {
   const nav = navigator as Navigator & {
     userAgentData?: { platform?: string };
   };
