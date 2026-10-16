@@ -6,7 +6,10 @@ import "./site.css";
 
 export default function MarketingLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="site flex min-h-screen flex-col">
+    // shrink-0: the root layout's body is a fixed-height flex column, which
+    // would otherwise squeeze this to the window's height and collapse the
+    // early access band, the one child with overflow hidden, to nothing.
+    <div className="site flex min-h-screen shrink-0 flex-col">
       <EarlyAccessBanner />
       <SiteNav />
       {children}
