@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
-import { Cell, GridField, Label, Mark, Section } from "./_components/grid";
-import { CodeTabs } from "./_components/code-tabs";
+import Link from "next/link";
+import { DOCS_PATH } from "@/lib/constants";
+import { CallTrace } from "./_components/call-trace";
+import { Container } from "./_components/container";
+import { Reveal } from "./_components/reveal";
+import { Cell, Label, Section } from "./_components/grid";
 
 export const metadata: Metadata = {
   title: { absolute: "Varis — Sell to agents, everywhere." },
@@ -20,88 +24,43 @@ export default function Home() {
 
 /* -------------------------------------------------------------------------- */
 
-// The real install commands, from the varis-cli README: Homebrew on macOS
-// and Linux (the tap's formula ships both), Scoop on Windows.
-const CLI_INSTALL = [
-  {
-    id: "macos",
-    label: "macOS",
-    code: `$ brew install usevaris/tap/varis`,
-  },
-  {
-    id: "linux",
-    label: "Linux",
-    code: `$ brew install usevaris/tap/varis`,
-  },
-  {
-    id: "windows",
-    label: "Windows",
-    code: `$ scoop bucket add varis https://github.com/usevaris/scoop-bucket
-$ scoop install varis/varis`,
-  },
-];
-
-// The SDK README's example: one define call next to the route it describes.
-const SDK_EXAMPLES = [
-  {
-    id: "typescript",
-    label: "TypeScript",
-    code: `// npm install @usevaris/sdk
-
-import { Varis } from "@usevaris/sdk";
-
-type Weather = { max_temp: number; min_temp: number };
-
-const varis = new Varis();
-
-varis.services.define<{ city: string }, Weather>({
-  slug: "weather",
-  name: "Weather Lookup",
-  description: "The temperature range for any city.",
-  service_type: "data",
-  categories: ["science", "environment", "datasets"],
-  path: "/weather",
-  price_cents: 10,
-});`,
-  },
-];
-
 function Hero() {
   return (
-    <Section className="overflow-hidden">
-      <GridField fade="hero" />
-      <Mark className="top-full left-0" />
-      <Mark className="top-full left-full" />
-
-      <div className="relative grid lg:grid-cols-12">
-        <div className="px-6 py-16 sm:px-10 sm:py-24 lg:col-span-7 lg:py-28">
-          <span className="inline-flex items-center gap-2.5 border border-line px-3 py-1.5 font-mono text-[11px] tracking-[0.12em] text-fg/50 uppercase">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-            Waitlist open
-          </span>
-
-          <h1 className="mt-8 max-w-2xl text-[2.75rem] leading-[1.02] font-medium tracking-[-0.03em] text-balance sm:text-6xl lg:text-[4.25rem]">
+    <section className="relative overflow-hidden pt-20 pb-24 sm:pt-28 sm:pb-32">
+      <Container className="flex flex-col items-center text-center">
+        <Reveal>
+          <h1 className="display max-w-[14ch]">
             Your next customer isn&rsquo;t a person.
           </h1>
-
-          <p className="mt-7 max-w-lg text-[16px] leading-relaxed text-fg/65">
-            Varis is the marketplace for autonomous agents to find the services
-            they need to get work done. List a service, set a price, and get
-            paid for every request an agent makes to your servers.
+        </Reveal>
+        <Reveal delay={80}>
+          <p className="lead mt-7 max-w-[36rem] text-fg/65">
+            Varis is where AI agents find and pay for the services they need to
+            get work done. Put a price on something you already run, and get
+            paid every time an agent calls it.
           </p>
+        </Reveal>
+        <Reveal delay={160} className="mt-10 flex flex-wrap justify-center gap-3">
+          <Link
+            href="/sign-up"
+            className="press inline-flex h-12 items-center rounded-full bg-fg px-6 text-[15px] font-medium text-bg hover:opacity-85"
+          >
+            Get started
+          </Link>
+          <Link
+            href={DOCS_PATH}
+            className="press inline-flex h-12 items-center rounded-full border border-line-strong px-6 text-[15px] font-medium text-fg hover:bg-fg/[0.04]"
+          >
+            Read the docs
+          </Link>
+        </Reveal>
 
-        </div>
-
-        {
-          /* No column of its own: two cards on the page, each a thing to
-            use rather than a panel to read. */
-        }
-        <div className="relative flex min-w-0 flex-col justify-center gap-5 px-6 pb-16 sm:px-10 lg:col-span-5 lg:py-20 lg:pr-10 lg:pl-0">
-          <CodeTabs title="Install Varis CLI" tabs={CLI_INSTALL} detectOs />
-          <CodeTabs title="Use Varis SDK" tabs={SDK_EXAMPLES} />
-        </div>
-      </div>
-    </Section>
+        <Reveal delay={260} className="relative isolate mt-16 w-full max-w-[760px] sm:mt-20">
+          <div aria-hidden className="hero-glow" />
+          <CallTrace />
+        </Reveal>
+      </Container>
+    </section>
   );
 }
 

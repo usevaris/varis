@@ -195,3 +195,123 @@
     backdrop-filter: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Hero
+
+   A still wash of the five hues behind the call trace, so the card lifts off
+   the page. Still on purpose: a slow-moving full-width background is the
+   kind of motion that bothers people.
+   --------------------------------------------------------------------------- */
+.site .hero-glow {
+  position: absolute;
+  inset: 8% -6% -10%;
+  z-index: -1;
+  pointer-events: none;
+  filter: blur(64px);
+  opacity: 0.22;
+  background:
+    radial-gradient(40% 55% at 20% 40%, hsl(var(--hue-blue) / 0.9), transparent 70%),
+    radial-gradient(38% 50% at 80% 30%, hsl(var(--hue-violet) / 0.8), transparent 70%),
+    radial-gradient(40% 50% at 65% 85%, hsl(var(--hue-teal) / 0.7), transparent 70%),
+    radial-gradient(30% 40% at 30% 85%, hsl(var(--hue-pink) / 0.6), transparent 70%);
+}
+
+@media (prefers-color-scheme: dark) {
+  .site .hero-glow {
+    opacity: 0.3;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Call trace
+   --------------------------------------------------------------------------- */
+.site .trace-card {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: var(--shadow-float);
+}
+
+.site .trace-chip {
+  color: hsl(var(--trace-hue));
+  background: hsl(var(--trace-hue) / 0.12);
+  transition: color 300ms ease, background-color 300ms ease;
+}
+
+.site .trace-check {
+  color: hsl(var(--hue-teal));
+}
+
+.site .trace-node {
+  transition:
+    border-color 320ms var(--ease-settle),
+    box-shadow 320ms var(--ease-settle);
+}
+
+.site .trace-node[data-active="true"] {
+  border-color: hsl(var(--trace-hue) / 0.7);
+  box-shadow: 0 0 0 4px hsl(var(--trace-hue) / 0.12);
+}
+
+/* The packet's track is its connector: the span fills it and slides by its
+   own width, so the dot at its left edge lands on the far node. */
+.site .trace-packet {
+  position: absolute;
+  inset: 0;
+  animation: trace-travel 760ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.site .trace-packet[data-reverse="true"] {
+  animation-direction: reverse;
+}
+
+.site .trace-packet::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  background: hsl(var(--trace-hue));
+  box-shadow:
+    0 0 0 3px hsl(var(--trace-hue) / 0.18),
+    0 0 14px hsl(var(--trace-hue) / 0.7);
+}
+
+@keyframes trace-travel {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+.site .trace-line {
+  animation: trace-line-in 420ms var(--ease-settle) both;
+}
+
+@keyframes trace-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site .trace-line,
+  .site .trace-packet {
+    animation: none;
+  }
+}
