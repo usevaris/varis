@@ -14,10 +14,10 @@ import { Reveal } from "./_components/reveal";
 import { AssistantWindow } from "./_components/surfaces/assistant-window";
 import { BudgetWidget } from "./_components/surfaces/budget-widget";
 import {
-  BriefCard,
-  PdfToMarkdown,
-  RatesWidget,
-  TranscriptCard,
+  DependencyCheck,
+  GpuRun,
+  HandbookPage,
+  ReviewFindings,
 } from "./_components/surfaces/buy-visuals";
 import { ConnectorDialog } from "./_components/surfaces/connector-dialog";
 import { DashboardWindow } from "./_components/surfaces/dashboard-window";
@@ -52,14 +52,17 @@ export const metadata: Metadata = {
 const MCP_URL = `${VARIS_API_BASE_URL}/v1/mcp`;
 
 /*
- * The page tells one story. Amaka runs Okoro Trading, a hibiscus exporter in
- * Lagos. Her assistant drafts an invoice for Van Dijk Foods in Rotterdam,
- * buying what it needs through Varis along the way, including today's euro
- * rate from fx-rates, a service Northwind Labs sells. Every section shows
- * another side of that one afternoon: what the agent bought, the code
- * Northwind wrote, what Varis did between the two, how Amaka connected her
- * agent, and what Northwind earned. The visuals in _components/surfaces
- * share its names and numbers.
+ * The page tells one story. Jordan Ellis runs engineering at Brightline, a
+ * small software company about to ship v2.3. Their assistant clears the
+ * release by buying what it needs through Varis, including a security review
+ * from security-review, a model Sentinel Labs hosts and sells. Every section
+ * shows another side of that one afternoon: what the agent bought, the code
+ * Sentinel wrote, what Varis did between the two, how Jordan connected the
+ * agent, and what Sentinel earned. The visuals in _components/surfaces share
+ * its names and numbers.
+ *
+ * Written by a British team for an American audience: British spelling,
+ * American settings and dollars.
  */
 export default function Home() {
   return (
@@ -206,7 +209,7 @@ function Hero() {
         <Reveal delay={80}>
           <p className="lead mt-6 max-w-[40rem] text-ink-2">
             AI agents are doing real work for people now, and they&rsquo;ll pay
-            for the data, compute, and tools that help them finish it. Varis
+            for the models, compute, and data that help them finish it. Varis
             lets them find what you&rsquo;ve built, pay for it, and call it. You
             set the price, and you get paid every time.
           </p>
@@ -219,32 +222,32 @@ function Hero() {
 
       <Container className="mt-14 sm:mt-20">
         <Reveal delay={240}>
+          {/* The screen is bigger than its stage, as a real screenshot is:
+              the conversation stays in view and the rest runs off the edge. */}
           <Stage
             wallpaper="dawn"
-            className="rounded-[28px] px-3 py-4 sm:rounded-[36px] sm:px-10 sm:py-12 lg:px-20 lg:py-16"
+            className="relative h-[430px] rounded-[28px] sm:h-[560px] sm:rounded-[36px] lg:h-[700px]"
           >
-            <div className="relative mx-auto max-w-[1040px]">
-              {/* Northwind's side: the sale arriving as the call settles. */}
-              <div className="relative z-20 mx-auto mb-5 w-full max-w-[340px] lg:absolute lg:-top-9 lg:-right-14 lg:mb-0">
-                {/* An earlier notification, stacked behind: only its edge shows. */}
-                <div
-                  aria-hidden
-                  className="glass seq absolute inset-x-3 top-0 h-full translate-y-2.5 rounded-[22px] opacity-70"
-                  style={seq(1600)}
+            <AssistantWindow className="absolute top-[19%] left-[-64%] w-[215%] sm:top-[13%] sm:left-[-28%] sm:w-[150%] lg:top-[11%] lg:left-[6%] lg:w-[100%]" />
+
+            {/* Sentinel's side: the sale arriving as the call settles. */}
+            <div className="absolute inset-x-4 top-4 z-20 mx-auto max-w-[340px] sm:inset-x-auto sm:top-6 sm:right-8 lg:top-8 lg:right-10">
+              {/* An earlier notification, stacked behind: only its edge shows. */}
+              <div
+                aria-hidden
+                className="glass seq absolute inset-x-3 top-0 h-full translate-y-2.5 rounded-[22px] opacity-70"
+                style={seq(1600)}
+              />
+              <div className="seq-drop relative" style={seq(3000)}>
+                <SaleNotification
+                  service="security-review"
+                  body="An agent paid $0.40 for a review."
                 />
-                <div className="seq-drop relative" style={seq(2900)}>
-                  <SaleNotification
-                    service="fx-rates"
-                    body="An agent paid $0.01 for today's euro rates."
-                  />
-                </div>
               </div>
-
-              <AssistantWindow />
-
-              {/* Amaka's side: her agent spending within its limit. */}
-              <BudgetWidget className="seq absolute -bottom-8 -left-14 z-20 hidden lg:block" />
             </div>
+
+            {/* Jordan's side: the agent spending within its limit. */}
+            <BudgetWidget className="seq absolute bottom-10 left-10 z-20 hidden lg:block" />
           </Stage>
         </Reveal>
       </Container>
@@ -263,62 +266,62 @@ function WhatAgentsBuy() {
         <SectionIntro
           eyebrow="What agents buy"
           headline="If an agent needs it to finish the job, you can sell it."
-          lead="Amaka runs a hibiscus exporter in Lagos. To invoice her buyer in Rotterdam, her agent bought four things from four different providers, for 33 cents in all."
+          lead="Jordan's team at Brightline was about to ship a release. Before it went out, their agent bought four things from four different providers, in under a minute, for $1.65."
         />
         <div className="mt-14 grid gap-4 sm:mt-20 lg:grid-cols-6">
           <Tile
             className="lg:col-span-4"
-            wallpaper="mint"
+            wallpaper="dusk"
             text={
               <>
-                <strong>First, it read the purchase order.</strong> A
-                PDF-to-Markdown tool turned Van Dijk Foods&rsquo; twelve-page
-                order into text the agent could work with, for two cents.
+                <strong>First, it got a second opinion.</strong> A security model
+                tuned on 40,000 audited pull requests reviewed the release and
+                caught an unsafe upload route, for 40 cents.
               </>
             }
           >
-            <PdfToMarkdown />
+            <ReviewFindings />
           </Tile>
           <Tile
             className="lg:col-span-2"
+            wallpaper="mint"
+            delay={80}
+            text={
+              <>
+                <strong>Then it checked the dependencies.</strong> A
+                vulnerability database matched all 412 packages against every
+                known advisory, for five cents.
+              </>
+            }
+          >
+            <DependencyCheck />
+          </Tile>
+          <Tile
+            className="lg:col-span-2"
+            wallpaper="dawn"
+            text={
+              <>
+                <strong>It read up on a slowdown.</strong> A chapter from a CUDA
+                performance handbook explained why one kernel had got slower,
+                for 30 cents.
+              </>
+            }
+          >
+            <HandbookPage />
+          </Tile>
+          <Tile
+            className="lg:col-span-4"
             wallpaper="ocean"
             delay={80}
             text={
               <>
-                <strong>Then it checked the rate.</strong> A live
-                exchange-rate service told it what €2,400 is worth in naira
-                right now, for a cent.
+                <strong>And it ran the tests on real hardware.</strong> A GPU
+                provider ran all 148 kernel tests on an H100 in 21 seconds, for
+                90 cents. Nobody had to rent a machine by the hour.
               </>
             }
           >
-            <RatesWidget />
-          </Tile>
-          <Tile
-            className="lg:col-span-2"
-            wallpaper="dusk"
-            text={
-              <>
-                <strong>It read up on the naira.</strong> An analyst&rsquo;s
-                brief on where the currency is heading helped it suggest when
-                to send the invoice, for 25 cents.
-              </>
-            }
-          >
-            <BriefCard />
-          </Tile>
-          <Tile
-            className="lg:col-span-4"
-            wallpaper="ember"
-            delay={80}
-            text={
-              <>
-                <strong>And it caught up on last week&rsquo;s call.</strong> A
-                transcription service turned the call with the buyer into
-                notes, so the invoice matched what they agreed, for five cents.
-              </>
-            }
-          >
-            <TranscriptCard />
+            <GpuRun />
           </Tile>
         </div>
       </Container>
@@ -355,15 +358,15 @@ function ThreeLines() {
         <SectionIntro
           eyebrow="For developers"
           headline="Three lines of code. One command."
-          lead="That exchange rate came from Northwind Labs. Here's everything they changed to sell it to agents: three lines in a route they already had, and one command to publish it."
+          lead="That security review came from Sentinel Labs, who host their own model. Here's everything they changed to sell it to agents: three lines in a route they already had, and one command to publish it."
         />
 
         <Reveal className="mt-14 sm:mt-20">
           <Stage
             wallpaper="dusk"
-            className="rounded-[28px] p-3 sm:rounded-[36px] sm:p-10 lg:px-20 lg:py-16"
+            className="relative h-[420px] rounded-[28px] sm:h-[600px] sm:rounded-[36px] lg:h-[760px]"
           >
-            <EditorWindow className="mx-auto max-w-[1040px]" />
+            <EditorWindow className="absolute top-[8%] left-[-50%] w-[220%] sm:left-[-14%] sm:w-[130%] lg:top-[7%] lg:left-[5%] lg:w-[100%]" />
           </Stage>
         </Reveal>
 
@@ -406,7 +409,7 @@ function WhatVarisHandles() {
         <SectionIntro
           eyebrow="Under the hood"
           headline="Varis handled everything between the question and the payout."
-          lead="Northwind's server kept running where it always runs. Here's what happened between Amaka's agent asking for a rate and Northwind getting paid for it."
+          lead="Sentinel's model kept running on Sentinel's own servers. Here's what happened between Jordan's agent asking for a review and Sentinel getting paid for it."
         />
         <div className="mt-14 grid gap-4 sm:mt-20 lg:grid-cols-6">
           <Tile
@@ -415,8 +418,8 @@ function WhatVarisHandles() {
             text={
               <>
                 <strong>The agent found the service on its own.</strong> It
-                searched Varis for exchange rates and saw every price before it
-                called anything.
+                searched Varis for a security review and saw every price before
+                it called anything.
               </>
             }
           >
@@ -429,8 +432,9 @@ function WhatVarisHandles() {
             text={
               <>
                 <strong>The request arrived signed.</strong> Varis signed the
-                call to Northwind&rsquo;s server with Ed25519, and one line in
-                their handler checked it before a single rate went out.
+                call to Sentinel&rsquo;s server with Ed25519, body and all, and
+                one line in their handler checked it before the model saw a
+                single line of code.
               </>
             }
           >
@@ -441,9 +445,9 @@ function WhatVarisHandles() {
             wallpaper="dawn"
             text={
               <>
-                <strong>Amaka had already set its budget.</strong> When she
-                connected the agent, she chose what it could spend per call and
-                per day, and Varis held it to that.
+                <strong>Jordan had already set its budget.</strong> When they
+                connected the agent, they chose what it could spend per call
+                and per day, and Varis held it to that.
               </>
             }
           >
@@ -455,10 +459,10 @@ function WhatVarisHandles() {
             delay={80}
             text={
               <>
-                <strong>A failed call cost her nothing.</strong> When one
-                transcription service timed out, the five cents held for it went
-                straight back, and the agent tried another. Every step is
-                written to an append-only ledger.
+                <strong>A failed call cost nothing.</strong> When one GPU
+                provider timed out, the 85 cents held for it went straight back,
+                and the agent tried another. Every step is written to an
+                append-only ledger.
               </>
             }
           >
@@ -488,7 +492,7 @@ function AnyClient() {
               <p className="eyebrow text-[hsl(var(--hue-blue))]">For people running agents</p>
               <h2 className="headline mt-3">Your agent connects from the AI you already use.</h2>
               <p className="lead mt-5 text-ink-2">
-                Amaka&rsquo;s agent runs in Claude. Yours might run in ChatGPT,
+                Jordan&rsquo;s agent runs in Claude. Yours might run in ChatGPT,
                 Cursor, VS Code, or any other client that supports MCP with
                 OAuth. Paste one URL, sign in, and give it a budget instead of
                 your card.
@@ -536,15 +540,15 @@ function GettingPaid() {
       <Container>
         <SectionIntro
           eyebrow="Getting paid"
-          headline="A cent at a time adds up."
-          lead="You price each service in dollars, from a cent up, or make it free. Agents pay from balances they've topped up, so there's nothing to invoice, and what you earn is paid out to your bank every month. Here's how Northwind's dashboard looks."
+          headline="Forty cents a call adds up."
+          lead="You price each service in dollars, from a cent up, or make it free. Agents pay from balances they've topped up, so there's nothing to invoice, and what you earn is paid out to your bank every month. Here's Sentinel's dashboard."
         />
         <Reveal className="mt-14 sm:mt-20">
           <Stage
             wallpaper="ember"
-            className="rounded-[28px] p-3 sm:rounded-[36px] sm:p-10 lg:px-20 lg:py-16"
+            className="relative h-[420px] rounded-[28px] sm:h-[560px] sm:rounded-[36px] lg:h-[700px]"
           >
-            <DashboardWindow className="mx-auto max-w-[1040px]" />
+            <DashboardWindow className="absolute top-[8%] left-[-60%] w-[230%] sm:left-[-16%] sm:w-[140%] lg:top-[12%] lg:left-[4%] lg:w-[96%]" />
           </Stage>
         </Reveal>
         <Reveal className="mt-10 text-center">
@@ -651,7 +655,7 @@ function Outlook() {
         <SectionIntro
           eyebrow="What's next"
           headline="Soon, a lot of the internet's customers will be agents."
-          lead="Amaka didn't hire anyone to read the order or watch the rate. Her agent bought what it needed for 33 cents, and four providers on three continents got paid. That will happen billions of times a day, and anyone with something useful to sell, wherever they are, should be able to earn from it. That's what Varis is for."
+          lead="Jordan's team didn't book a security audit or rent a GPU for the day. Their agent bought exactly what the release needed, for $1.65, and four providers got paid for work they'd already built. That will happen billions of times a day, and anyone with something useful to sell, wherever they are, should be able to earn from it. That's what Varis is for."
         />
         <div className="mt-14 grid gap-4 sm:mt-20 sm:grid-cols-3">
           {NEXT.map((item, i) => (

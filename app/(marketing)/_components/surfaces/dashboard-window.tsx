@@ -2,14 +2,15 @@ import { Bot, Box, CreditCardReader, LayoutDashboard, Plus, Terminal } from "luc
 import { Screen } from "./screen";
 
 /**
- * The Varis dashboard as Northwind Labs sees it: the provider of fx-rates,
- * the service the hero's agent buys. It mirrors the real dashboard
+ * The Varis dashboard as Sentinel Labs sees it: the provider of
+ * security-review, the service the hero's agent buys. It mirrors the real dashboard
  * (app/(protected)/dashboard and app/_shared/components/sidebar.tsx): the
  * same shell, sidebar, stat cards, labels, and activity rows, with the
  * website's glass in place of flat white.
  *
  * Amounts are formatted the way formatCredits writes them: an earning from a
- * one-cent call is +$0.0080, after the fee.
+ * 40-cent call is +$0.32, after the fee. 27,013 reviews at $0.32 is the
+ * $8,644.16 accrued.
  */
 const NAV = [
   { label: "Dashboard", icon: LayoutDashboard, active: true },
@@ -20,18 +21,16 @@ const NAV = [
 ];
 
 const ACTIVITY = [
-  { label: "Earned from FX rates", time: "Oct 17, 02:41:07 PM", amount: "+$0.0080" },
-  { label: "Earned from FX rates", time: "Oct 17, 02:41:02 PM", amount: "+$0.0080" },
-  { label: "Earned from FX history", time: "Oct 17, 02:40:51 PM", amount: "+$0.0240" },
-  { label: "Earned from FX rates", time: "Oct 17, 02:40:44 PM", amount: "+$0.0080" },
+  { label: "Earned from Security review", time: "Oct 17, 02:41:07 PM", amount: "+$0.32" },
+  { label: "Earned from Security review", time: "Oct 17, 02:40:58 PM", amount: "+$0.32" },
+  { label: "Earned from Secrets scan", time: "Oct 17, 02:40:51 PM", amount: "+$0.08" },
+  { label: "Earned from Security review", time: "Oct 17, 02:40:39 PM", amount: "+$0.32" },
 ];
 
 export function DashboardWindow({ className = "" }: { className?: string }) {
   return (
     <Screen
-      label="The Varis dashboard for Northwind Labs: $1,079.22 in earnings, paid out monthly, from 24,118 calls in the last seven days."
-      focus={{ x: 720, y: 300 }}
-      minScale={0.52}
+      label="The Varis dashboard for Sentinel Labs: $8,644.16 in earnings, paid out monthly, from 6,318 calls in the last seven days."
       className={className}
     >
       <div className="h-full p-2 text-[14px]">
@@ -43,7 +42,7 @@ export function DashboardWindow({ className = "" }: { className?: string }) {
               <div className="grid grid-cols-2 gap-4">
                 <StatCard
                   label="Available credits"
-                  value="$48.30"
+                  value="$112.50"
                   hint="Spendable now"
                   emphasis
                   action={
@@ -55,7 +54,7 @@ export function DashboardWindow({ className = "" }: { className?: string }) {
                 />
                 <StatCard
                   label="Earnings"
-                  value="$1,079.22"
+                  value="$8,644.16"
                   hint="Paid out monthly"
                   emphasis
                   action={
@@ -69,10 +68,10 @@ export function DashboardWindow({ className = "" }: { className?: string }) {
               <section className="flex flex-col gap-3">
                 <h2 className="text-sm font-semibold">Your services (last 7 days)</h2>
                 <div className="grid grid-cols-4 gap-4">
-                  <StatCard label="Accrued earnings" value="$1,079.22" hint="Paid out monthly." />
+                  <StatCard label="Accrued earnings" value="$8,644.16" hint="Paid out monthly." />
                   <StatCard label="Published services" value="2" />
-                  <StatCard label="Invocations" value="24,118" />
-                  <StatCard label="Success rate" value="99.6%" hint="24,021 succeeded, 97 failed." />
+                  <StatCard label="Invocations" value="6,318" />
+                  <StatCard label="Success rate" value="99.8%" hint="6,305 succeeded, 13 failed." />
                 </div>
               </section>
 
@@ -105,9 +104,9 @@ function Sidebar() {
       <aside className="window-sidebar flex h-full w-60 shrink-0 flex-col gap-3 rounded-xl border border-fg/8 p-0.5">
         <div className="flex items-center gap-2.5 px-2 py-2">
           <span className="flex size-6 items-center justify-center rounded-lg bg-fg/10 text-sm font-semibold text-fg/60">
-            N
+            S
           </span>
-          <span className="text-sm font-medium">Northwind Labs</span>
+          <span className="text-sm font-medium">Sentinel Labs</span>
         </div>
         <div className="flex flex-1 flex-col gap-0.5 px-2">
           {NAV.map(({ label, icon: Icon, active }) => (
@@ -122,9 +121,9 @@ function Sidebar() {
         </div>
         <p className="flex items-center gap-3 px-2 pb-2 text-sm font-medium">
           <span className="flex size-8 items-center justify-center rounded-full bg-[hsl(var(--hue-violet))] text-[13px] text-white">
-            L
+            S
           </span>
-          Lena Fischer
+          Sam Porter
         </p>
       </aside>
     </div>

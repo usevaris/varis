@@ -1,35 +1,34 @@
 import type { CSSProperties } from "react";
-import { ArrowUp, ChevronDown, FileText, PanelLeft, Plus, SquarePen } from "lucide-react";
+import { ArrowUp, ChevronDown, GitPullRequest, PanelLeft, Plus, SquarePen, Wrench } from "lucide-react";
 import { Screen } from "./screen";
 
 /**
- * The hero's picture, and the start of the page's story. Amaka runs Okoro
- * Trading, a hibiscus exporter in Lagos. Her assistant reads a purchase
- * order from Van Dijk Foods in Rotterdam, buys today's euro rate from
- * Northwind Labs' fx-rates service through Varis, and drafts the invoice.
+ * The hero's picture, and the start of the page's story. Jordan Ellis runs
+ * engineering at Brightline, a small software company. Before shipping
+ * v2.3, their assistant buys four things through Varis: a security review of
+ * the pull request from Sentinel Labs' model, a check of the dependencies, a
+ * run of the GPU kernel tests on a rented H100, and a chapter of a CUDA
+ * handbook. $0.40 + $0.05 + $0.90 + $0.30 is $1.65, the figure on the budget
+ * widget and in the "what agents buy" tiles.
  *
- * Every number agrees with the rest of the page: 400 litres at €6.00 is
- * €2,400.00, and at ₦1,673.60 to the euro that is ₦4,016,640. The tool calls
- * are the Varis MCP server's real tool names. The app itself is a generic
- * chat client, not any one product.
+ * The tool calls are the Varis MCP server's real tool names. The app itself
+ * is a generic chat client, not any one product.
  */
 export function AssistantWindow({ className = "" }: { className?: string }) {
   return (
     <Screen
-      label="An AI assistant reads a purchase order, buys today's euro to naira rate through Varis, and drafts an invoice for €2,400."
-      focus={{ x: 668, y: 430 }}
-      minScale={0.68}
+      label="An AI assistant buys a security review, a dependency check, a GPU test run, and a handbook chapter through Varis, then reports what to fix before a release."
       className={className}
     >
       <div className="flex h-full text-[15px]">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="window-rule flex h-[52px] shrink-0 items-center justify-center gap-1.5 text-[14px] font-medium">
-            Invoice for Van Dijk Foods
+            Ship v2.3
             <ChevronDown className="size-3.5 text-fg/40" />
           </div>
-          <div className="fade-out-bottom min-h-0 flex-1 overflow-hidden">
-            <div className="mx-auto max-w-[740px] px-6 pt-7">
+          <div className="min-h-0 flex-1 overflow-hidden">
+            <div className="mx-auto max-w-[760px] px-6 pt-7">
               <UserMessage />
               <ToolCalls />
               <Answer />
@@ -43,14 +42,8 @@ export function AssistantWindow({ className = "" }: { className?: string }) {
 }
 
 const CONVERSATIONS = [
-  {
-    group: "Today",
-    items: ["Invoice for Van Dijk Foods", "Shipping quote to Rotterdam", "Q4 cash flow"],
-  },
-  {
-    group: "Yesterday",
-    items: ["Customs forms for hibiscus", "Supplier contract review", "Trade fair in Accra"],
-  },
+  { group: "Today", items: ["Ship v2.3", "Postgres index tuning", "Q4 roadmap draft"] },
+  { group: "Yesterday", items: ["Flaky end-to-end tests", "Investor update", "Design hire brief"] },
 ];
 
 function Sidebar() {
@@ -76,10 +69,10 @@ function Sidebar() {
         </div>
       ))}
       <p className="mt-auto mb-4 flex items-center gap-2.5 px-2.5 text-[13.5px] font-medium">
-        <span className="flex size-7 items-center justify-center rounded-full bg-[hsl(var(--hue-amber))] text-[12px] text-white">
-          A
+        <span className="flex size-7 items-center justify-center rounded-full bg-[hsl(var(--hue-blue))] text-[12px] text-white">
+          J
         </span>
-        Amaka Okoro
+        Jordan Ellis
       </p>
     </div>
   );
@@ -89,32 +82,34 @@ function UserMessage() {
   return (
     <div className="flex flex-col items-end gap-2">
       <div className="flex items-center gap-3 rounded-2xl border border-fg/10 bg-bg/70 py-2.5 pr-5 pl-3">
-        <span className="flex size-9 items-center justify-center rounded-lg bg-[#e5483f] text-white">
-          <FileText className="size-[18px]" strokeWidth={2} />
+        <span className="flex size-9 items-center justify-center rounded-lg bg-[hsl(var(--hue-green))] text-white">
+          <GitPullRequest className="size-[18px]" strokeWidth={2} />
         </span>
         <span className="leading-tight">
-          <span className="block text-[13.5px] font-medium">PO-4471 Van Dijk Foods.pdf</span>
-          <span className="block text-[12px] text-fg/45">PDF · 1.8 MB</span>
+          <span className="block text-[13.5px] font-medium">Release v2.3 · #412</span>
+          <span className="block text-[12px] text-fg/45">brightline/app · 38 files changed</span>
         </span>
       </div>
-      <p className="max-w-[78%] rounded-3xl rounded-br-lg bg-fg/[0.07] px-5 py-3 leading-snug">
-        Draft the invoice for this order in euros, and tell me what it comes
-        to in naira at today&rsquo;s rate.
+      <p className="max-w-[80%] rounded-3xl rounded-br-lg bg-fg/[0.07] px-5 py-3 leading-snug">
+        Before we ship this, get it a proper security review and make sure the
+        CUDA kernels still pass on an H100.
       </p>
     </div>
   );
 }
 
 const TOOLS = [
-  { tool: "search_services", arg: `"exchange rates"`, result: "3 results" },
-  { tool: "invoke_service", arg: "pdf-to-markdown", result: "$0.02 · 1.4 s", paid: true },
-  { tool: "invoke_service", arg: "fx-rates", result: "$0.01 · 142 ms", paid: true },
+  { tool: "search_services", arg: `"security review"`, result: "4 results" },
+  { tool: "invoke_service", arg: "security-review", result: "$0.40 · 6.8 s", paid: true },
+  { tool: "invoke_service", arg: "cve-lookup", result: "$0.05 · 310 ms", paid: true },
+  { tool: "invoke_service", arg: "h100-run", result: "$0.90 · 21.4 s", paid: true },
+  { tool: "invoke_service", arg: "cuda-handbook", result: "$0.30 · 95 ms", paid: true },
 ];
 
 function ToolCalls() {
   return (
     <div
-      className="seq mt-7 max-w-[500px] rounded-2xl border border-fg/10 bg-bg/60 text-[13.5px]"
+      className="seq mt-7 max-w-[520px] rounded-2xl border border-fg/10 bg-bg/60 text-[13.5px]"
       style={seq(500)}
     >
       <div className="flex items-center gap-2.5 border-b border-fg/[0.08] px-4 py-3">
@@ -122,14 +117,14 @@ function ToolCalls() {
           v
         </span>
         <span className="font-medium">Varis</span>
-        <span className="text-fg/40">3 tools used</span>
+        <span className="text-fg/40">5 tools used</span>
         <ChevronDown className="ml-auto size-4 text-fg/35" />
       </div>
       {TOOLS.map((row, i) => (
         <div
           key={row.arg}
           className="seq grid grid-cols-[132px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 font-mono text-[12.5px]"
-          style={seq(800 + i * 400)}
+          style={seq(800 + i * 350)}
         >
           <span className="text-fg/80">{row.tool}</span>
           <span className="truncate text-fg/45">{row.arg}</span>
@@ -144,31 +139,34 @@ function ToolCalls() {
 
 function Answer() {
   return (
-    <div className="seq mt-6 leading-relaxed" style={seq(2200)}>
+    <div className="seq mt-6 leading-relaxed" style={seq(2700)}>
       <p>
-        Van Dijk Foods ordered 400 litres of hibiscus extract at €6.00 a litre,
-        so the invoice comes to <span className="font-semibold">€2,400.00</span>.
-        At today&rsquo;s rate of ₦1,673.60 to the euro, that&rsquo;s{" "}
-        <span className="font-semibold">₦4,016,640</span>.
+        One thing has to be fixed before you ship: the new upload route trusts
+        the client&rsquo;s Content-Type header, so a script could be stored as
+        an image. All 148 kernel tests pass on an H100, but{" "}
+        <span className="font-mono text-[14px]">fused_softmax</span> is 9%
+        slower than in v2.2, because it now reads its rows by column.
       </p>
-      <div className="mt-4 flex max-w-[500px] items-center gap-3.5 rounded-2xl border border-fg/10 bg-bg/70 px-4 py-3">
+      <div className="mt-4 flex max-w-[520px] items-center gap-3.5 rounded-2xl border border-fg/10 bg-bg/70 px-4 py-3">
         <span className="flex size-10 items-center justify-center rounded-xl bg-fg/[0.06]">
-          <FileText className="size-5 text-fg/60" strokeWidth={1.75} />
+          <Wrench className="size-5 text-fg/60" strokeWidth={1.75} />
         </span>
         <span className="min-w-0 flex-1 leading-tight">
-          <span className="block font-medium">Invoice INV-0192</span>
-          <span className="block text-[13px] text-fg/50">Van Dijk Foods · Due November 15</span>
+          <span className="block font-medium">2 fixes ready</span>
+          <span className="block truncate font-mono text-[12.5px] text-fg/50">
+            app/api/upload/route.ts, kernels/softmax.cu
+          </span>
         </span>
-        <span className="font-medium tabular-nums">€2,400.00</span>
+        <span className="text-[13px] font-medium text-[hsl(var(--hue-blue))]">Review</span>
       </div>
-      <p className="mt-4">Shall I send it to Van Dijk Foods?</p>
+      <p className="mt-4">Shall I push both fixes to the branch?</p>
     </div>
   );
 }
 
 function Composer() {
   return (
-    <div className="mx-auto w-full max-w-[740px] px-6 pb-6">
+    <div className="mx-auto w-full max-w-[760px] px-6 pb-6">
       <div className="flex items-center gap-3 rounded-3xl border border-fg/10 bg-bg/80 py-3 pr-3 pl-5 shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
         <Plus className="size-5 text-fg/45" />
         <span className="flex-1 text-fg/40">Reply</span>

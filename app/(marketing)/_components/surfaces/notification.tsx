@@ -2,8 +2,8 @@ import type { CSSProperties } from "react";
 import { getLogo } from "@/lib/brand";
 
 /**
- * A desktop notification from Varis on the provider's screen: Northwind Labs
- * learning that the hero's agent just paid for fx-rates.
+ * A desktop notification from Varis on the provider's screen: Sentinel Labs
+ * learning that the hero's agent just paid for a security review.
  */
 export function SaleNotification({
   service,

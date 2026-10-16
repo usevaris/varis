@@ -10,11 +10,12 @@ import { Check, Search } from "lucide-react";
 /* Discovery                                                                  */
 /* -------------------------------------------------------------------------- */
 
-// What Amaka's agent saw when it searched (see assistant-window.tsx).
+// What Brightline's agent saw when it searched (see assistant-window.tsx).
 const RESULTS = [
-  { slug: "fx-rates", provider: "Northwind Labs", line: "Live rates for 160 currencies", price: "$0.01" },
-  { slug: "fx-history", provider: "Northwind Labs", line: "Daily closes back to 1999", price: "$0.03" },
-  { slug: "rates-lite", provider: "Kola Data", line: "Major currencies, hourly", price: "Free" },
+  { slug: "security-review", provider: "Sentinel Labs", line: "Tuned on 40,000 audited pull requests", price: "$0.40" },
+  { slug: "code-audit", provider: "Hollis AI", line: "General code review with a 200k context", price: "$0.60" },
+  { slug: "secrets-scan", provider: "Sentinel Labs", line: "Finds keys and tokens in a diff", price: "$0.10" },
+  { slug: "lint-rules", provider: "Oakline", line: "Style and correctness rules", price: "Free" },
 ];
 
 export function SearchResults() {
@@ -22,7 +23,7 @@ export function SearchResults() {
     <div aria-hidden className="glass w-full rounded-[24px] p-3">
       <div className="flex items-center gap-2.5 rounded-[14px] bg-bg/70 px-3.5 py-2.5 text-[13.5px]">
         <Search className="size-4 text-fg/45" />
-        <span>exchange rates</span>
+        <span>security review</span>
         <span className="ml-auto font-mono text-[11px] text-fg/40">search_services</span>
       </div>
       <ul className="mt-1.5">
@@ -50,10 +51,12 @@ export function SearchResults() {
 /* Signing                                                                    */
 /* -------------------------------------------------------------------------- */
 
-// The headers the gateway adds (lib/crypto/signing.ts and the invoke
-// route's X-Varis-Request-Id).
+// The request Sentinel's server received: the headers the gateway adds
+// (lib/crypto/signing.ts and the invoke route's X-Varis-Request-Id), and the
+// JSON body the signature covers.
 const HEADERS: [string, string][] = [
-  ["Host", "api.northwind.dev"],
+  ["Host", "api.sentinel-labs.dev"],
+  ["Content-Type", "application/json"],
   ["X-Varis-Request-Id", "var_req_3f9c2a71-0d4e-4b8a-9e15-6c2f7a0b1d38"],
   ["X-Varis-Timestamp", "1792413261"],
   ["X-Varis-Key-Id", "k1"],
@@ -64,19 +67,22 @@ export function SignedRequest() {
   return (
     <div aria-hidden className="terminal w-full rounded-[18px] p-5 font-mono text-[11.5px] leading-[1.8] sm:text-[12.5px]">
       <p className="truncate">
-        <span className="text-[#ff9f0a]">GET</span>{" "}
-        <span className="text-white">/rates?base=EUR&amp;symbols=NGN</span>{" "}
+        <span className="text-[#ff9f0a]">POST</span>{" "}
+        <span className="text-white">/review</span>{" "}
         <span className="text-white/40">HTTP/1.1</span>
       </p>
       {HEADERS.map(([name, value]) => (
         <p key={name} className="truncate">
-          <span className={name === "Host" ? "text-white/45" : "text-[#64d2ff]"}>{name}</span>
+          <span className={name.startsWith("X-Varis") ? "text-[#64d2ff]" : "text-white/45"}>{name}</span>
           <span className="text-white/40">: </span>
           <span className={name === "X-Varis-Signature" ? "text-[#bf5af2]" : "text-white/80"}>
             {value}
           </span>
         </p>
       ))}
+      <p className="mt-3 truncate text-white/70">
+        {`{"diff":"diff --git a/app/api/upload/route.ts b/app/api/upload/route.ts…","language":"typescript"}`}
+      </p>
       <p className="mt-3 border-t border-white/10 pt-3 text-white/45">
         <span className="text-[#bf5af2]">await</span>{" "}
         <span className="text-white">varis.verifyRequest</span>(request){" "}
@@ -93,8 +99,8 @@ export function SignedRequest() {
 
 const PRESETS = [
   { label: "Light", perCall: "$0.10", daily: "$2.00" },
-  { label: "Standard", perCall: "$0.50", daily: "$10.00", chosen: true },
-  { label: "Heavy", perCall: "$2.00", daily: "$50.00" },
+  { label: "Standard", perCall: "$0.50", daily: "$10.00" },
+  { label: "Heavy", perCall: "$2.00", daily: "$50.00", chosen: true },
 ];
 
 export function ConsentSheet() {
@@ -104,7 +110,7 @@ export function ConsentSheet() {
         Connect Claude to Varis
       </p>
       <p className="mt-1 text-center text-[12.5px] text-fg/55">
-        Set what it may spend from Okoro Trading&rsquo;s balance.
+        Set what it may spend from Brightline&rsquo;s balance.
       </p>
       <div className="mt-5 space-y-2">
         {PRESETS.map((preset) => (
@@ -140,15 +146,15 @@ export function ConsentSheet() {
 /* Failures release the hold: the dashboard's transaction rows                */
 /* -------------------------------------------------------------------------- */
 
-// Okoro Trading's side of the afternoon: what its invoicing agent bought,
-// named by service as the dashboard's transactions are. One transcription
-// service timed out, its hold was released, and the agent used another.
+// Brightline's side of the afternoon: what its release agent bought, named
+// by service as the dashboard's transactions are. One GPU provider timed
+// out, its hold was released, and the agent used another.
 const TRANSACTIONS = [
-  { service: "FX rates", amount: "-$0.01", status: "Settled", time: "2:41 PM" },
-  { service: "PDF to Markdown", amount: "-$0.02", status: "Settled", time: "2:40 PM" },
-  { service: "Currency briefs", amount: "-$0.25", status: "Settled", time: "2:38 PM" },
-  { service: "Transcribe", amount: "-$0.05", status: "Settled", time: "2:37 PM" },
-  { service: "Voice notes", amount: "-$0.05", status: "Failed · released", time: "2:36 PM", note: "Provider timed out" },
+  { service: "CUDA handbook", amount: "-$0.30", status: "Settled", time: "2:42 PM" },
+  { service: "H100 run", amount: "-$0.90", status: "Settled", time: "2:41 PM" },
+  { service: "GPU sandbox", amount: "-$0.85", status: "Failed · released", time: "2:41 PM", note: "Provider timed out" },
+  { service: "CVE lookup", amount: "-$0.05", status: "Settled", time: "2:40 PM" },
+  { service: "Security review", amount: "-$0.40", status: "Settled", time: "2:40 PM" },
 ];
 
 export function TransactionList() {
@@ -160,13 +166,13 @@ export function TransactionList() {
           const released = row.status !== "Settled";
           return (
             <li
-              key={row.time}
+              key={row.service}
               className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[14px] px-3.5 py-2.5 ${released ? "bg-bg/70" : ""}`}
             >
               <span className="min-w-0">
                 <span className="block truncate text-[13px] font-medium">{row.service}</span>
                 <span className="block truncate text-[12px] text-fg/50">
-                  {row.note ?? "Invoicing agent"} · {row.time}
+                  {row.note ?? "Release agent"} · {row.time}
                 </span>
               </span>
               <span className="text-right">

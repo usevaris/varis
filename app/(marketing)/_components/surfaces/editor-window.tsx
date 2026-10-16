@@ -13,41 +13,43 @@ import { highlightLine } from "../code";
 import { Screen } from "./screen";
 
 /**
- * A code editor open on Northwind Labs' rates route: the fx-rates service the
- * hero's agent buys. The three Varis additions carry a source-control gutter
- * mark, as an editor shows lines added since the last commit. The terminal
- * panel below runs `varis publish`, with the CLI's real output, typing the
- * command once the screen scrolls into view.
+ * A code editor open on Sentinel Labs' review route: the security-review
+ * service the hero's agent buys. Sentinel hosts a security model, and this
+ * route is how agents reach it. The three Varis additions carry a
+ * source-control gutter mark, as an editor shows lines added since the last
+ * commit. The terminal panel below runs `varis publish`, with the CLI's real
+ * output, typing the command once the screen scrolls into view.
  */
 const LINES: { code: string; added?: boolean }[] = [
   { code: `import { Varis } from "@usevaris/sdk";`, added: true },
-  { code: `import { latestRates, type Rates, type RatesQuery } from "@/lib/rates";` },
+  { code: `import { reviewDiff, type Review, type ReviewRequest } from "@/lib/model";` },
   { code: `` },
   { code: `const varis = new Varis();`, added: true },
   { code: `` },
-  { code: `varis.services.define<RatesQuery, Rates>({`, added: true },
-  { code: `  slug: "fx-rates",`, added: true },
-  { code: `  name: "FX rates",`, added: true },
-  { code: `  description: "Live exchange rates for 160 currencies.",`, added: true },
-  { code: `  service_type: "data",`, added: true },
-  { code: `  categories: ["finance", "forex"],`, added: true },
-  { code: `  path: "/rates",`, added: true },
-  { code: `  price_cents: 1,`, added: true },
+  { code: `varis.services.define<ReviewRequest, Review>({`, added: true },
+  { code: `  slug: "security-review",`, added: true },
+  { code: `  name: "Security review",`, added: true },
+  { code: `  description: "Finds security flaws in a code diff, with fixes.",`, added: true },
+  { code: `  service_type: "model",`, added: true },
+  { code: `  categories: ["security", "code-review"],`, added: true },
+  { code: `  method: "POST",`, added: true },
+  { code: `  path: "/review",`, added: true },
+  { code: `  price_cents: 40,`, added: true },
   { code: `});`, added: true },
   { code: `` },
-  { code: `export async function GET(request: Request) {` },
+  { code: `export async function POST(request: Request) {` },
   { code: `  if (!(await varis.verifyRequest(request))) {`, added: true },
   { code: `    return new Response("Unauthorized", { status: 401 });`, added: true },
   { code: `  }`, added: true },
-  { code: `  const query = new URL(request.url).searchParams;` },
-  { code: `  return Response.json(await latestRates(query.get("base"), query.getAll("symbols")));` },
+  { code: `  const { diff, language } = await request.json();` },
+  { code: `  return Response.json(await reviewDiff(diff, language));` },
   { code: `}` },
 ];
 
 const TREE = [
-  { depth: 0, name: "northwind-rates", folder: true, open: true },
+  { depth: 0, name: "sentinel-api", folder: true, open: true },
   { depth: 1, name: "app", folder: true, open: true },
-  { depth: 2, name: "rates", folder: true, open: true },
+  { depth: 2, name: "review", folder: true, open: true },
   { depth: 3, name: "route.ts", active: true },
   { depth: 1, name: "lib", folder: true },
   { depth: 1, name: "package.json", json: true },
@@ -57,9 +59,7 @@ const TREE = [
 export function EditorWindow({ className = "" }: { className?: string }) {
   return (
     <Screen
-      label="Northwind Labs' rates route with three Varis additions, and a terminal running varis publish, which creates the fx-rates service."
-      focus={{ x: 620, y: 420 }}
-      minScale={0.5}
+      label="Sentinel Labs' review route with three Varis additions, and a terminal running varis publish, which creates the security-review service."
       className={className}
     >
       <div className="flex h-full text-[13.5px]">
@@ -73,7 +73,7 @@ export function EditorWindow({ className = "" }: { className?: string }) {
               <span className="ml-1 size-2 rounded-full bg-fg/40" />
             </span>
           </div>
-          <pre className="min-h-0 flex-1 overflow-hidden py-2.5 font-mono text-[13.5px] leading-[20px]">
+          <pre className="min-h-0 flex-1 overflow-hidden py-2 font-mono text-[13.5px] leading-[20px]">
             <code className="block">
               {LINES.map((line, i) => (
                 <div key={i} className="flex">
@@ -149,12 +149,12 @@ const OK = "text-[hsl(var(--hue-green))]";
 
 const OUTPUT: { text: ReactNode; gap: number }[] = [
   { text: <span className={OK}>✓ Built varis.json: 1 service.</span>, gap: 0 },
-  { text: <span className="text-fg/75">{"  "}fx-rates</span>, gap: 120 },
+  { text: <span className="text-fg/75">{"  "}security-review</span>, gap: 120 },
   { text: " ", gap: 700 },
   {
     text: (
       <>
-        <span className={OK}>✓ fx-rates  created</span>
+        <span className={OK}>✓ security-review  created</span>
         <span className="text-fg/40"> (var_srvc_7Hq2Lk9x)</span>
       </>
     ),
@@ -173,7 +173,7 @@ const PROMPT_MS = ARRIVALS[ARRIVALS.length - 1] + 300;
 
 function TerminalPanel() {
   return (
-    <div className="h-[226px] shrink-0 shadow-[inset_0_0.5px_0_var(--window-chrome)]">
+    <div className="h-[206px] shrink-0 shadow-[inset_0_0.5px_0_var(--window-chrome)]">
       <div className="flex h-9 items-center gap-6 px-5 text-[11.5px] font-medium tracking-[0.04em] text-fg/45 uppercase">
         <span>Problems</span>
         <span>Output</span>
@@ -216,7 +216,7 @@ function TerminalPanel() {
 function Prompt() {
   return (
     <span>
-      <span className="text-[hsl(var(--hue-blue))]">~/northwind-rates</span>
+      <span className="text-[hsl(var(--hue-blue))]">~/sentinel-api</span>
       <span className="text-fg/45"> % </span>
     </span>
   );

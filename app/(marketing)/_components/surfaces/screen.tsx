@@ -4,9 +4,12 @@ import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 /**
  * A computer screen: a 16:9 window with no title bar, showing an app drawn
- * at a real desktop size (1280 by 720) and scaled to fit. On a narrow screen
- * it stops shrinking at `minScale`, so text stays legible, and crops to the
- * area around `focus` instead, keeping the 16:9 frame.
+ * at a real desktop size (1280 by 720) and scaled to the frame's width.
+ *
+ * Like a real screenshot on a product page, a screen is usually larger than
+ * the stage it sits on: the stage positions it so the part that matters is
+ * in view, and clips the rest. The stage decides that crop with the frame's
+ * position and width, per breakpoint.
  *
  * Purely a picture: hidden from assistive technology and described by
  * `label`.
@@ -17,50 +20,40 @@ const HEIGHT = 720;
 
 export function Screen({
   label,
-  focus = { x: WIDTH / 2, y: HEIGHT / 2 },
-  minScale = 0.5,
   className = "",
   children,
 }: {
   /** What the picture shows, for screen readers. */
   label: string;
-  /** The point to keep in view when cropping, in design pixels. */
-  focus?: { x: number; y: number };
-  minScale?: number;
   className?: string;
   children: ReactNode;
 }) {
   const frame = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
 
-  // Writes the transform straight to the canvas: it changes with every
-  // resize, and nothing else on the page depends on it.
+  // Writes the scale straight to the canvas: it changes with every resize,
+  // and nothing else on the page depends on it.
   useLayoutEffect(() => {
     const outer = frame.current;
     const inner = canvas.current;
     if (!outer || !inner) return;
 
     const fit = () => {
-      const width = outer.clientWidth;
-      const height = outer.clientHeight;
-      const scale = Math.max(width / WIDTH, minScale);
-      const x = clamp(width / 2 - focus.x * scale, width - WIDTH * scale, 0);
-      const y = clamp(height / 2 - focus.y * scale, height - HEIGHT * scale, 0);
-      inner.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+      inner.style.transform = `scale(${outer.clientWidth / WIDTH})`;
     };
 
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(outer);
     return () => observer.disconnect();
-  }, [focus.x, focus.y, minScale]);
+  }, []);
 
   return (
     <figure
       ref={frame}
       role="img"
       aria-label={label}
-      className={`window relative aspect-video w-full overflow-hidden ${className}`}
+      className={`window aspect-video overflow-hidden ${className}`}
     >
       <div
         ref={canvas}
@@ -72,8 +65,4 @@ export function Screen({
       </div>
     </figure>
   );
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), max);
 }
