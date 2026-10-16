@@ -12,8 +12,9 @@ const PUBLIC_ROUTES = ["/", "/sign-in", "/sign-up", "/auth/callback"];
 
 // Route prefixes reachable without a session. /fund/<token> is the funding
 // link an agent hands its human, who is usually signed out; the token is the
-// page's own authority.
-const PUBLIC_PREFIXES = ["/fund/"];
+// page's own authority. /legal/ holds the terms and privacy policy, which
+// anyone must be able to read before signing up.
+const PUBLIC_PREFIXES = ["/fund/", "/legal/"];
 
 function isPublicRoute(pathname: string): boolean {
   return PUBLIC_ROUTES.includes(pathname) ||
