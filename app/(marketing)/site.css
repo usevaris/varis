@@ -470,3 +470,26 @@
   background: color-mix(in srgb, hsl(var(--hue-blue)) 8%, var(--bg));
   border-color: hsl(var(--hue-blue) / 0.35);
 }
+
+/* ---------------------------------------------------------------------------
+   Docs cards and the closing glow
+   --------------------------------------------------------------------------- */
+.site .doc-card {
+  background: var(--surface);
+}
+
+.site .doc-card:hover {
+  border-color: var(--line-strong);
+}
+
+/* The hero's light, centred low behind the last call to action. */
+.site .closing-glow {
+  inset: 30% 10% -30%;
+  opacity: 0.16;
+}
+
+@media (prefers-color-scheme: dark) {
+  .site .closing-glow {
+    opacity: 0.24;
+  }
+}

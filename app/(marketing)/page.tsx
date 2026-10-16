@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { Gauge, ScrollText, ShieldCheck, Undo2 } from "lucide-react";
+import { ArrowUpRight, Gauge, ScrollText, ShieldCheck, Undo2 } from "lucide-react";
 import Link from "next/link";
-import { DOCS_PATH, VARIS_API_BASE_URL } from "@/lib/constants";
+import { COMMUNITY_URL, DOCS_PATH, VARIS_API_BASE_URL } from "@/lib/constants";
 import { CallSequence } from "./_components/call-sequence";
 import { CallTrace } from "./_components/call-trace";
 import { Container } from "./_components/container";
@@ -24,6 +24,9 @@ export default function Home() {
       <Implementation />
       <Architecture />
       <TwoSides />
+      <Docs />
+      <Outlook />
+      <Closing />
     </main>
   );
 }
@@ -398,5 +401,166 @@ function ArrowLink({
         →
       </span>
     </Link>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+
+const DOC_LINKS = [
+  {
+    title: "Publish a service",
+    line: "From an empty project to a priced, live service in about three minutes.",
+    href: `${DOCS_PATH}/quickstart/publish`,
+  },
+  {
+    title: "Connect an agent",
+    line: "Hook up Claude or your own agent, and make its first paid call.",
+    href: `${DOCS_PATH}/quickstart/agent`,
+  },
+  {
+    title: "TypeScript SDK",
+    line: "Declare services and verify requests with @usevaris/sdk.",
+    href: `${DOCS_PATH}/sdks/typescript`,
+  },
+  {
+    title: "CLI",
+    line: "Install it on macOS, Linux, or Windows, then sign in, test, and publish.",
+    href: `${DOCS_PATH}/cli/install`,
+  },
+  {
+    title: "API reference",
+    line: "Every endpoint, and the credential each one takes.",
+    href: `${DOCS_PATH}/reference`,
+  },
+  {
+    title: "For coding agents",
+    line: "The whole docs as one text file. Hand it to Claude Code or Cursor.",
+    href: `${DOCS_PATH}/llms.txt`,
+  },
+];
+
+function Docs() {
+  return (
+    <section className="border-t border-line py-24 sm:py-32">
+      <Container>
+        <SectionIntro
+          headline="It's all in the docs."
+          lead="From your first published service to your agent's first call, every step is written down."
+        />
+        <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:mt-20 lg:grid-cols-3">
+          {DOC_LINKS.map((doc, i) => (
+            <Reveal key={doc.title} delay={(i % 3) * 70} className="flex">
+              <Link
+                href={doc.href}
+                className="doc-card press group flex flex-1 flex-col rounded-[20px] border border-line p-6"
+              >
+                <span className="flex items-center justify-between gap-3">
+                  <span className="text-[16px] font-medium tracking-[-0.01em]">{doc.title}</span>
+                  <ArrowUpRight
+                    aria-hidden
+                    className="size-4 text-fg/35 transition-[color,transform] duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-fg"
+                  />
+                </span>
+                <span className="mt-2 text-[15px] leading-relaxed text-fg/60">{doc.line}</span>
+              </Link>
+            </Reveal>
+          ))}
+        </div>
+      </Container>
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+
+const NEXT = [
+  {
+    title: "More languages.",
+    line: "TypeScript has an SDK today. Any language can already publish with a hand-written varis.json.",
+  },
+  {
+    title: "Prices below a cent.",
+    line: "Down to a tenth of a cent, for the smallest jobs.",
+  },
+  {
+    title: "An official Claude connector.",
+    line: "Connect from Claude's directory, with no URL to paste.",
+  },
+];
+
+function Outlook() {
+  return (
+    <section className="border-t border-line py-24 sm:py-32">
+      <Container className="grid gap-14 lg:grid-cols-12 lg:gap-16">
+        <div className="lg:col-span-7">
+          <Reveal>
+            <h2 className="headline">
+              Soon, a lot of the internet&rsquo;s customers will be agents.
+            </h2>
+          </Reveal>
+          <Reveal delay={80}>
+            <p className="lead mt-6 max-w-[36rem] text-fg/60">
+              They&rsquo;ll buy research, compute, data, and tools to get work
+              done for the people who run them. That market should be open to
+              anyone with something useful to sell, wherever they are. Varis is
+              how they sell it.
+            </p>
+          </Reveal>
+        </div>
+
+        <div className="lg:col-span-5 lg:pt-3">
+          <Reveal delay={120}>
+            <p className="text-[13px] font-medium text-fg/50">What&rsquo;s next</p>
+          </Reveal>
+          <ul className="mt-5 divide-y divide-line border-y border-line">
+            {NEXT.map((item, i) => (
+              <li key={item.title}>
+                <Reveal delay={160 + i * 70} className="py-5">
+                  <h3 className="text-[16px] font-medium tracking-[-0.01em]">{item.title}</h3>
+                  <p className="mt-1.5 text-[15px] leading-relaxed text-fg/60">{item.line}</p>
+                </Reveal>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Container>
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+
+function Closing() {
+  return (
+    <section className="relative isolate overflow-hidden border-t border-line py-28 sm:py-40">
+      <div aria-hidden className="hero-glow closing-glow" />
+      <Container className="flex flex-col items-center text-center">
+        <Reveal>
+          <h2 className="display max-w-[16ch]">
+            Put your first service in front of agents today.
+          </h2>
+        </Reveal>
+        <Reveal delay={80}>
+          <p className="lead mt-6 max-w-[30rem] text-fg/60">
+            Sign up, and you get $5 in credits to try it from the other side
+            too.
+          </p>
+        </Reveal>
+        <Reveal delay={160} className="mt-10 flex flex-wrap justify-center gap-3">
+          <Link
+            href="/sign-up"
+            className="press inline-flex h-12 items-center rounded-full bg-fg px-6 text-[15px] font-medium text-bg hover:opacity-85"
+          >
+            Get started
+          </Link>
+          <Link
+            href={COMMUNITY_URL}
+            className="press inline-flex h-12 items-center rounded-full border border-line-strong px-6 text-[15px] font-medium text-fg hover:bg-fg/[0.04]"
+          >
+            Ask the community
+          </Link>
+        </Reveal>
+      </Container>
+    </section>
   );
 }
