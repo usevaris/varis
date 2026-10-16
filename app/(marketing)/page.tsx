@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Cell, GridField, Label, Mark, Section } from "./_components/grid";
 import { CodeTabs } from "./_components/code-tabs";
-import { WaitlistForm } from "./_components/waitlist-form";
 
 export const metadata: Metadata = {
   title: { absolute: "Varis — Sell to agents, everywhere." },
@@ -15,7 +14,6 @@ export default function Home() {
       <Hero />
       <WhatYouSell />
       <WhyNow />
-      <Waitlist />
     </main>
   );
 }
@@ -92,10 +90,6 @@ function Hero() {
             paid for every request an agent makes to your servers.
           </p>
 
-          <WaitlistForm className="mt-10 max-w-md" />
-          <p className="mt-3 font-mono text-[13px] text-fg/40">
-            One email now, and one more when we launch. Nothing else.
-          </p>
         </div>
 
         {
@@ -218,31 +212,6 @@ function WhyNow() {
             </p>
           </Cell>
         ))}
-      </div>
-    </Section>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-
-function Waitlist() {
-  return (
-    <Section id="waitlist" className="scroll-mt-16 overflow-hidden">
-      <GridField fade="center" />
-      <Mark className="top-0 left-0" />
-      <Mark className="top-0 left-full" />
-
-      <div className="relative flex flex-col items-center px-6 py-24 text-center sm:px-10 lg:py-32">
-        <Label>Early access</Label>
-        <h2 className="mt-6 max-w-xl text-4xl leading-[1.04] font-medium tracking-[-0.035em] text-balance sm:text-[3.25rem]">
-          Be listed before they come looking.
-        </h2>
-        <p className="mt-6 max-w-md text-[15px] leading-relaxed text-fg/65">
-          We are taking on the first providers by hand. Leave an address and
-          we&rsquo;ll ping you when it&rsquo;s live.
-        </p>
-        <WaitlistForm className="mt-10 w-full max-w-md text-left" />
-      
       </div>
     </Section>
   );

@@ -1,0 +1,197 @@
+/* ---------------------------------------------------------------------------
+   The website's own styles
+
+   Everything the marketing pages need beyond Tailwind's utilities: motion,
+   materials, and the few effects utilities can't express. globals.css stays
+   the app's. Every rule here is scoped under .site, the marketing layout's
+   root, so nothing leaks into the dashboard after a client-side navigation.
+
+   Colours come from globals.css (--bg, --fg, --line, --accent). The five
+   hues below are the app's aurora and spectrum hues, so the website and the
+   dashboard share one palette.
+   --------------------------------------------------------------------------- */
+
+.site {
+  --hue-blue: 217 91% 60%;
+  --hue-violet: 268 85% 66%;
+  --hue-pink: 328 85% 64%;
+  --hue-amber: 38 92% 52%;
+  --hue-teal: 174 78% 40%;
+
+  /* Raised surfaces: code panels, the call trace, cards. */
+  --surface: #fbfbfb;
+  --surface-sunken: #f5f5f5;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.08);
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.06), 0 16px 40px -12px rgb(0 0 0 / 0.18);
+
+  /* Critically damped: a fast start and a long settle, no overshoot. */
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  .site {
+    --hue-teal: 174 70% 48%;
+    --hue-amber: 38 92% 58%;
+    --surface: #111111;
+    --surface-sunken: #0d0d0d;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+    --shadow-float: 0 1px 2px rgb(0 0 0 / 0.6), 0 16px 40px -12px rgb(0 0 0 / 0.8);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Type
+
+   Tracking tightens as size grows; body text stays near zero.
+   --------------------------------------------------------------------------- */
+.site .display {
+  font-size: clamp(2.75rem, 7vw, 5.25rem);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  font-weight: 500;
+  text-wrap: balance;
+}
+
+.site .headline {
+  font-size: clamp(2rem, 4.4vw, 3.375rem);
+  line-height: 1.06;
+  letter-spacing: -0.032em;
+  font-weight: 500;
+  text-wrap: balance;
+}
+
+.site .title {
+  font-size: 1.1875rem;
+  line-height: 1.3;
+  letter-spacing: -0.012em;
+  font-weight: 500;
+}
+
+.site .lead {
+  font-size: clamp(1.0625rem, 1.6vw, 1.25rem);
+  line-height: 1.55;
+  letter-spacing: -0.006em;
+  text-wrap: pretty;
+}
+
+/* ---------------------------------------------------------------------------
+   Press feedback
+
+   On pointer-down, instantly. Buttons and links that look like buttons.
+   --------------------------------------------------------------------------- */
+.site .press {
+  transition:
+    transform 160ms var(--ease-settle),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    opacity 160ms ease;
+}
+
+.site .press:active {
+  transform: scale(0.97);
+  transition-duration: 60ms;
+}
+
+/* ---------------------------------------------------------------------------
+   Reveal on scroll
+
+   Content rises a short way into place the first time it is seen. Hidden
+   only when scripts run, so the page reads fine without them, and never
+   under reduced motion. --reveal-delay staggers siblings.
+   --------------------------------------------------------------------------- */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .site [data-reveal] {
+    transition:
+      opacity 900ms var(--ease-settle),
+      transform 900ms var(--ease-settle);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+
+  .site [data-reveal="hidden"] {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Navigation material
+
+   Translucent, with the page scrolling underneath. The hairline appears only
+   once content is actually under the bar.
+   --------------------------------------------------------------------------- */
+.site .nav-material {
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 1px 0 transparent;
+  transition: box-shadow 240ms ease;
+}
+
+.site .nav-material[data-scrolled="true"] {
+  box-shadow: 0 1px 0 var(--line);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .site .nav-material {
+    background: var(--bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* The early access banner's dot, in the spectrum. */
+.site .spectrum-dot {
+  background: conic-gradient(
+    from 200deg,
+    hsl(var(--hue-blue)),
+    hsl(var(--hue-violet)),
+    hsl(var(--hue-pink)),
+    hsl(var(--hue-amber)),
+    hsl(var(--hue-teal)),
+    hsl(var(--hue-blue))
+  );
+}
+
+/* ---------------------------------------------------------------------------
+   Cookie notice
+
+   A floating card that materialises: it rises, sharpens, and fades in, and
+   leaves the same way it came.
+   --------------------------------------------------------------------------- */
+.site .cookie-notice {
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: var(--shadow-float);
+  transition:
+    opacity 420ms var(--ease-settle),
+    transform 420ms var(--ease-settle),
+    filter 420ms var(--ease-settle);
+}
+
+.site .cookie-notice[data-state="hidden"] {
+  opacity: 0;
+  transform: translateY(12px) scale(0.98);
+  filter: blur(4px);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site .cookie-notice {
+    transition: opacity 200ms ease;
+  }
+
+  .site .cookie-notice[data-state="hidden"] {
+    transform: none;
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .site .cookie-notice {
+    background: var(--bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

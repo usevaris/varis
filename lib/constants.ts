@@ -78,6 +78,28 @@ export const VARIS_DOCS_ORIGIN = IS_LOCAL_DEV
   ? "http://localhost:3001"
   : "https://varis-docs.vercel.app";
 
+/**
+ * The public docs, on this app's own origin: next.config.ts forwards /docs
+ * to VARIS_DOCS_ORIGIN, so a relative link works in production and under
+ * `next dev`.
+ */
+export const DOCS_PATH = "/docs";
+
+/** The usevaris organisation on GitHub: the SDK, the CLI, and the docs. */
+export const GITHUB_URL = "https://github.com/usevaris";
+
+/**
+ * Where users ask questions and get answers: the organisation's GitHub
+ * Discussions. The UI calls it Community.
+ */
+export const COMMUNITY_URL = "https://github.com/orgs/usevaris/discussions";
+
+/**
+ * Feedback opens an issue on the public docs repository, because the app's
+ * own repository is private and the public can't file issues there.
+ */
+export const FEEDBACK_URL = "https://github.com/usevaris/docs/issues/new";
+
 /** Fixed credit rate: 500 credits is $0.05, so one credit is $0.0001. */
 export const CREDITS_PER_USD = 10_000;
 
