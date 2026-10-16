@@ -32,10 +32,10 @@ export function SiteNav() {
         </Link>
 
         <nav className="flex items-center gap-1 text-[14px]">
-          <NavLink href={DOCS_PATH} className="hidden sm:inline-flex">
+          <NavLink href={DOCS_PATH} display="hidden sm:inline-flex">
             Docs
           </NavLink>
-          <NavLink href={COMMUNITY_URL} className="hidden md:inline-flex">
+          <NavLink href={COMMUNITY_URL} display="hidden md:inline-flex">
             Community
           </NavLink>
           <a
@@ -49,7 +49,7 @@ export function SiteNav() {
           <NavLink href="/sign-in">Sign in</NavLink>
           <Link
             href="/sign-up"
-            className="press ml-1 inline-flex h-9 items-center rounded-full bg-fg px-4 font-medium text-bg hover:opacity-85"
+            className="press ml-1 inline-flex h-9 items-center rounded-full bg-fg px-4 font-medium whitespace-nowrap text-bg hover:opacity-85"
           >
             Get started
           </Link>
@@ -61,17 +61,18 @@ export function SiteNav() {
 
 function NavLink({
   href,
-  className = "",
+  display = "inline-flex",
   children,
 }: {
   href: string;
-  className?: string;
+  /** Display utilities, in full: a link hidden on phones passes its own. */
+  display?: string;
   children: React.ReactNode;
 }) {
   return (
     <Link
       href={href}
-      className={`press inline-flex h-9 items-center rounded-full px-3 text-fg/65 hover:bg-fg/5 hover:text-fg ${className}`}
+      className={`press h-9 items-center rounded-full px-3 whitespace-nowrap text-fg/65 hover:bg-fg/5 hover:text-fg ${display}`}
     >
       {children}
     </Link>

@@ -36,7 +36,7 @@ export function CookieNotice() {
       aria-label="Cookie notice"
       aria-hidden={!open}
       data-state={open ? "open" : "hidden"}
-      className="cookie-notice fixed right-4 bottom-4 left-4 z-50 flex items-center gap-4 rounded-2xl border border-line py-3 pr-3 pl-4 sm:right-auto sm:max-w-[380px]"
+      className="cookie-notice glass fixed right-4 bottom-4 left-4 z-50 flex items-center gap-4 rounded-[22px] py-3 pr-3 pl-4 sm:right-auto sm:max-w-[400px]"
     >
       <p className="text-[13.5px] leading-snug text-fg/70">
         We only use essential cookies, the ones that keep you signed in.{" "}
