@@ -1,25 +1,37 @@
-import { ChevronDown, ChevronRight, FileCode2, FileJson, Folder } from "lucide-react";
+import type { CSSProperties, ReactNode } from "react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Files,
+  FileCode2,
+  FileJson,
+  Folder,
+  GitBranch,
+  Search,
+} from "lucide-react";
 import { highlightLine } from "../code";
-import { AppWindow } from "./window";
+import { Screen } from "./screen";
 
 /**
- * A code editor open on a provider's route file. The three Varis additions
- * carry a source-control gutter mark, as an editor shows lines added since
- * the last commit; everything else was already there.
+ * A code editor open on Northwind Labs' rates route: the fx-rates service the
+ * hero's agent buys. The three Varis additions carry a source-control gutter
+ * mark, as an editor shows lines added since the last commit. The terminal
+ * panel below runs `varis publish`, with the CLI's real output, typing the
+ * command once the screen scrolls into view.
  */
 const LINES: { code: string; added?: boolean }[] = [
   { code: `import { Varis } from "@usevaris/sdk";`, added: true },
-  { code: `import { forecast } from "@/lib/weather";` },
+  { code: `import { latestRates, type Rates, type RatesQuery } from "@/lib/rates";` },
   { code: `` },
   { code: `const varis = new Varis();`, added: true },
   { code: `` },
-  { code: `varis.services.define<{ city: string }, Forecast>({`, added: true },
-  { code: `  slug: "weather",`, added: true },
-  { code: `  name: "Weather",`, added: true },
-  { code: `  description: "Today's high and low for any city.",`, added: true },
+  { code: `varis.services.define<RatesQuery, Rates>({`, added: true },
+  { code: `  slug: "fx-rates",`, added: true },
+  { code: `  name: "FX rates",`, added: true },
+  { code: `  description: "Live exchange rates for 160 currencies.",`, added: true },
   { code: `  service_type: "data",`, added: true },
-  { code: `  categories: ["science"],`, added: true },
-  { code: `  path: "/weather",`, added: true },
+  { code: `  categories: ["finance", "forex"],`, added: true },
+  { code: `  path: "/rates",`, added: true },
   { code: `  price_cents: 1,`, added: true },
   { code: `});`, added: true },
   { code: `` },
@@ -27,15 +39,15 @@ const LINES: { code: string; added?: boolean }[] = [
   { code: `  if (!(await varis.verifyRequest(request))) {`, added: true },
   { code: `    return new Response("Unauthorized", { status: 401 });`, added: true },
   { code: `  }`, added: true },
-  { code: `  const city = new URL(request.url).searchParams.get("city");` },
-  { code: `  return Response.json(await forecast(city));` },
+  { code: `  const query = new URL(request.url).searchParams;` },
+  { code: `  return Response.json(await latestRates(query.get("base"), query.getAll("symbols")));` },
   { code: `}` },
 ];
 
 const TREE = [
-  { depth: 0, name: "weather-api", folder: true, open: true },
+  { depth: 0, name: "northwind-rates", folder: true, open: true },
   { depth: 1, name: "app", folder: true, open: true },
-  { depth: 2, name: "weather", folder: true, open: true },
+  { depth: 2, name: "rates", folder: true, open: true },
   { depth: 3, name: "route.ts", active: true },
   { depth: 1, name: "lib", folder: true },
   { depth: 1, name: "package.json", json: true },
@@ -44,63 +56,168 @@ const TREE = [
 
 export function EditorWindow({ className = "" }: { className?: string }) {
   return (
-    <AppWindow
-      label="A route file with three Varis additions: the import, the service declaration, and the request check."
-      title="route.ts — weather-api"
+    <Screen
+      label="Northwind Labs' rates route with three Varis additions, and a terminal running varis publish, which creates the fx-rates service."
+      focus={{ x: 620, y: 420 }}
+      minScale={0.5}
       className={className}
-      bodyClassName="flex"
     >
-      <div className="window-sidebar hidden w-[190px] shrink-0 py-3 text-[12.5px] lg:block">
-        <p className="px-4 pb-2 text-[10.5px] font-semibold tracking-[0.06em] text-fg/40 uppercase">
-          Explorer
-        </p>
-        {TREE.map((item) => (
-          <p
-            key={item.name}
-            style={{ paddingLeft: 12 + item.depth * 12 }}
-            className={`flex items-center gap-1.5 py-[3px] pr-3 ${item.active ? "bg-[hsl(var(--hue-blue)/0.14)] text-fg" : "text-fg/70"}`}
-          >
-            {item.folder
-              ? item.open
-                ? <ChevronDown className="size-3 shrink-0 text-fg/40" />
-                : <ChevronRight className="size-3 shrink-0 text-fg/40" />
-              : <span className="w-3 shrink-0" />}
-            {item.folder
-              ? <Folder className="size-3.5 shrink-0 text-[hsl(var(--hue-blue))]" strokeWidth={1.75} />
-              : item.json
-              ? <FileJson className="size-3.5 shrink-0 text-[hsl(var(--hue-amber))]" strokeWidth={1.75} />
-              : <FileCode2 className="size-3.5 shrink-0 text-[hsl(var(--hue-blue))]" strokeWidth={1.75} />}
-            <span className="truncate">{item.name}</span>
-          </p>
-        ))}
-      </div>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="window-rule flex h-9 shrink-0 items-end gap-px px-2">
-          <span className="flex h-8 items-center gap-1.5 rounded-t-lg bg-fg/[0.05] px-3 text-[12px]">
-            <FileCode2 className="size-3.5 text-[hsl(var(--hue-blue))]" strokeWidth={1.75} />
-            route.ts
-            <span className="ml-1 size-1.5 rounded-full bg-fg/40" />
-          </span>
+      <div className="flex h-full text-[13.5px]">
+        <ActivityBar />
+        <Explorer />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="window-rule flex h-[38px] shrink-0 items-end px-2">
+            <span className="flex h-[34px] items-center gap-2 rounded-t-lg bg-fg/[0.05] px-3.5 text-[13px]">
+              <FileCode2 className="size-4 text-[hsl(var(--hue-blue))]" strokeWidth={1.75} />
+              route.ts
+              <span className="ml-1 size-2 rounded-full bg-fg/40" />
+            </span>
+          </div>
+          <pre className="min-h-0 flex-1 overflow-hidden py-2.5 font-mono text-[13.5px] leading-[20px]">
+            <code className="block">
+              {LINES.map((line, i) => (
+                <div key={i} className="flex">
+                  <span className="w-12 shrink-0 pr-4 text-right text-fg/25 tabular-nums">
+                    {i + 1}
+                  </span>
+                  <span
+                    className={`mr-4 w-[3px] shrink-0 ${line.added ? "bg-[hsl(var(--hue-green))]" : ""}`}
+                  />
+                  <span className="whitespace-pre text-fg/85">
+                    {line.code === "" ? " " : highlightLine(line.code, i)}
+                  </span>
+                </div>
+              ))}
+            </code>
+          </pre>
+          <TerminalPanel />
         </div>
-        <pre className="min-h-0 flex-1 overflow-hidden py-3 font-mono text-[12px] leading-[1.7] sm:text-[12.5px]">
-          <code className="block">
-            {LINES.map((line, i) => (
-              <div key={i} className="flex">
-                <span className="w-10 shrink-0 pr-3 text-right text-fg/25 tabular-nums select-none">
-                  {i + 1}
-                </span>
-                <span
-                  className={`mr-3 w-[3px] shrink-0 ${line.added ? "bg-[hsl(var(--hue-green))]" : ""}`}
-                />
-                <span className="whitespace-pre text-fg/85">
-                  {line.code === "" ? " " : highlightLine(line.code, i)}
-                </span>
-              </div>
-            ))}
-          </code>
-        </pre>
       </div>
-    </AppWindow>
+    </Screen>
+  );
+}
+
+function ActivityBar() {
+  return (
+    <div className="flex w-12 shrink-0 flex-col items-center gap-5 pt-4 text-fg/40 shadow-[inset_-0.5px_0_0_var(--window-chrome)]">
+      <Files className="size-[22px] text-fg/80" strokeWidth={1.5} />
+      <Search className="size-[22px]" strokeWidth={1.5} />
+      <GitBranch className="size-[22px]" strokeWidth={1.5} />
+    </div>
+  );
+}
+
+function Explorer() {
+  return (
+    <div className="window-sidebar w-[232px] shrink-0 py-3 text-[13px]">
+      <p className="px-4 pb-2 text-[11px] font-semibold tracking-[0.06em] text-fg/40 uppercase">
+        Explorer
+      </p>
+      {TREE.map((item) => (
+        <p
+          key={item.name}
+          style={{ paddingLeft: 12 + item.depth * 14 }}
+          className={`flex items-center gap-1.5 py-1 pr-3 ${item.active ? "bg-[hsl(var(--hue-blue)/0.14)]" : "text-fg/70"}`}
+        >
+          {item.folder
+            ? item.open
+              ? <ChevronDown className="size-3.5 shrink-0 text-fg/40" />
+              : <ChevronRight className="size-3.5 shrink-0 text-fg/40" />
+            : <span className="w-3.5 shrink-0" />}
+          {item.folder
+            ? <Folder className="size-4 shrink-0 text-[hsl(var(--hue-blue))]" strokeWidth={1.75} />
+            : item.json
+            ? <FileJson className="size-4 shrink-0 text-[hsl(var(--hue-amber))]" strokeWidth={1.75} />
+            : <FileCode2 className="size-4 shrink-0 text-[hsl(var(--hue-blue))]" strokeWidth={1.75} />}
+          <span className="truncate">{item.name}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* The terminal panel                                                         */
+/* -------------------------------------------------------------------------- */
+
+const COMMAND = "varis publish";
+const TYPE_START_MS = 900;
+const CHAR_MS = 55;
+const OUTPUT_MS = TYPE_START_MS + COMMAND.length * CHAR_MS + 450;
+
+const OK = "text-[hsl(var(--hue-green))]";
+
+const OUTPUT: { text: ReactNode; gap: number }[] = [
+  { text: <span className={OK}>✓ Built varis.json: 1 service.</span>, gap: 0 },
+  { text: <span className="text-fg/75">{"  "}fx-rates</span>, gap: 120 },
+  { text: " ", gap: 700 },
+  {
+    text: (
+      <>
+        <span className={OK}>✓ fx-rates  created</span>
+        <span className="text-fg/40"> (var_srvc_7Hq2Lk9x)</span>
+      </>
+    ),
+    gap: 900,
+  },
+  { text: " ", gap: 900 },
+  { text: <span className={OK}>✓ 1 service: 1 created.</span>, gap: 1000 },
+];
+
+// When each output line arrives: after the one before, by its gap.
+const ARRIVALS = OUTPUT.reduce<number[]>(
+  (times, line) => [...times, (times.at(-1) ?? OUTPUT_MS) + line.gap],
+  [],
+);
+const PROMPT_MS = ARRIVALS[ARRIVALS.length - 1] + 300;
+
+function TerminalPanel() {
+  return (
+    <div className="h-[226px] shrink-0 shadow-[inset_0_0.5px_0_var(--window-chrome)]">
+      <div className="flex h-9 items-center gap-6 px-5 text-[11.5px] font-medium tracking-[0.04em] text-fg/45 uppercase">
+        <span>Problems</span>
+        <span>Output</span>
+        <span className="border-b border-fg/70 pb-1.5 pt-2 text-fg">Terminal</span>
+      </div>
+      <pre className="px-5 pt-1 font-mono text-[13.5px] leading-[20px]">
+        <code className="block">
+          <div className="whitespace-pre">
+            <Prompt />
+            <span
+              className="type-line"
+              style={{
+                "--chars": COMMAND.length,
+                "--seq": `${TYPE_START_MS}ms`,
+                "--type-duration": `${COMMAND.length * CHAR_MS}ms`,
+              } as CSSProperties}
+            >
+              {COMMAND}
+            </span>
+          </div>
+          {OUTPUT.map((line, i) => (
+            <div
+              key={i}
+              className="seq whitespace-pre"
+              style={{ "--seq": `${ARRIVALS[i]}ms` } as CSSProperties}
+            >
+              {line.text}
+            </div>
+          ))}
+          <div className="seq whitespace-pre" style={{ "--seq": `${PROMPT_MS}ms` } as CSSProperties}>
+            <Prompt />
+            <span className="caret inline-block h-[1.1em] w-[0.6em] translate-y-[0.2em] bg-fg/70" />
+          </div>
+        </code>
+      </pre>
+    </div>
+  );
+}
+
+function Prompt() {
+  return (
+    <span>
+      <span className="text-[hsl(var(--hue-blue))]">~/northwind-rates</span>
+      <span className="text-fg/45"> % </span>
+    </span>
   );
 }

@@ -2,18 +2,18 @@ import type { CSSProperties } from "react";
 import { getLogo } from "@/lib/brand";
 
 /**
- * A desktop notification from Varis: the provider's side of the call in the
- * assistant window, arriving as it settles.
+ * A desktop notification from Varis on the provider's screen: Northwind Labs
+ * learning that the hero's agent just paid for fx-rates.
  */
-export function EarningNotification({
-  amount,
+export function SaleNotification({
   service,
+  body,
   time = "now",
   className = "",
   style,
 }: {
-  amount: string;
   service: string;
+  body: string;
   time?: string;
   className?: string;
   style?: CSSProperties;
@@ -27,12 +27,12 @@ export function EarningNotification({
       <AppIcon />
       <div className="min-w-0 flex-1 leading-snug">
         <p className="flex items-baseline justify-between gap-2">
-          <span className="text-[13px] font-semibold">You earned {amount}</span>
+          <span className="truncate text-[13px] font-semibold">
+            New sale: <span className="font-mono text-[12.5px]">{service}</span>
+          </span>
           <span className="shrink-0 text-[11.5px] text-fg/45">{time}</span>
         </p>
-        <p className="mt-0.5 truncate text-[13px] text-fg/70">
-          An agent called <span className="font-mono text-[12px]">{service}</span>.
-        </p>
+        <p className="mt-0.5 truncate text-[13px] text-fg/70">{body}</p>
       </div>
     </div>
   );

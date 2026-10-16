@@ -28,8 +28,7 @@ import {
   SignedRequest,
   TransactionList,
 } from "./_components/surfaces/handles-visuals";
-import { EarningNotification } from "./_components/surfaces/notification";
-import { TerminalWindow } from "./_components/surfaces/terminal-window";
+import { SaleNotification } from "./_components/surfaces/notification";
 
 const DESCRIPTION =
   "Varis is where AI agents find and pay for the services they need. Put a price on something you already run, and get paid every time an agent calls it.";
@@ -52,6 +51,16 @@ export const metadata: Metadata = {
 // client. MCP_RESOURCE_URL in lib/constants.ts is localhost under next dev.
 const MCP_URL = `${VARIS_API_BASE_URL}/v1/mcp`;
 
+/*
+ * The page tells one story. Amaka runs Okoro Trading, a hibiscus exporter in
+ * Lagos. Her assistant drafts an invoice for Van Dijk Foods in Rotterdam,
+ * buying what it needs through Varis along the way, including today's euro
+ * rate from fx-rates, a service Northwind Labs sells. Every section shows
+ * another side of that one afternoon: what the agent bought, the code
+ * Northwind wrote, what Varis did between the two, how Amaka connected her
+ * agent, and what Northwind earned. The visuals in _components/surfaces
+ * share its names and numbers.
+ */
 export default function Home() {
   return (
     <main className="flex-1 overflow-x-clip">
@@ -74,7 +83,7 @@ export default function Home() {
 
 type Wallpaper = "dawn" | "ocean" | "dusk" | "mint" | "ember";
 
-/** A section's opening: an eyebrow, the headline that carries the message, and one more line. */
+/** A section's opening: an eyebrow, the headline that carries the message, and a little more. */
 function SectionIntro({
   eyebrow,
   headline,
@@ -85,14 +94,14 @@ function SectionIntro({
   lead?: ReactNode;
 }) {
   return (
-    <div className="mx-auto max-w-[52rem] text-center">
+    <div className="mx-auto max-w-[50rem] text-center">
       <Reveal>
         <p className="eyebrow text-[hsl(var(--hue-blue))]">{eyebrow}</p>
         <h2 className="headline mt-3">{headline}</h2>
       </Reveal>
       {lead && (
         <Reveal delay={80}>
-          <p className="lead mx-auto mt-6 max-w-[40rem] text-ink-2">{lead}</p>
+          <p className="lead mx-auto mt-5 max-w-[42rem] text-ink-2">{lead}</p>
         </Reveal>
       )}
     </div>
@@ -116,46 +125,27 @@ function Stage({
   );
 }
 
-/** One cell of a bento grid: a headline and a line of text over a picture. */
+/** One cell of a bento grid: a paragraph that reads aloud, over a picture. */
 function Tile({
-  eyebrow,
-  hue,
-  headline,
-  line,
+  text,
   wallpaper,
   className = "",
-  wellClassName = "",
   delay = 0,
   children,
 }: {
-  eyebrow?: string;
-  hue?: string;
-  headline: string;
-  line: string;
+  text: ReactNode;
   wallpaper: Wallpaper;
   className?: string;
-  wellClassName?: string;
   delay?: number;
   children: ReactNode;
 }) {
   return (
-    <Reveal delay={delay} className={`flex ${className}`}>
-      <article className="tile flex flex-1 flex-col p-3">
-        <div className="px-5 pt-6 pb-7 sm:px-7 sm:pt-8">
-          {eyebrow && (
-            <p
-              style={{ color: `hsl(var(--hue-${hue}))` }}
-              className="text-[14px] font-medium"
-            >
-              {eyebrow}
-            </p>
-          )}
-          <h3 className="tile-headline mt-2">{headline}</h3>
-          <p className="mt-3 max-w-[34rem] text-[16px] leading-relaxed text-ink-2">{line}</p>
-        </div>
+    <Reveal delay={delay} className={`flex min-w-0 ${className}`}>
+      <article className="tile flex min-w-0 flex-1 flex-col p-3">
+        <p className="tile-text max-w-[36rem] px-5 pt-6 pb-7 sm:px-7 sm:pt-8">{text}</p>
         <Stage
           wallpaper={wallpaper}
-          className={`mt-auto flex min-h-[280px] items-center justify-center rounded-[22px] p-5 sm:p-8 ${wellClassName}`}
+          className="mt-auto flex min-h-[300px] items-center justify-center rounded-[22px] p-5 sm:p-8"
         >
           {children}
         </Stage>
@@ -175,7 +165,7 @@ function PrimaryButton({ href, children }: { href: string; children: ReactNode }
   );
 }
 
-/** A text link with a chevron, Apple's secondary call to action. */
+/** A text link with a chevron, the secondary call to action. */
 function TextLink({
   href,
   className = "",
@@ -208,16 +198,17 @@ function seq(ms: number): CSSProperties {
 
 function Hero() {
   return (
-    <section className="pt-16 pb-24 sm:pt-24 sm:pb-36">
+    <section className="pt-16 pb-24 sm:pt-24 sm:pb-32">
       <Container className="flex flex-col items-center text-center">
         <Reveal>
           <h1 className="display max-w-[19ch]">Your next customer isn&rsquo;t a person.</h1>
         </Reveal>
         <Reveal delay={80}>
-          <p className="lead mt-6 max-w-[38rem] text-ink-2">
-            AI agents now find, pay for, and call the services they need to get
-            work done. Put a price on something you already run, and get paid
-            every time one calls it.
+          <p className="lead mt-6 max-w-[40rem] text-ink-2">
+            AI agents are doing real work for people now, and they&rsquo;ll pay
+            for the data, compute, and tools that help them finish it. Varis
+            lets them find what you&rsquo;ve built, pay for it, and call it. You
+            set the price, and you get paid every time.
           </p>
         </Reveal>
         <Reveal delay={160} className="mt-9 flex flex-wrap items-center justify-center gap-x-7 gap-y-4">
@@ -230,25 +221,30 @@ function Hero() {
         <Reveal delay={240}>
           <Stage
             wallpaper="dawn"
-            className="flex flex-col gap-4 rounded-[28px] px-3 pt-4 sm:rounded-[36px] sm:px-8 sm:pt-8 lg:block lg:h-[680px] lg:p-0"
+            className="rounded-[28px] px-3 py-4 sm:rounded-[36px] sm:px-10 sm:py-12 lg:px-20 lg:py-16"
           >
-            {/* The provider's side: earnings arriving as calls settle. */}
-            <div className="relative z-20 mx-auto w-full max-w-[340px] lg:absolute lg:top-10 lg:right-10 lg:mx-0">
-              {/* An earlier notification, stacked behind: only its edge shows. */}
-              <div
-                aria-hidden
-                className="glass seq absolute inset-x-3 top-0 h-full translate-y-2.5 rounded-[22px] opacity-70"
-                style={seq(1600)}
-              />
-              <div className="seq-drop relative" style={seq(2300)}>
-                <EarningNotification amount="$0.02" service="pdf-to-markdown" />
+            <div className="relative mx-auto max-w-[1040px]">
+              {/* Northwind's side: the sale arriving as the call settles. */}
+              <div className="relative z-20 mx-auto mb-5 w-full max-w-[340px] lg:absolute lg:-top-9 lg:-right-14 lg:mb-0">
+                {/* An earlier notification, stacked behind: only its edge shows. */}
+                <div
+                  aria-hidden
+                  className="glass seq absolute inset-x-3 top-0 h-full translate-y-2.5 rounded-[22px] opacity-70"
+                  style={seq(1600)}
+                />
+                <div className="seq-drop relative" style={seq(2900)}>
+                  <SaleNotification
+                    service="fx-rates"
+                    body="An agent paid $0.01 for today's euro rates."
+                  />
+                </div>
               </div>
+
+              <AssistantWindow />
+
+              {/* Amaka's side: her agent spending within its limit. */}
+              <BudgetWidget className="seq absolute -bottom-8 -left-14 z-20 hidden lg:block" />
             </div>
-
-            {/* The buyer's side: an agent spending within its limit. */}
-            <BudgetWidget className="seq absolute bottom-10 left-10 z-20 hidden lg:block" />
-
-            <AssistantWindow className="h-[520px] w-full rounded-b-none sm:h-[560px] lg:absolute lg:top-[72px] lg:left-1/2 lg:h-[640px] lg:w-[800px] lg:-translate-x-1/2" />
           </Stage>
         </Reveal>
       </Container>
@@ -267,50 +263,62 @@ function WhatAgentsBuy() {
         <SectionIntro
           eyebrow="What agents buy"
           headline="If an agent needs it to finish the job, you can sell it."
-          lead="Data, compute, content, and tools. Anything you can serve over HTTPS, you can put a price on."
+          lead="Amaka runs a hibiscus exporter in Lagos. To invoice her buyer in Rotterdam, her agent bought four things from four different providers, for 33 cents in all."
         />
         <div className="mt-14 grid gap-4 sm:mt-20 lg:grid-cols-6">
           <Tile
             className="lg:col-span-4"
-            eyebrow="Data"
-            hue="teal"
-            headline="A query, not a licence."
-            line="Agents pay for exactly the rows they need, at the moment they need them."
+            wallpaper="mint"
+            text={
+              <>
+                <strong>First, it read the purchase order.</strong> A
+                PDF-to-Markdown tool turned Van Dijk Foods&rsquo; twelve-page
+                order into text the agent could work with, for two cents.
+              </>
+            }
+          >
+            <PdfToMarkdown />
+          </Tile>
+          <Tile
+            className="lg:col-span-2"
             wallpaper="ocean"
+            delay={80}
+            text={
+              <>
+                <strong>Then it checked the rate.</strong> A live
+                exchange-rate service told it what €2,400 is worth in naira
+                right now, for a cent.
+              </>
+            }
           >
             <RatesWidget />
           </Tile>
           <Tile
             className="lg:col-span-2"
-            eyebrow="Compute"
-            hue="amber"
-            headline="Heavy lifting, by the job."
-            line="Transcription, rendering, and inference. The work an agent can't do on its own."
-            wallpaper="ember"
-            delay={80}
-          >
-            <TranscriptCard />
-          </Tile>
-          <Tile
-            className="lg:col-span-2"
-            eyebrow="Content"
-            hue="pink"
-            headline="Your writing, read by the piece."
-            line="Research and reports that used to need a subscription, sold one read at a time."
             wallpaper="dusk"
+            text={
+              <>
+                <strong>It read up on the naira.</strong> An analyst&rsquo;s
+                brief on where the currency is heading helped it suggest when
+                to send the invoice, for 25 cents.
+              </>
+            }
           >
             <BriefCard />
           </Tile>
           <Tile
             className="lg:col-span-4"
-            eyebrow="Tools"
-            hue="blue"
-            headline="The API you already run."
-            line="Put a price on endpoints you've already built, and agents start calling them."
-            wallpaper="mint"
+            wallpaper="ember"
             delay={80}
+            text={
+              <>
+                <strong>And it caught up on last week&rsquo;s call.</strong> A
+                transcription service turned the call with the buyer into
+                notes, so the invoice matched what they agreed, for five cents.
+              </>
+            }
           >
-            <PdfToMarkdown />
+            <TranscriptCard />
           </Tile>
         </div>
       </Container>
@@ -326,17 +334,17 @@ const COUNTS = [
   {
     number: "3",
     label: "lines of code",
-    line: "The import, the service declaration, and the request check.",
+    line: "The import, the service declaration, and the check that the request came from Varis.",
   },
   {
     number: "1",
     label: "command",
-    line: "varis publish. The first time, it signs you in too.",
+    line: "varis publish. The first time you run it, it signs you in too.",
   },
   {
     number: "0",
     label: "schemas to write",
-    line: "Your TypeScript types become the JSON Schemas agents call against.",
+    line: "Your TypeScript types become the JSON Schemas that agents call against.",
   },
 ];
 
@@ -347,27 +355,26 @@ function ThreeLines() {
         <SectionIntro
           eyebrow="For developers"
           headline="Three lines of code. One command."
-          lead="Add the SDK to the route you already have, then run varis publish. Your service is live, priced, and searchable by every agent on Varis."
+          lead="That exchange rate came from Northwind Labs. Here's everything they changed to sell it to agents: three lines in a route they already had, and one command to publish it."
         />
 
         <Reveal className="mt-14 sm:mt-20">
           <Stage
             wallpaper="dusk"
-            className="flex flex-col gap-4 rounded-[28px] p-3 sm:rounded-[36px] sm:p-8 lg:block lg:h-[640px] lg:p-0"
+            className="rounded-[28px] p-3 sm:rounded-[36px] sm:p-10 lg:px-20 lg:py-16"
           >
-            <EditorWindow className="h-[480px] lg:absolute lg:top-12 lg:left-12 lg:h-[620px] lg:w-[64%]" />
-            <TerminalWindow className="lg:absolute lg:right-12 lg:bottom-12 lg:z-10 lg:w-[44%]" />
+            <EditorWindow className="mx-auto max-w-[1040px]" />
           </Stage>
         </Reveal>
 
-        <div className="mx-auto mt-16 grid max-w-[60rem] gap-10 text-center sm:mt-20 sm:grid-cols-3">
+        <div className="mx-auto mt-16 grid max-w-[64rem] gap-10 text-center sm:mt-20 sm:grid-cols-3">
           {COUNTS.map((count, i) => (
             <Reveal key={count.label} delay={i * 80}>
-              <p className="text-[clamp(3.5rem,7vw,5rem)] leading-none font-medium tracking-[-0.05em] tabular-nums">
+              <p className="text-[clamp(3rem,6vw,4.5rem)] leading-none font-medium tracking-[-0.05em] tabular-nums">
                 {count.number}
               </p>
               <p className="mt-2 text-[17px] font-medium">{count.label}</p>
-              <p className="mx-auto mt-2 max-w-[17rem] text-[15px] leading-relaxed text-ink-2">
+              <p className="mx-auto mt-2 max-w-[18rem] text-[15px] leading-relaxed text-ink-2">
                 {count.line}
               </p>
             </Reveal>
@@ -398,41 +405,62 @@ function WhatVarisHandles() {
       <Container>
         <SectionIntro
           eyebrow="Under the hood"
-          headline="Varis handles everything between the call and the payout."
-          lead="Your service keeps running where it runs today. Varis brings it buyers, checks who's calling and whether they can pay, and only charges when you deliver."
+          headline="Varis handled everything between the question and the payout."
+          lead="Northwind's server kept running where it always runs. Here's what happened between Amaka's agent asking for a rate and Northwind getting paid for it."
         />
         <div className="mt-14 grid gap-4 sm:mt-20 lg:grid-cols-6">
           <Tile
             className="lg:col-span-2"
-            headline="Agents find you on their own."
-            line="Every service is searchable over MCP and HTTP, with its price up front."
             wallpaper="mint"
+            text={
+              <>
+                <strong>The agent found the service on its own.</strong> It
+                searched Varis for exchange rates and saw every price before it
+                called anything.
+              </>
+            }
           >
             <SearchResults />
           </Tile>
           <Tile
             className="lg:col-span-4"
-            headline="Every request is signed."
-            line="Varis signs each call with Ed25519, and one line in your handler checks it. Nobody else can pass for Varis."
             wallpaper="dusk"
             delay={80}
+            text={
+              <>
+                <strong>The request arrived signed.</strong> Varis signed the
+                call to Northwind&rsquo;s server with Ed25519, and one line in
+                their handler checked it before a single rate went out.
+              </>
+            }
           >
             <SignedRequest />
           </Tile>
           <Tile
             className="lg:col-span-3"
-            headline="People set the budget."
-            line="Whoever runs the agent chooses what it can spend per call and per day, right when they connect it."
             wallpaper="dawn"
+            text={
+              <>
+                <strong>Amaka had already set its budget.</strong> When she
+                connected the agent, she chose what it could spend per call and
+                per day, and Varis held it to that.
+              </>
+            }
           >
             <ConsentSheet />
           </Tile>
           <Tile
             className="lg:col-span-3"
-            headline="A failed call costs nothing."
-            line="If a service times out or returns the wrong shape, the held amount goes straight back. Every hold and settlement lands in an append-only ledger."
             wallpaper="ocean"
             delay={80}
+            text={
+              <>
+                <strong>A failed call cost her nothing.</strong> When one
+                transcription service timed out, the five cents held for it went
+                straight back, and the agent tried another. Every step is
+                written to an append-only ledger.
+              </>
+            }
           >
             <TransactionList />
           </Tile>
@@ -458,13 +486,12 @@ function AnyClient() {
           <div className="tile grid gap-3 p-3 lg:grid-cols-2">
             <div className="flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-12">
               <p className="eyebrow text-[hsl(var(--hue-blue))]">For people running agents</p>
-              <h2 className="headline mt-3 text-[clamp(2rem,4vw,3.25rem)]!">
-                Connect from any AI client that speaks MCP.
-              </h2>
-              <p className="lead mt-6 text-ink-2">
-                Claude, ChatGPT, Cursor, VS Code, and every other client that
-                supports MCP with OAuth. Paste one URL, sign in, and give your
-                agent a budget instead of your card.
+              <h2 className="headline mt-3">Your agent connects from the AI you already use.</h2>
+              <p className="lead mt-5 text-ink-2">
+                Amaka&rsquo;s agent runs in Claude. Yours might run in ChatGPT,
+                Cursor, VS Code, or any other client that supports MCP with
+                OAuth. Paste one URL, sign in, and give it a budget instead of
+                your card.
               </p>
               <div className="mt-8 flex max-w-[26rem] items-center gap-2 rounded-[14px] bg-bg py-1.5 pr-1.5 pl-4">
                 <code className="min-w-0 flex-1 truncate font-mono text-[14px]">{MCP_URL}</code>
@@ -509,15 +536,15 @@ function GettingPaid() {
       <Container>
         <SectionIntro
           eyebrow="Getting paid"
-          headline="You set the price, in dollars. We pay you every month."
-          lead="Charge per call, from a cent up, or make it free. Agents pay from prepaid balances, so there's never an invoice to chase."
+          headline="A cent at a time adds up."
+          lead="You price each service in dollars, from a cent up, or make it free. Agents pay from balances they've topped up, so there's nothing to invoice, and what you earn is paid out to your bank every month. Here's how Northwind's dashboard looks."
         />
         <Reveal className="mt-14 sm:mt-20">
           <Stage
             wallpaper="ember"
-            className="flex justify-center rounded-[28px] px-3 pt-4 sm:rounded-[36px] sm:px-12 sm:pt-14"
+            className="rounded-[28px] p-3 sm:rounded-[36px] sm:p-10 lg:px-20 lg:py-16"
           >
-            <DashboardWindow className="w-full max-w-[980px] rounded-b-none" />
+            <DashboardWindow className="mx-auto max-w-[1040px]" />
           </Stage>
         </Reveal>
         <Reveal className="mt-10 text-center">
@@ -535,7 +562,7 @@ function GettingPaid() {
 const DOC_LINKS = [
   {
     title: "Publish a service",
-    line: "From an empty project to a priced, live service in about three minutes.",
+    line: "Go from an empty project to a priced, live service in about three minutes.",
     href: `${DOCS_PATH}/quickstart/publish`,
   },
   {
@@ -545,22 +572,22 @@ const DOC_LINKS = [
   },
   {
     title: "TypeScript SDK",
-    line: "Declare services and verify requests with @usevaris/sdk.",
+    line: "Declare your services and verify requests with @usevaris/sdk.",
     href: `${DOCS_PATH}/sdks/typescript`,
   },
   {
     title: "CLI",
-    line: "Install it on macOS, Linux, or Windows, then test and publish.",
+    line: "Install it on macOS, Linux, or Windows, then test and publish from your terminal.",
     href: `${DOCS_PATH}/cli/install`,
   },
   {
     title: "API reference",
-    line: "Every endpoint, and the credential each one takes.",
+    line: "Every endpoint, and the credential each one expects.",
     href: `${DOCS_PATH}/reference`,
   },
   {
     title: "For coding agents",
-    line: "The whole docs as one text file. Hand it to Claude Code or Cursor.",
+    line: "The whole docs as one text file, ready to hand to Claude Code or Cursor.",
     href: `${DOCS_PATH}/llms.txt`,
   },
 ];
@@ -582,7 +609,7 @@ function Docs() {
                 className="tile press group flex flex-1 flex-col p-7 hover:shadow-[0_0_0_1px_var(--line-strong)]"
               >
                 <span className="flex items-center justify-between gap-3">
-                  <span className="text-[19px] font-medium tracking-[-0.015em]">{doc.title}</span>
+                  <span className="text-[18px] font-medium tracking-[-0.012em]">{doc.title}</span>
                   <ArrowUpRight
                     aria-hidden
                     className="size-5 text-ink-3 transition-[color,transform] duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-fg"
@@ -605,11 +632,11 @@ function Docs() {
 const NEXT = [
   {
     title: "More languages.",
-    line: "TypeScript has an SDK today. Any language can already publish with a hand-written varis.json.",
+    line: "TypeScript has an SDK today, and any language can already publish with a hand-written varis.json.",
   },
   {
     title: "Prices below a cent.",
-    line: "Down to a tenth of a cent, for the smallest jobs.",
+    line: "Down to a tenth of a cent, so even the smallest jobs are worth selling.",
   },
   {
     title: "Official connectors.",
@@ -624,13 +651,13 @@ function Outlook() {
         <SectionIntro
           eyebrow="What's next"
           headline="Soon, a lot of the internet's customers will be agents."
-          lead="They'll buy research, compute, data, and tools to get work done for the people who run them. That market should be open to anyone with something useful to sell, wherever they are. Varis is how they sell it."
+          lead="Amaka didn't hire anyone to read the order or watch the rate. Her agent bought what it needed for 33 cents, and four providers on three continents got paid. That will happen billions of times a day, and anyone with something useful to sell, wherever they are, should be able to earn from it. That's what Varis is for."
         />
         <div className="mt-14 grid gap-4 sm:mt-20 sm:grid-cols-3">
           {NEXT.map((item, i) => (
             <Reveal key={item.title} delay={i * 80} className="flex">
               <div className="tile flex-1 p-7">
-                <h3 className="text-[19px] font-medium tracking-[-0.015em]">{item.title}</h3>
+                <h3 className="text-[18px] font-medium tracking-[-0.012em]">{item.title}</h3>
                 <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{item.line}</p>
               </div>
             </Reveal>
@@ -656,9 +683,9 @@ function Closing() {
           >
             <div className="glass flex w-full max-w-[680px] flex-col items-center rounded-[32px] px-6 py-12 text-center sm:px-12 sm:py-16">
               <h2 className="headline">Put your first service in front of agents today.</h2>
-              <p className="lead mt-6 max-w-[30rem] text-fg/70">
-                Sign up and get $5 in credits to try it from the agent&rsquo;s
-                side too.
+              <p className="lead mt-5 max-w-[30rem] text-fg/70">
+                Sign up and you&rsquo;ll get $5 in credits, so you can try it from
+                the agent&rsquo;s side too.
               </p>
               <div className="mt-9 flex flex-wrap items-center justify-center gap-x-7 gap-y-4">
                 <PrimaryButton href="/sign-up">Get started</PrimaryButton>
