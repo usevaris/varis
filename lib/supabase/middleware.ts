@@ -13,8 +13,10 @@ const PUBLIC_ROUTES = ["/", "/sign-in", "/sign-up", "/auth/callback"];
 // Route prefixes reachable without a session. /fund/<token> is the funding
 // link an agent hands its human, who is usually signed out; the token is the
 // page's own authority. /legal/ holds the terms and privacy policy, which
-// anyone must be able to read before signing up.
-const PUBLIC_PREFIXES = ["/fund/", "/legal/"];
+// anyone must be able to read before signing up. /opengraph-image is the
+// website's link preview, fetched by crawlers that never sign in; Next adds
+// a hash to its path.
+const PUBLIC_PREFIXES = ["/fund/", "/legal/", "/opengraph-image"];
 
 function isPublicRoute(pathname: string): boolean {
   return PUBLIC_ROUTES.includes(pathname) ||

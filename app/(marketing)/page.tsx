@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { ArrowUpRight, Gauge, ScrollText, ShieldCheck, Undo2 } from "lucide-react";
 import Link from "next/link";
-import { COMMUNITY_URL, DOCS_PATH, VARIS_API_BASE_URL } from "@/lib/constants";
+import {
+  COMMUNITY_URL,
+  DOCS_PATH,
+  VARIS_API_BASE_URL,
+  VARIS_APP_URL,
+} from "@/lib/constants";
 import { CallSequence } from "./_components/call-sequence";
 import { CallTrace } from "./_components/call-trace";
 import { Container } from "./_components/container";
@@ -10,10 +15,21 @@ import { PublishTerminal } from "./_components/publish-terminal";
 import { Reveal } from "./_components/reveal";
 import { RouteDiff } from "./_components/route-diff";
 
+const DESCRIPTION =
+  "Varis is where AI agents find and pay for the services they need. Put a price on something you already run, and get paid every time an agent calls it.";
+
 export const metadata: Metadata = {
-  title: { absolute: "Varis — Sell to agents, everywhere." },
-  description:
-    "A marketplace for autonomous agents to buy the services. List something you already run, set a price, and get paid by the call.",
+  metadataBase: new URL(VARIS_APP_URL),
+  title: { absolute: "Varis: sell to AI agents, by the call" },
+  description: DESCRIPTION,
+  openGraph: {
+    title: "Varis",
+    description: DESCRIPTION,
+    url: "/",
+    siteName: "Varis",
+    type: "website",
+  },
+  twitter: { card: "summary_large_image", title: "Varis", description: DESCRIPTION },
 };
 
 export default function Home() {
