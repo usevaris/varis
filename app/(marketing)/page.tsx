@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { Gauge, ScrollText, ShieldCheck, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { DOCS_PATH } from "@/lib/constants";
+import { CallSequence } from "./_components/call-sequence";
 import { CallTrace } from "./_components/call-trace";
 import { Container } from "./_components/container";
 import { PublishTerminal } from "./_components/publish-terminal";
@@ -19,6 +21,7 @@ export default function Home() {
       <Hero />
       <UseCases />
       <Implementation />
+      <Architecture />
     </main>
   );
 }
@@ -224,6 +227,68 @@ function Implementation() {
               </p>
             </Reveal>
           </div>
+        </div>
+      </Container>
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+
+const GUARANTEES = [
+  {
+    icon: ShieldCheck,
+    title: "Every request is signed.",
+    line:
+      "Varis signs each call with Ed25519, and one line in your handler checks it. Nobody else can pass for Varis.",
+  },
+  {
+    icon: Gauge,
+    title: "Agents spend within limits.",
+    line:
+      "Each agent has its own daily and per-call limits, set by the person who runs it.",
+  },
+  {
+    icon: Undo2,
+    title: "A failed call costs nothing.",
+    line:
+      "If a service times out, errors, or returns the wrong shape, the charge reverses on its own.",
+  },
+  {
+    icon: ScrollText,
+    title: "Every credit is accounted for.",
+    line:
+      "Holds, settlements, and reversals go into an append-only ledger. Nothing is edited after the fact.",
+  },
+];
+
+function Architecture() {
+  return (
+    <section className="border-t border-line py-24 sm:py-32">
+      <Container>
+        <SectionIntro
+          headline="Varis handles everything between the call and the payout."
+          lead="Your service keeps running where it runs today. Varis sits in front of it, checks who's calling and whether they can pay, and only charges when you deliver."
+        />
+
+        <div className="mt-14 grid items-start gap-12 lg:mt-20 lg:grid-cols-12 lg:gap-16">
+          <Reveal className="min-w-0 lg:col-span-7">
+            <CallSequence />
+          </Reveal>
+
+          <ul className="grid gap-x-8 gap-y-9 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1 lg:pt-4">
+            {GUARANTEES.map(({ icon: Icon, title, line }, i) => (
+              <li key={title}>
+                <Reveal delay={i * 70} className="flex gap-4">
+                  <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-fg/45" strokeWidth={1.75} />
+                  <div>
+                    <h3 className="text-[16px] font-medium tracking-[-0.01em]">{title}</h3>
+                    <p className="mt-1.5 text-[15px] leading-relaxed text-fg/60">{line}</p>
+                  </div>
+                </Reveal>
+              </li>
+            ))}
+          </ul>
         </div>
       </Container>
     </section>

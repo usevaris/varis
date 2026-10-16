@@ -419,3 +419,54 @@
     transform: translateY(4px);
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Sequence diagram
+   --------------------------------------------------------------------------- */
+.site .lifeline {
+  background-image: linear-gradient(to bottom, var(--line-strong) 50%, transparent 50%);
+  background-size: 1px 6px;
+}
+
+/* An arrow is a 1px line with a head drawn by ::after at the end it points
+   to. Replies are dashed. */
+.site .sequence-arrow {
+  position: relative;
+  height: 1px;
+  background: color-mix(in srgb, var(--fg) 45%, transparent);
+}
+
+.site .sequence-arrow[data-reply="true"] {
+  background: repeating-linear-gradient(
+    to right,
+    color-mix(in srgb, var(--fg) 40%, transparent) 0 4px,
+    transparent 4px 7px
+  );
+}
+
+.site .sequence-arrow::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--fg) 55%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--fg) 55%, transparent);
+}
+
+.site .sequence-arrow[data-direction="right"]::after {
+  right: 0;
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.site .sequence-arrow[data-direction="left"]::after {
+  left: 0;
+  transform: translateY(-50%) rotate(-135deg);
+}
+
+/* What Varis does between messages, in the brand blue. */
+.site .sequence-note {
+  color: color-mix(in srgb, var(--fg) 85%, transparent);
+  background: color-mix(in srgb, hsl(var(--hue-blue)) 8%, var(--bg));
+  border-color: hsl(var(--hue-blue) / 0.35);
+}
