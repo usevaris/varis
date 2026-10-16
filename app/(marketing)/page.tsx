@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { Gauge, ScrollText, ShieldCheck, Undo2 } from "lucide-react";
 import Link from "next/link";
-import { DOCS_PATH } from "@/lib/constants";
+import { DOCS_PATH, VARIS_API_BASE_URL } from "@/lib/constants";
 import { CallSequence } from "./_components/call-sequence";
 import { CallTrace } from "./_components/call-trace";
 import { Container } from "./_components/container";
+import { CopyButton } from "./_components/copy-button";
 import { PublishTerminal } from "./_components/publish-terminal";
 import { Reveal } from "./_components/reveal";
 import { RouteDiff } from "./_components/route-diff";
@@ -22,6 +23,7 @@ export default function Home() {
       <UseCases />
       <Implementation />
       <Architecture />
+      <TwoSides />
     </main>
   );
 }
@@ -292,5 +294,109 @@ function Architecture() {
         </div>
       </Container>
     </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+
+// Always the production URL: this is what a visitor pastes into Claude.
+// MCP_RESOURCE_URL in lib/constants.ts points at localhost under next dev.
+const MCP_URL = `${VARIS_API_BASE_URL}/v1/mcp`;
+
+const EXAMPLE_PRICES = ["Free", "$0.01", "$0.25", "$1.00"];
+
+function TwoSides() {
+  return (
+    <section className="border-t border-line py-24 sm:py-32">
+      <Container className="grid gap-4 lg:grid-cols-2">
+        <Reveal className="flex">
+          <SideCard
+            eyebrow="For providers"
+            headline="You set the price, in dollars."
+            body="Charge per call, from a cent up, or make it free. Your earnings add up as agents call, and they're paid out to your bank every month."
+            link={{ label: "Publish your first service", href: `${DOCS_PATH}/quickstart/publish` }}
+          >
+            <ul className="flex flex-wrap gap-2">
+              {EXAMPLE_PRICES.map((price) => (
+                <li
+                  key={price}
+                  className="rounded-full border border-line bg-bg px-3.5 py-1.5 font-mono text-[13px] text-fg/75"
+                >
+                  {price}
+                  {price !== "Free" && <span className="text-fg/40"> / call</span>}
+                </li>
+              ))}
+            </ul>
+          </SideCard>
+        </Reveal>
+
+        <Reveal delay={80} className="flex">
+          <SideCard
+            eyebrow="For people running agents"
+            headline="Give your agent a budget, not your card."
+            body="Top up a balance, then add Varis to Claude as a custom connector. You sign in once and choose what it can spend per day and per call."
+            link={{ label: "Connect an assistant", href: `${DOCS_PATH}/use/connect-an-assistant` }}
+          >
+            <div className="flex items-center gap-2 rounded-xl border border-line bg-bg py-1.5 pr-1.5 pl-4">
+              <code className="min-w-0 flex-1 truncate font-mono text-[13px] text-fg/80">
+                {MCP_URL}
+              </code>
+              <CopyButton text={MCP_URL} />
+            </div>
+          </SideCard>
+        </Reveal>
+      </Container>
+    </section>
+  );
+}
+
+function SideCard({
+  eyebrow,
+  headline,
+  body,
+  link,
+  children,
+}: {
+  eyebrow: string;
+  headline: string;
+  body: string;
+  link: { label: string; href: string };
+  children: React.ReactNode;
+}) {
+  return (
+    <article className="flex flex-1 flex-col rounded-[24px] border border-line bg-[var(--surface)] p-7 sm:p-10">
+      <p className="text-[13px] font-medium text-fg/50">{eyebrow}</p>
+      <h2 className="mt-4 text-[1.75rem] leading-[1.12] font-medium tracking-[-0.025em] text-balance sm:text-[2.125rem]">
+        {headline}
+      </h2>
+      <p className="mt-4 max-w-[30rem] text-[16px] leading-relaxed text-fg/60">{body}</p>
+      <div className="mt-8">{children}</div>
+      <ArrowLink href={link.href} className="mt-auto self-start pt-10">
+        {link.label}
+      </ArrowLink>
+    </article>
+  );
+}
+
+/** A text link with an arrow that nudges forward on hover. */
+function ArrowLink({
+  href,
+  className = "",
+  children,
+}: {
+  href: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`group inline-flex items-center gap-1.5 text-[15px] font-medium text-fg ${className}`}
+    >
+      {children}
+      <span aria-hidden className="transition-transform duration-200 group-hover:translate-x-0.5">
+        →
+      </span>
+    </Link>
   );
 }
