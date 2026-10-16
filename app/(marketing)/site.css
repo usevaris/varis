@@ -315,3 +315,29 @@
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Use cases
+   --------------------------------------------------------------------------- */
+.site .use-case {
+  background: var(--surface);
+  transition: border-color 240ms ease;
+}
+
+.site .use-case:hover {
+  border-color: hsl(var(--card-hue) / 0.45);
+}
+
+.site .use-case-dot {
+  background: hsl(var(--card-hue));
+}
+
+.site .use-case-kind {
+  color: hsl(var(--card-hue));
+}
+
+/* The title needs room above the listing row, which mt-auto pins to the
+   bottom so the four cards' rows line up. */
+.site .use-case h3 + p {
+  margin-bottom: 1.75rem;
+}

@@ -4,7 +4,6 @@ import { DOCS_PATH } from "@/lib/constants";
 import { CallTrace } from "./_components/call-trace";
 import { Container } from "./_components/container";
 import { Reveal } from "./_components/reveal";
-import { Cell, Label, Section } from "./_components/grid";
 
 export const metadata: Metadata = {
   title: { absolute: "Varis — Sell to agents, everywhere." },
@@ -16,8 +15,7 @@ export default function Home() {
   return (
     <main className="flex-1">
       <Hero />
-      <WhatYouSell />
-      <WhyNow />
+      <UseCases />
     </main>
   );
 }
@@ -66,112 +64,106 @@ function Hero() {
 
 /* -------------------------------------------------------------------------- */
 
-const SELLABLE = [
-  {
-    title: "The API you already run",
-    line: "If it answers over the internet, it can earn.",
-  },
-  {
-    title: "Your data",
-    line: "Sell a query instead of negotiating a contract.",
-  },
-  {
-    title: "Your tools",
-    line: "The functions agents already reach for, with a price attached.",
-  },
-  {
-    title: "The work in between",
-    line: "Jobs too small to invoice are worth selling by the call.",
-  },
-];
-
-function WhatYouSell() {
+/** A section's opening: the headline carries the message, the lead adds one more thing. */
+function SectionIntro({
+  headline,
+  lead,
+  className = "",
+}: {
+  headline: React.ReactNode;
+  lead?: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <Section>
-      <div className="grid lg:grid-cols-12">
-        <div className="px-6 py-14 sm:px-10 lg:col-span-5 lg:py-20">
-          <Label index="01">What you sell</Label>
-          <h2 className="mt-6 max-w-sm text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-balance sm:text-[2.5rem]">
-            If an agent would pay for it, list it.
-          </h2>
-          <p className="mt-6 max-w-sm text-[15px] leading-relaxed text-fg/65">
-            A listing is a price on something you already run. Varis brings the
-            buyers, checks who they are, and makes sure the money arrives.
-          </p>
-        </div>
-
-        <div className="grid border-t border-line sm:grid-cols-2 lg:col-span-7 lg:border-t-0 lg:border-l">
-          {SELLABLE.map(({ title, line }) => (
-            <Cell key={title} className="sm:p-7">
-              <p className="text-[15px] font-medium tracking-tight">{title}</p>
-              <p className="mt-2.5 text-[13.5px] leading-relaxed text-fg/60">
-                {line}
-              </p>
-            </Cell>
-          ))}
-        </div>
-      </div>
-    </Section>
+    <div className={`max-w-[44rem] ${className}`}>
+      <Reveal>
+        <h2 className="headline">{headline}</h2>
+      </Reveal>
+      {lead && (
+        <Reveal delay={80}>
+          <p className="lead mt-6 text-fg/60">{lead}</p>
+        </Reveal>
+      )}
+    </div>
   );
 }
 
 /* -------------------------------------------------------------------------- */
 
-const WHY = [
+// One example per kind of thing agents buy. The same four services play in
+// the hero's call trace, so the page tells one story.
+const USE_CASES = [
   {
-    title: "Your buyer never signs up",
+    kind: "Content",
+    hue: "pink",
+    title: "Your writing, read by the piece.",
     line:
-      "An agent cannot complete your onboarding form, read your pricing page, or wait for a demo. It can pay for an answer.",
+      "Research, reports, and archives that used to sit behind a subscription, sold one read at a time.",
+    slug: "market-brief",
+    price: "$0.25",
   },
   {
-    title: "Usage is the unit",
+    kind: "Compute",
+    hue: "amber",
+    title: "Heavy lifting, by the job.",
     line:
-      "One call, one price. No seats to count, no tier to negotiate, no annual commitment to defend.",
+      "Transcription, rendering, and inference. The work an agent can’t do on its own.",
+    slug: "transcribe",
+    price: "$0.05",
   },
   {
-    title: "The decision takes milliseconds",
+    kind: "Data",
+    hue: "teal",
+    title: "A query, not a licence.",
     line:
-      "No procurement, no security questionnaire, no quarter-long cycle between interest and revenue.",
+      "Agents pay for exactly the rows they need, at the moment they need them.",
+    slug: "fx-rates",
+    price: "$0.01",
   },
   {
-    title: "Distribution you do not build",
+    kind: "Tools",
+    hue: "blue",
+    title: "The API you already run.",
     line:
-      "Every agent runtime is a channel you would otherwise have to win one developer at a time.",
+      "Put a price on endpoints you’ve already built, and agents start calling them.",
+    slug: "pdf-to-markdown",
+    price: "$0.02",
   },
-  {
-    title: "Small work becomes sellable",
-    line:
-      "Work too small to bill a human for is worth listing when the buyer is a machine with a balance.",
-  },
-  {
-    title: "You are early",
-    line:
-      "Agents are already spending. Most of what they will need is not listed anywhere yet.",
-  },
-];
+] as const;
 
-function WhyNow() {
+function UseCases() {
   return (
-    <Section>
-      <div className="px-6 py-14 sm:px-10 lg:py-16">
-        <Label index="02">Why now</Label>
-        <h2 className="mt-6 max-w-lg text-3xl leading-[1.08] font-medium tracking-[-0.03em] text-balance sm:text-[2.5rem]">
-          Sell to agents, everywhere.
-        </h2>
-      </div>
+    <section className="py-24 sm:py-32">
+      <Container>
+        <SectionIntro
+          headline="If an agent needs it to finish the job, you can sell it."
+          lead="Agents do real work for people now, and they keep running into things they can't do alone. Anything you can serve over HTTPS, you can put a price on."
+        />
 
-      <div className="grid border-t border-line sm:grid-cols-2 lg:grid-cols-3">
-        {WHY.map((item) => (
-          <Cell key={item.title}>
-            <p className="text-[15px] font-medium tracking-tight">
-              {item.title}
-            </p>
-            <p className="mt-2.5 text-[13.5px] leading-relaxed text-fg/60">
-              {item.line}
-            </p>
-          </Cell>
-        ))}
-      </div>
-    </Section>
+        <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:mt-20 lg:grid-cols-4">
+          {USE_CASES.map((item, i) => (
+            <Reveal key={item.kind} delay={i * 70} className="flex">
+              <article
+                style={{ "--card-hue": `var(--hue-${item.hue})` } as React.CSSProperties}
+                className="use-case flex flex-1 flex-col rounded-[20px] border border-line p-6"
+              >
+                <p className="flex items-center gap-2 text-[13px] font-medium">
+                  <span aria-hidden className="use-case-dot size-1.5 rounded-full" />
+                  <span className="use-case-kind">{item.kind}</span>
+                </p>
+                <h3 className="title mt-5">{item.title}</h3>
+                <p className="mt-3 text-[15px] leading-relaxed text-fg/60">
+                  {item.line}
+                </p>
+                <p className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-4 font-mono text-[13px]">
+                  <span className="truncate text-fg/75">{item.slug}</span>
+                  <span className="shrink-0 text-fg/50">{item.price} per call</span>
+                </p>
+              </article>
+            </Reveal>
+          ))}
+        </div>
+      </Container>
+    </section>
   );
 }

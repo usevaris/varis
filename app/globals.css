@@ -3,18 +3,11 @@
 :root {
   --bg: #ffffff;
   --fg: #171717;
-  /* Hairlines. Every rule on the marketing page is one of these two, so the
-     whole grid changes weight from here.
-
-     These are opaque on purpose. Grid cells pull their own rule onto the
-     neighbouring one with a negative margin, and two translucent 1px lines
-     stacked read as one dark line. Opaque values stack invisibly. The numbers
-     below are the old 9% and 16% of --fg composited over --bg. */
+  /* Hairlines, opaque on purpose: two translucent 1px lines that meet read
+     as one dark line. The values are 9% and 16% of --fg over --bg. */
   --line: #eaeaea;
   --line-strong: #dadada;
-  /* The hero's background grid only: texture, not structure, so it sits
-     well under the frame's rules. */
-  --line-faint: #f3f3f3;
+
   /* The one chromatic colour in the system. Used on a status dot, a check,
      and nothing else. */
   --accent: #2563eb;
@@ -40,7 +33,6 @@
     /* Dark needs a touch more contrast to read as a line rather than noise. */
     --line: #232323;
     --line-strong: #373737;
-    --line-faint: #161616;
     --accent: #60a5fa;
   }
 }
@@ -160,53 +152,6 @@ body {
 
 .waitlist-arc:focus-within::after {
   opacity: 0;
-}
-
-/* ---------------------------------------------------------------------------
-   Marketing grid field
-
-   A tiling ruled surface that sits behind a section and is masked so it fades
-   before it reaches the content it would otherwise compete with. The cell size
-   is a variable so a section can run a coarser grid than the hero.
-   --------------------------------------------------------------------------- */
-.grid-field {
-  --cell: 88px;
-  background-image:
-    linear-gradient(to right, var(--line-faint) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--line-faint) 1px, transparent 1px);
-  background-size: var(--cell) var(--cell);
-  background-position: 0 0;
-}
-
-/* A corner of texture at the top-left, behind the kicker, gone well before
-   the headline's last line and the form. */
-.grid-fade-hero {
-  -webkit-mask-image: radial-gradient(
-    70% 80% at 0% 0%,
-    #000 0%,
-    transparent 70%
-  );
-  mask-image: radial-gradient(70% 80% at 0% 0%, #000 0%, transparent 70%);
-}
-
-/* A pool of lines under a centred block. */
-.grid-fade-center {
-  -webkit-mask-image: radial-gradient(
-    60% 75% at 50% 50%,
-    #000 0%,
-    transparent 78%
-  );
-  mask-image: radial-gradient(60% 75% at 50% 50%, #000 0%, transparent 78%);
-}
-
-/* A cell lifts by a hair on hover. Tailwind's opacity modifier bottoms out
-   well above the 2% this wants. */
-.grid-cell {
-  transition: background-color 0.3s ease;
-}
-
-.grid-cell:hover {
-  background-color: color-mix(in srgb, var(--fg) 2.5%, transparent);
 }
 
 /* ---------------------------------------------------------------------------
