@@ -421,7 +421,7 @@
    The one loud thing on the page: a band of flowing colour, a glass chip, a
    big number, and a sweep of light that crosses it once on load.
    --------------------------------------------------------------------------- */
-.site .promo {
+.site .launch-band {
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -437,11 +437,11 @@
     #2f6bff 100%
   );
   background-size: 200% 100%;
-  animation: promo-flow 16s linear infinite;
+  animation: launch-flow 16s linear infinite;
 }
 
 /* Pools of light over the flow, so it reads as depth rather than a stripe. */
-.site .promo::before {
+.site .launch-band::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -452,7 +452,7 @@
 }
 
 /* The sweep: a bright diagonal that crosses once, shortly after load. */
-.site .promo::after {
+.site .launch-band::after {
   content: "";
   position: absolute;
   inset: -50% auto -50% 0;
@@ -465,10 +465,10 @@
     transparent 100%
   );
   transform: translateX(-120%) skewX(-18deg);
-  animation: promo-sweep 1600ms var(--ease-settle) 700ms 1 both;
+  animation: launch-sweep 1600ms var(--ease-settle) 700ms 1 both;
 }
 
-.site .promo-chip {
+.site .launch-chip {
   background: rgb(255 255 255 / 0.2);
   -webkit-backdrop-filter: blur(12px) saturate(180%);
   backdrop-filter: blur(12px) saturate(180%);
@@ -477,33 +477,33 @@
     inset 0 0 0 1px rgb(255 255 255 / 0.35);
 }
 
-.site .promo-amount {
+.site .launch-amount {
   text-shadow: 0 2px 16px rgb(255 255 255 / 0.55);
 }
 
-.site .promo-text {
+.site .launch-text {
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
 }
 
-@keyframes promo-flow {
+@keyframes launch-flow {
   to {
     background-position: -200% 0;
   }
 }
 
-@keyframes promo-sweep {
+@keyframes launch-sweep {
   to {
     transform: translateX(480%) skewX(-18deg);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .site .promo,
-  .site .promo::after {
+  .site .launch-band,
+  .site .launch-band::after {
     animation: none;
   }
 
-  .site .promo::after {
+  .site .launch-band::after {
     display: none;
   }
 }
