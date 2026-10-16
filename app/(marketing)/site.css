@@ -127,31 +127,38 @@
    Tracking tightens as size grows; body text stays near zero.
    --------------------------------------------------------------------------- */
 .site .display {
-  font-size: clamp(2.75rem, 7.4vw, 5.75rem);
-  line-height: 1.02;
-  letter-spacing: -0.042em;
+  font-size: clamp(2.625rem, 6vw, 4.75rem);
+  line-height: 1.04;
+  letter-spacing: -0.038em;
   font-weight: 500;
   text-wrap: balance;
 }
 
 .site .headline {
-  font-size: clamp(2.125rem, 5vw, 4rem);
-  line-height: 1.05;
-  letter-spacing: -0.035em;
+  font-size: clamp(2rem, 3.6vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
   font-weight: 500;
   text-wrap: balance;
 }
 
-.site .tile-headline {
-  font-size: clamp(1.5rem, 2.4vw, 2rem);
-  line-height: 1.12;
-  letter-spacing: -0.026em;
+/* A bento tile's words: one paragraph that reads aloud, its first sentence
+   in the ink colour and weight, the rest a step quieter. */
+.site .tile-text {
+  font-size: clamp(1.0625rem, 1.25vw, 1.1875rem);
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.site .tile-text strong {
+  color: var(--fg);
   font-weight: 500;
-  text-wrap: balance;
 }
 
 .site .lead {
-  font-size: clamp(1.125rem, 1.7vw, 1.3125rem);
+  font-size: clamp(1.0625rem, 1.5vw, 1.25rem);
   line-height: 1.5;
   letter-spacing: -0.008em;
   text-wrap: pretty;
@@ -374,14 +381,7 @@
   box-shadow: inset 0 -0.5px 0 var(--window-chrome);
 }
 
-.site .traffic-light {
-  width: 12px;
-  height: 12px;
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.18);
-}
-
-/* Terminal: dark in either theme, as most developers keep it. */
+/* A dark panel in either theme: the raw HTTP request. */
 .site .terminal {
   background: rgb(22 22 24 / 0.88);
   color: #e8e8ea;
@@ -647,8 +647,8 @@
 /* A fade at the bottom of clipped content, so it trails off rather than
    stopping at an edge. */
 .site .fade-out-bottom {
-  -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
-  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent);
+  mask-image: linear-gradient(to bottom, #000 82%, transparent);
 }
 
 .site .fade-out-right {

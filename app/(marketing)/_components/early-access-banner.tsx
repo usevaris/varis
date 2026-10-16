@@ -11,7 +11,7 @@ import Link from "next/link";
 export function EarlyAccessBanner() {
   return (
     <Link href="/sign-up" className="promo group block">
-      <span className="mx-auto flex min-h-14 max-w-[1160px] items-center justify-center gap-3 px-4 py-2.5 sm:gap-4 sm:px-6">
+      <span className="mx-auto flex min-h-14 max-w-7xl items-center justify-center gap-3 px-4 py-2.5 sm:gap-4 sm:px-6">
         <span className="promo-chip hidden shrink-0 rounded-full px-3 py-1 text-[13px] font-semibold tracking-[0.01em] sm:inline">
           Early access
         </span>
