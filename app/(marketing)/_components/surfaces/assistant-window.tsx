@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { Source_Serif_4 } from "next/font/google";
 import { ArrowUp, ChevronDown, GitPullRequest, PanelLeft, Plus, SquarePen, Wrench } from "lucide-react";
 import { Screen } from "./screen";
 
@@ -12,15 +13,19 @@ import { Screen } from "./screen";
  * widget and in the "what agents buy" tiles.
  *
  * The tool calls are the Varis MCP server's real tool names. The app itself
- * is a generic chat client, not any one product.
+ * is a generic chat client, not any one product, and like one it uses its
+ * own type: the system font for its interface and a serif for the
+ * conversation, not the website's Ubuntu (.client-ui in site.css).
  */
+
+const serif = Source_Serif_4({ subsets: ["latin"], weight: ["400", "600"] });
 export function AssistantWindow({ className = "" }: { className?: string }) {
   return (
     <Screen
       label="An AI assistant buys a security review, a dependency check, a GPU test run, and a handbook chapter through Varis, then reports what to fix before a release."
       className={className}
     >
-      <div className="flex h-full text-[15px]">
+      <div className="client-ui flex h-full text-[15px]">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="window-rule flex h-[52px] shrink-0 items-center justify-center gap-1.5 text-[14px] font-medium">
@@ -90,7 +95,7 @@ function UserMessage() {
           <span className="block text-[12px] text-fg/45">brightline/app · 38 files changed</span>
         </span>
       </div>
-      <p className="max-w-[80%] rounded-3xl rounded-br-lg bg-fg/[0.07] px-5 py-3 leading-snug">
+      <p className={`${serif.className} max-w-[80%] rounded-3xl rounded-br-lg bg-fg/[0.07] px-5 py-3 text-[16px] leading-snug`}>
         Before we ship this, get it a proper security review and make sure the
         CUDA kernels still pass on an H100.
       </p>
@@ -123,7 +128,7 @@ function ToolCalls() {
       {TOOLS.map((row, i) => (
         <div
           key={row.arg}
-          className="seq grid grid-cols-[132px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 font-mono text-[12.5px]"
+          className="seq grid grid-cols-[132px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 client-mono text-[12px]"
           style={seq(800 + i * 350)}
         >
           <span className="text-fg/80">{row.tool}</span>
@@ -140,11 +145,11 @@ function ToolCalls() {
 function Answer() {
   return (
     <div className="seq mt-6 leading-relaxed" style={seq(2700)}>
-      <p>
+      <p className={`${serif.className} text-[16.5px]`}>
         One thing has to be fixed before you ship: the new upload route trusts
         the client&rsquo;s Content-Type header, so a script could be stored as
         an image. All 148 kernel tests pass on an H100, but{" "}
-        <span className="font-mono text-[14px]">fused_softmax</span> is 9%
+        <span className="client-mono text-[14px]">fused_softmax</span> is 9%
         slower than in v2.2, because it now reads its rows by column.
       </p>
       <div className="mt-4 flex max-w-[520px] items-center gap-3.5 rounded-2xl border border-fg/10 bg-bg/70 px-4 py-3">
@@ -153,13 +158,13 @@ function Answer() {
         </span>
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block font-medium">2 fixes ready</span>
-          <span className="block truncate font-mono text-[12.5px] text-fg/50">
+          <span className="block truncate client-mono text-[12px] text-fg/50">
             app/api/upload/route.ts, kernels/softmax.cu
           </span>
         </span>
         <span className="text-[13px] font-medium text-[hsl(var(--hue-blue))]">Review</span>
       </div>
-      <p className="mt-4">Shall I push both fixes to the branch?</p>
+      <p className={`${serif.className} mt-4 text-[16.5px]`}>Shall I push both fixes to the branch?</p>
     </div>
   );
 }

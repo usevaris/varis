@@ -28,7 +28,7 @@ import {
   SignedRequest,
   TransactionList,
 } from "./_components/surfaces/handles-visuals";
-import { SaleNotification } from "./_components/surfaces/notification";
+import { PhoneLockScreen } from "./_components/surfaces/phone-lock-screen";
 
 const DESCRIPTION =
   "Varis is where AI agents find and pay for the services they need. Put a price on something you already run, and get paid every time an agent calls it.";
@@ -228,23 +228,15 @@ function Hero() {
             wallpaper="dawn"
             className="relative h-[430px] rounded-[28px] sm:h-[560px] sm:rounded-[36px] lg:h-[700px]"
           >
-            <AssistantWindow className="absolute top-[19%] left-[-64%] w-[215%] sm:top-[13%] sm:left-[-28%] sm:w-[150%] lg:top-[11%] lg:left-[6%] lg:w-[100%]" />
+            <AssistantWindow className="absolute top-[19%] left-[-64%] w-[215%] sm:top-[13%] sm:left-[-28%] sm:w-[150%] lg:top-[11%] lg:left-[-6%] lg:w-[96%]" />
 
-            {/* Sentinel's side: the sale arriving as the call settles. */}
-            <div className="absolute inset-x-4 top-4 z-20 mx-auto max-w-[340px] sm:inset-x-auto sm:top-6 sm:right-8 lg:top-8 lg:right-10">
-              {/* An earlier notification, stacked behind: only its edge shows. */}
-              <div
-                aria-hidden
-                className="glass seq absolute inset-x-3 top-0 h-full translate-y-2.5 rounded-[22px] opacity-70"
-                style={seq(1600)}
-              />
-              <div className="seq-drop relative" style={seq(3000)}>
-                <SaleNotification
-                  service="security-review"
-                  body="An agent paid $0.40 for a review."
-                />
-              </div>
-            </div>
+            {/* Sentinel's side, on another person's device: Sam's phone,
+                running off the bottom of the stage, with the sale arriving
+                by email as the review settles. */}
+            <PhoneLockScreen
+              className="absolute top-[30%] right-8 z-20 hidden h-[500px] w-[232px] sm:block lg:top-[33%] lg:right-12"
+              notificationStyle={seq(3000)}
+            />
 
             {/* Jordan's side: the agent spending within its limit. */}
             <BudgetWidget className="seq absolute bottom-10 left-10 z-20 hidden lg:block" />

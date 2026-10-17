@@ -381,6 +381,19 @@
   box-shadow: inset 0 -0.5px 0 var(--window-chrome);
 }
 
+/* Other apps' own type. A chat client or a phone doesn't use the website's
+   Ubuntu: its interface is in the system font, and its code in the
+   system's monospace. */
+.site .client-ui {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+    system-ui, sans-serif;
+  letter-spacing: -0.005em;
+}
+
+.site .client-mono {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
 /* A dark panel in either theme: the raw HTTP request. */
 .site .terminal {
   background: rgb(22 22 24 / 0.88);
