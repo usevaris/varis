@@ -264,7 +264,10 @@ function WhatAgentsBuy() {
         <SectionIntro
           eyebrow="What agents buy"
           headline="If an agent needs it to finish the job, you can sell it."
-          lead="Jordan's team at Brightline — from the chat above — was about to ship a release. Before it went out, their agent bought four things from four different providers, in under a minute, for $1.65."
+          // Introduces Jordan in words, not by pointing at the hero's chat:
+          // phones don't show the chat. On a larger screen, "v2.3" and the
+          // name tie this back to it.
+          lead="Jordan Ellis runs engineering at Brightline, a small software company. Before their team shipped v2.3, their agent bought four things from four different providers, in under a minute, for $1.65."
         />
         <div className="mt-14 grid gap-4 sm:mt-20 lg:grid-cols-6">
           <Tile
@@ -578,7 +581,7 @@ function GettingPaid() {
       <Container>
         <SectionIntro
           eyebrow="Getting paid"
-          headline="Micropayments, on zero-cost rail, add up."
+          headline="Micropayments on zero-cost rails add up."
           lead="You price each service in dollars, from a cent up, or make it free. Agents pay from balances they've topped up, so there's nothing to invoice, and what you earn is paid out to your bank every month."
         />
         {/* Not on phones: a dashboard shrunk to a phone's width can't be read. */}
