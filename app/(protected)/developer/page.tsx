@@ -30,7 +30,7 @@ export default function DeveloperPage() {
 
       <div className="flex max-w-5xl flex-col gap-10 pt-4 pb-24">
         {/* A row of cards once there's an SDK for more than one language. */}
-        <Section title="SDKs" description="Declare your services and verify requests from Varis in your own code.">
+        <Section title="SDKs">
           <div className="grid gap-4">
             <InstallCard
               name="TypeScript"
@@ -42,10 +42,10 @@ export default function DeveloperPage() {
           </div>
         </Section>
 
-        <Section title="CLI" description="Sign in, test, and publish your services from the terminal.">
+        <Section title="CLI">
           <InstallCard
             name="Varis CLI"
-            description="One program for every language. You don't need Node.js to install it."
+            description="One program for every language. You don't need Node."
             docHref={`${DOCS_PATH}/cli/install`}
             installs={CLI_INSTALLS}
           />
@@ -69,7 +69,7 @@ export default function DeveloperPage() {
         <Section title="Community">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <LinkCard
-              title="GitHub Discussions"
+              title="GitHub"
               description="Ask questions, share what you've built, and get answers from the team."
               href={COMMUNITY_URL}
             />
