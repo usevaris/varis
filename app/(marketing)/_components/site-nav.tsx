@@ -1,31 +1,16 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { getLogo } from "@/lib/brand";
 import { COMMUNITY_URL, DOCS_PATH, GITHUB_URL } from "@/lib/constants";
 import { Container } from "./container";
 import { GitHubMark } from "./github-mark";
 
 /**
- * The website's navigation bar. A translucent material over the page that
- * fades into the content once something has scrolled underneath it.
+ * The website's navigation bar: a translucent material that the page slides
+ * under, fading away at its foot (.nav-material in site.css).
  */
 export function SiteNav() {
-  const [scrolled, setScrolled] = useState(false);
-
-  useEffect(() => {
-    const update = () => setScrolled(window.scrollY > 4);
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    return () => window.removeEventListener("scroll", update);
-  }, []);
-
   return (
-    <header
-      data-scrolled={scrolled}
-      className="nav-material sticky top-0 z-50"
-    >
+    <header className="nav-material sticky top-0 z-50">
       <Container className="flex h-15 items-center justify-between gap-4">
         <Link href="/" aria-label="Varis home" className="flex items-center">
           {getLogo("lg")}

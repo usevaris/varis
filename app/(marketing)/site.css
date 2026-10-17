@@ -414,36 +414,29 @@
 /* ---------------------------------------------------------------------------
    Navigation material
    --------------------------------------------------------------------------- */
+/* The bar's material is its own layer, reaching a little below the bar and
+   masked so its tint and blur dissolve over the last 40px. The page slides
+   under a bar that fades away at its foot, with no edge or line. Above the
+   page's top, the layer sits on the page's own colour and can't be seen. */
 .site .nav-material {
-  position: relative;
-  background: color-mix(in srgb, var(--bg) 70%, transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
+  isolation: isolate;
 }
 
-/* A scroll edge: once content is under the bar, the bar's material fades
-   into it over a short distance, instead of stopping at a line. */
-.site .nav-material::after {
+.site .nav-material::before {
   content: "";
   position: absolute;
-  inset: 100% 0 auto;
-  height: 20px;
+  inset: 0 0 -28px;
+  z-index: -1;
   pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--bg) 70%, transparent),
-    transparent
-  );
-  opacity: 0;
-  transition: opacity 240ms ease;
-}
-
-.site .nav-material[data-scrolled="true"]::after {
-  opacity: 1;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .site .nav-material {
+  .site .nav-material::before {
     background: var(--bg);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;

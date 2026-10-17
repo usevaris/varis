@@ -10,17 +10,9 @@ import { Container } from "./container";
 
 const COLUMNS = [
   {
-    heading: "Product",
-    links: [
-      { label: "Get started", href: "/sign-up" },
-      { label: "Sign in", href: "/sign-in" },
-      { label: "Docs", href: DOCS_PATH },
-      { label: "Quickstart", href: `${DOCS_PATH}/quickstart/publish` },
-    ],
-  },
-  {
     heading: "Support",
     links: [
+      { label: "Docs", href: DOCS_PATH },
       { label: "Community", href: COMMUNITY_URL },
       { label: "GitHub", href: GITHUB_URL },
       { label: "Send feedback", href: FEEDBACK_URL },
@@ -38,7 +30,7 @@ const COLUMNS = [
 export function SiteFooter() {
   return (
     <footer className="border-t border-line">
-      <Container className="grid gap-12 py-16 sm:grid-cols-[1.4fr_repeat(3,1fr)]">
+      <Container className="grid gap-12 py-16 sm:grid-cols-[2fr_1fr_1fr]">
         <div>
           {getLogo("md")}
           <p className="mt-3 max-w-[16rem] text-[14px] leading-relaxed text-fg/55">
