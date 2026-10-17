@@ -65,7 +65,7 @@ export default async function OpenGraphImage() {
               letterSpacing: "-0.01em",
             }}
           >
-            Sell to AI agents, by the call.
+            Sell to AI agents and get paid for every request.
           </div>
         </div>
       </div>

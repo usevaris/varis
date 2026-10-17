@@ -204,8 +204,8 @@ function Hero() {
         <Reveal delay={80}>
           <p className="lead mt-6 max-w-[40rem] text-ink-2">
             AI agents are doing real work for people now, and they&rsquo;ll pay
-            for the models, compute, and data that help them finish it. Varis
-            lets them find what you&rsquo;ve built, pay for it, and call it. You
+            for the models, compute, and data that help them get work done. Varis
+            lets them find what you&rsquo;ve built, call it, and pay for it. You
             set the price, and you get paid every time.
           </p>
         </Reveal>

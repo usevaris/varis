@@ -14,8 +14,9 @@ export function EarlyAccessBanner() {
     <Link href="/sign-up" className="launch-band group block shrink-0">
       <span className="mx-auto flex min-h-10 max-w-7xl items-center justify-center gap-3 px-4 py-1.5 sm:gap-4 sm:px-6">
         <span className="text-[13.5px] leading-tight font-medium sm:text-[14px]">
-          <span className="hidden sm:inline">Early access.</span>
-          Get $5 in free credits<span className="hidden sm:inline">
+          <span className="hidden sm:inline">Early access.{" "}</span>
+          Get $5 in free credits{"  "}
+          <span className="hidden sm:inline">
             to try Varis
           </span>.
         </span>
