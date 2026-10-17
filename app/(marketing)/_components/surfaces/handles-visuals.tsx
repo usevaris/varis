@@ -184,6 +184,9 @@ const TRANSACTIONS = [
   { service: "GPU sandbox", amount: "-$0.85", status: "Failed · released", time: "14:40:21", note: "Output didn't match its schema" },
   { service: "CVE lookup", amount: "-$0.05", status: "Settled", time: "14:40:19" },
   { service: "Security review", amount: "-$0.40", status: "Settled", time: "14:40:12" },
+  // The morning's top-up, the balance the agent spent from. "Credits
+  // purchased" is how transactionDescription names a top-up.
+  { service: "Credits purchased", amount: "+$50.00", status: "Settled", time: "09:12:44", note: "Card ending 4242" },
 ];
 
 export function TransactionList() {
