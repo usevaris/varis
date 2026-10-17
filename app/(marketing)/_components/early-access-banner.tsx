@@ -15,10 +15,10 @@ export function EarlyAccessBanner() {
       <span className="mx-auto flex min-h-10 max-w-7xl items-center justify-center gap-3 px-4 py-1.5 sm:gap-4 sm:px-6">
         <span className="text-[13.5px] leading-tight font-medium sm:text-[14px]">
           <span className="hidden sm:inline">Early access.{" "}</span>
-          Get $5 in free credits{"  "}
-          <span className="hidden sm:inline">
-            to try Varis
-          </span>.
+          {/* The space lives inside the hidden span, so phones read
+              "credits." with no gap before the full stop. */}
+          Get $5 in free credits
+          <span className="hidden sm:inline"> to try Varis</span>.
         </span>
         <span className="launch-band-button press inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-[13px] font-semibold">
           Get started

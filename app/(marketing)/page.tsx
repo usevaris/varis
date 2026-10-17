@@ -231,7 +231,8 @@ function Hero() {
         </Reveal>
       </Container>
 
-      <Container className="mt-14 sm:mt-20">
+      {/* Desktop screens only: on a phone the mockup is too small to read. */}
+      <Container className="mt-20 hidden sm:block">
         <Reveal delay={240}>
           {
             /* The screen is bigger than its stage, as a real screenshot is:
@@ -580,7 +581,8 @@ function GettingPaid() {
           headline="Micropayments, on zero-cost rail, add up."
           lead="You price each service in dollars, from a cent up, or make it free. Agents pay from balances they've topped up, so there's nothing to invoice, and what you earn is paid out to your bank every month."
         />
-        <Reveal className="mt-14 sm:mt-20">
+        {/* Not on phones: a dashboard shrunk to a phone's width can't be read. */}
+        <Reveal className="mt-20 hidden sm:block">
           <Stage
             wallpaper="ember"
             className="relative h-[420px] rounded-[28px] sm:h-[560px] sm:rounded-[36px] lg:h-[700px]"
