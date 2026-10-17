@@ -21,14 +21,13 @@ import {
   KeyRound,
   LayoutDashboardIcon,
   LifeBuoy,
-  type LucideIcon,
   MessageSquareText,
   Terminal,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { formatFullName } from "@/lib/format";
-import { COMMUNITY_URL, DOCS_PATH, FEEDBACK_URL } from "@/lib/constants";
+import { COMMUNITY_URL, DOCS_PATH, FEEDBACK_URL, X_URL } from "@/lib/constants";
 
 const RENAME_DEBOUNCE_MS = 500;
 
@@ -220,15 +219,20 @@ function WorkspaceHeader({ workspace }: { workspace: Workspace | undefined }) {
 
 // Help, always one click away. Each opens in a new tab, so the dashboard
 // stays where it was.
-const HELP_LINKS: { label: string; href: string; icon: LucideIcon }[] = [
-  { label: "Docs", href: DOCS_PATH, icon: BookOpen },
-  { label: "Help", href: COMMUNITY_URL, icon: LifeBuoy },
-  { label: "Feedback", href: FEEDBACK_URL, icon: MessageSquareText },
+const HELP_LINKS: { label: string; href: string; icon: React.ReactNode }[] = [
+  { label: "Docs", href: DOCS_PATH, icon: <BookOpen size={16} /> },
+  { label: "Help", href: COMMUNITY_URL, icon: <LifeBuoy size={16} /> },
+  { label: "Feedback", href: FEEDBACK_URL, icon: <MessageSquareText size={16} /> },
+  { label: "Varis on X", href: X_URL, icon: <XMark /> },
 ];
 
+const FOOTER_BUTTON =
+  "group relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-fg/55 transition-colors hover:bg-fg/5 hover:text-fg focus-visible:bg-fg/5 focus-visible:text-fg";
+
 /**
- * The foot of the sidebar: the user's card, which opens settings, and the
- * help links beside it.
+ * The foot of the sidebar: the user's avatar on the left, which opens
+ * account settings, and the help links on the right. The space between
+ * leaves room for more quick links later.
  */
 function SidebarFooter({
   profile,
@@ -237,61 +241,63 @@ function SidebarFooter({
   profile: Profile | undefined;
   onOpenProfile: () => void;
 }) {
+  const name = formatFullName(profile?.first_name, profile?.last_name);
+  const initial = (name.charAt(0) || "?").toUpperCase();
+
   return (
-    <div className="flex items-center gap-1 pr-1">
-      <div className="min-w-0 flex-1">
-        <UserCard profile={profile} onOpenProfile={onOpenProfile} />
+    <div className="flex items-center justify-between px-1 pb-1">
+      <button
+        type="button"
+        onClick={onOpenProfile}
+        aria-label="Account settings"
+        className={FOOTER_BUTTON}
+      >
+        <Avatar photo={profile?.photo} initial={initial} />
+        <Tooltip label="Account settings" align="start" />
+      </button>
+      <div className="flex items-center gap-0.5">
+        {HELP_LINKS.map((link) => (
+          <a
+            key={link.label}
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${link.label} (opens in a new tab)`}
+            className={FOOTER_BUTTON}
+          >
+            {link.icon}
+            <Tooltip label={link.label} />
+          </a>
+        ))}
       </div>
-      {HELP_LINKS.map((link) => <HelpLink key={link.label} {...link} />)}
     </div>
   );
 }
 
-function HelpLink(
-  { label, href, icon: Icon }: { label: string; href: string; icon: LucideIcon },
+/**
+ * A label above a footer button, shown on hover and keyboard focus. For
+ * sighted users only; each button's aria-label speaks for it. `start` lines
+ * it up with the button's left edge, for the button at the sidebar's edge.
+ */
+function Tooltip(
+  { label, align = "center" }: { label: string; align?: "center" | "start" },
 ) {
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`${label} (opens in a new tab)`}
-      className="group relative flex size-8 shrink-0 items-center justify-center rounded-lg text-fg/55 transition-colors hover:bg-fg/5 hover:text-fg focus-visible:bg-fg/5 focus-visible:text-fg"
+    <span
+      aria-hidden
+      className={`pointer-events-none absolute bottom-full mb-2 whitespace-nowrap rounded-md bg-fg px-2 py-1 text-xs font-medium text-bg opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 ${align === "start" ? "left-0" : "left-1/2 -translate-x-1/2"}`}
     >
-      <Icon size={16} />
-      {/* A tooltip for sighted users; the aria-label speaks for it. */}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-fg px-2 py-1 text-xs font-medium text-bg opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
-      >
-        {label}
-      </span>
-    </a>
+      {label}
+    </span>
   );
 }
 
-function UserCard({
-  profile,
-  onOpenProfile,
-}: {
-  profile: Profile | undefined;
-  onOpenProfile: () => void;
-}) {
-  const name = formatFullName(profile?.first_name, profile?.last_name);
-  const fullName = name || "Your account";
-  const initial = (name.charAt(0) || "?").toUpperCase();
-
+/** X's mark. lucide-react no longer ships brand icons. */
+function XMark() {
   return (
-    <button
-      type="button"
-      onClick={onOpenProfile}
-      className="flex w-full min-w-0 items-center gap-3 px-1 py-1 hover:shadow-[inset_0_0_0_1px_rgb(59_130_246_/_20%)] rounded-xl text-left cursor-pointer"
-    >
-      <Avatar photo={profile?.photo} initial={initial} />
-      <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">
-        {fullName}
-      </span>
-    </button>
+    <svg viewBox="0 0 24 24" aria-hidden className="size-[14px]" fill="currentColor">
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+    </svg>
   );
 }
 

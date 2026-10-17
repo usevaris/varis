@@ -94,6 +94,9 @@ export const GITHUB_URL = "https://github.com/usevaris";
  */
 export const COMMUNITY_URL = "https://github.com/orgs/usevaris/discussions";
 
+/** Varis on X (Twitter): @_usevaris. */
+export const X_URL = "https://x.com/_usevaris";
+
 /**
  * Feedback opens an issue on the public docs repository, because the app's
  * own repository is private and the public can't file issues there.
