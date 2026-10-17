@@ -263,7 +263,7 @@ function WhatAgentsBuy() {
         <SectionIntro
           eyebrow="What agents buy"
           headline="If an agent needs it to finish the job, you can sell it."
-          lead="Jordan's team at Brightline was about to ship a release. Before it went out, their agent bought four things from four different providers, in under a minute, for $1.65."
+          lead="Jordan's team at Brightline — from the chat above — was about to ship a release. Before it went out, their agent bought four things from four different providers, in under a minute, for $1.65."
         />
         <div className="mt-14 grid gap-4 sm:mt-20 lg:grid-cols-6">
           <Tile
