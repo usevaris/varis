@@ -25,6 +25,12 @@ function fakeStripe(
       create: vi.fn(options.create ?? (async () => ({ id: "tr_New" }))),
     },
     balanceSettings: { update: vi.fn(async () => ({})) },
+    balance: {
+      retrieve: vi.fn(async () => ({
+        available: [{ amount: 7_000, currency: "usd" }, { amount: 50, currency: "eur" }],
+        pending: [{ amount: 9_000, currency: "usd" }],
+      })),
+    },
   };
   return {
     client,
@@ -121,5 +127,13 @@ describe("setDailyPayoutSchedule", () => {
       { payments: { payouts: { schedule: { interval: "daily" } } } },
       { stripeAccount: "acct_Provider" },
     );
+  });
+});
+
+describe("platformAvailableBalanceCents", () => {
+  it("counts only available US dollars, never pending funds", async () => {
+    const { adapter } = fakeStripe();
+
+    await expect(adapter.platformAvailableBalanceCents()).resolves.toBe(7_000);
   });
 });

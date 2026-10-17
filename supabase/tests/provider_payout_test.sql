@@ -13,7 +13,7 @@
 
 begin;
 
-select plan (39);
+select plan (42);
 
 -- Reachability ---------------------------------------------------------------
 
@@ -22,7 +22,8 @@ select ok (
   and not has_function_privilege ('authenticated', 'public.record_payout(text, date, timestamptz, bigint)', 'execute')
   and not has_function_privilege ('authenticated', 'public.settle_payout(text, text)', 'execute')
   and not has_function_privilege ('authenticated', 'public.fail_payout(text, text)', 'execute')
-  and not has_function_privilege ('authenticated', 'public.set_payout_account_country(text, text)', 'execute'),
+  and not has_function_privilege ('authenticated', 'public.set_payout_account_country(text, text)', 'execute')
+  and not has_function_privilege ('authenticated', 'public.held_payouts()', 'execute'),
   'signed-in users cannot call the payout functions'
 );
 
@@ -37,7 +38,8 @@ select ok (
   and has_function_privilege ('service_role', 'public.record_payout(text, date, timestamptz, bigint)', 'execute')
   and has_function_privilege ('service_role', 'public.settle_payout(text, text)', 'execute')
   and has_function_privilege ('service_role', 'public.fail_payout(text, text)', 'execute')
-  and has_function_privilege ('service_role', 'public.set_payout_account_country(text, text)', 'execute'),
+  and has_function_privilege ('service_role', 'public.set_payout_account_country(text, text)', 'execute')
+  and has_function_privilege ('service_role', 'public.held_payouts()', 'execute'),
   'service_role can, for the transfer job'
 );
 
@@ -263,6 +265,14 @@ select is (
   'while held, the earnings are still owed but no longer available'
 );
 
+select is (
+  (select row (payout_id, payout_credits, payout_key, stripe_account_id)::text
+    from public.held_payouts () where owner_id = (select owner_a from let_fixtures)),
+  row ((select payout_id from let_a_first), 250000::bigint,
+    (select payout_key from let_a_first), 'acct_PayoutA'::text)::text,
+  'a held payout is listed with its account, for the next run to retry'
+);
+
 -- Settling -------------------------------------------------------------------
 
 select is (
@@ -276,6 +286,13 @@ select is (
     where id = (select payout_id from let_a_first)),
   row ('settled'::text, 'tr_PayoutA1'::text)::text,
   'and carries the transfer ID'
+);
+
+select is (
+  (select count (*) from public.held_payouts ()
+    where owner_id = (select owner_a from let_fixtures)),
+  0::bigint,
+  'a settled payout is no longer held'
 );
 
 select is (
@@ -333,6 +350,13 @@ select is (
   public.fail_payout ((select payout_id from let_b_first), 'insufficient platform balance'),
   false,
   'failing it again changes nothing'
+);
+
+select is (
+  (select count (*) from public.held_payouts ()
+    where owner_id = (select owner_b from let_fixtures)),
+  0::bigint,
+  'a failed payout is no longer held'
 );
 
 select throws_ok (

@@ -121,6 +121,12 @@ export interface PaymentAdapter {
    */
   platformBalanceCents(): Promise<number>;
 
+  /**
+   * What the platform can transfer right now, in US cents: the available
+   * balance only. Pending funds can't fund a transfer.
+   */
+  platformAvailableBalanceCents(): Promise<number>;
+
   /** Every succeeded top-up created at or after `since`, oldest first. */
   listSucceededTopUps(since: Date): Promise<TopUpPayment[]>;
 

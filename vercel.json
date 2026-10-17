@@ -4,6 +4,10 @@
     {
       "path": "/api/jobs/reconcile-topups",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/jobs/provider-transfers",
+      "schedule": "0 6 1 * *"
     }
   ]
 }

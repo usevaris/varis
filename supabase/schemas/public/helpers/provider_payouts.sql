@@ -100,6 +100,40 @@ as $$
   order by tc.owner_id;
 $$;
 
+-- Every payout still on hold, of any month, with the account it pays. A run
+-- that crashed between recording a payout and settling it leaves one here,
+-- and transferable_earnings no longer lists that owner, because the held
+-- payout already covers their earnings. The next run retries these first,
+-- with the same key.
+create or replace function public.held_payouts ()
+returns table (
+  payout_id text,
+  owner_id text,
+  payout_credits bigint,
+  payout_key text,
+  payout_period date,
+  stripe_account_id text
+)
+language sql
+stable
+security definer
+set search_path = public, private, pg_temp
+as $$
+  select
+    t.id,
+    t.owner_id,
+    -t.credits::bigint,
+    t.idempotency_key,
+    t.payout_period,
+    c.stripe_account_id
+  from public.transactions as t
+  left join private.owner_configs as c
+    on c.owner_id = t.owner_id
+  where t.transaction_type = 'payout'
+    and t.status = 'hold'
+  order by t.created_at;
+$$;
+
 -- Records the month's payout for one owner, on hold, before any money moves.
 --
 -- Idempotent per owner per month on payout:<owner_id>:<YYYY-MM>. If the row
@@ -363,12 +397,14 @@ end;
 $$;
 
 revoke all on function public.transferable_earnings (timestamptz) from public, anon, authenticated;
+revoke all on function public.held_payouts () from public, anon, authenticated;
 revoke all on function public.record_payout (text, date, timestamptz, bigint) from public, anon, authenticated;
 revoke all on function public.settle_payout (text, text) from public, anon, authenticated;
 revoke all on function public.fail_payout (text, text) from public, anon, authenticated;
 revoke all on function public.set_payout_account_country (text, text) from public, anon, authenticated;
 
 grant execute on function public.transferable_earnings (timestamptz) to service_role;
+grant execute on function public.held_payouts () to service_role;
 grant execute on function public.record_payout (text, date, timestamptz, bigint) to service_role;
 grant execute on function public.settle_payout (text, text) to service_role;
 grant execute on function public.fail_payout (text, text) to service_role;

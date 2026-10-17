@@ -115,6 +115,13 @@ export function createStripePaymentAdapter(
       return usd(balance.available) + usd(balance.pending);
     },
 
+    async platformAvailableBalanceCents() {
+      const balance = await stripe.balance.retrieve();
+      return balance.available
+        .filter((a) => a.currency === "usd")
+        .reduce((sum, a) => sum + a.amount, 0);
+    },
+
     async listSucceededTopUps(since) {
       const topUps: TopUpPayment[] = [];
       for await (

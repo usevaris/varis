@@ -7,8 +7,8 @@
 //
 // What it checks is in ./_lib/reconcile-top-ups.ts.
 
-import { timingSafeEqual } from "node:crypto";
 import { sendEmail } from "@/lib/email/resend";
+import { isCron } from "../_lib/is-cron";
 import { paymentAdapter } from "@/lib/payments/stripe";
 import { needsAttention, reconciliationAlertEmail } from "./_lib/alert-email";
 import { reconcileTopUps } from "./_lib/reconcile-top-ups";
@@ -42,12 +42,4 @@ export async function GET(request: Request) {
   }
 
   return Response.json({ ok: true, alerted, ...report });
-}
-
-function isCron(authorization: string | null): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || !authorization) return false;
-  const expected = Buffer.from(`Bearer ${secret}`);
-  const given = Buffer.from(authorization);
-  return expected.length === given.length && timingSafeEqual(expected, given);
 }
