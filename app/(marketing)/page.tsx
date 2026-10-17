@@ -475,10 +475,10 @@ function WhatVarisHandles() {
             delay={80}
             text={
               <>
-                <strong>A broken answer cost nothing.</strong> One GPU
-                provider sent back results that didn&rsquo;t match its own
-                output schema. Varis counted that as a failed delivery, so the
-                85 cents held for it went straight back, and the agent tried
+                <strong>A broken answer cost nothing.</strong>{" "}
+                One GPU provider sent back results that didn&rsquo;t match its
+                own output schema. Varis counted that as a failed delivery, so
+                the 85 cents held for it went straight back, and the agent tried
                 another. Every step is written to an append-only ledger.
               </>
             }
@@ -509,8 +509,10 @@ function AnyClient() {
               <p className="eyebrow text-[hsl(var(--hue-blue))]">
                 For people running agents
               </p>
-              {/* A step below the section headlines: this one shares its tile
-                  with a picture, so it gets half the width. */}
+              {
+                /* A step below the section headlines: this one shares its tile
+                  with a picture, so it gets half the width. */
+              }
               <h2 className="headline mt-3 text-[clamp(1.875rem,3vw,2.625rem)]!">
                 Your agent connects from the AI you already use.
               </h2>
@@ -575,8 +577,8 @@ function GettingPaid() {
       <Container>
         <SectionIntro
           eyebrow="Getting paid"
-          headline="Forty cents a call adds up."
-          lead="You price each service in dollars, from a cent up, or make it free. Agents pay from balances they've topped up, so there's nothing to invoice, and what you earn is paid out to your bank every month. Here's Sentinel's dashboard."
+          headline="Micropayments, on zero-cost rail, add up."
+          lead="You price each service in dollars, from a cent up, or make it free. Agents pay from balances they've topped up, so there's nothing to invoice, and what you earn is paid out to your bank every month."
         />
         <Reveal className="mt-14 sm:mt-20">
           <Stage
@@ -734,9 +736,10 @@ function Closing() {
         <Reveal>
           <Stage
             wallpaper="dawn"
-            className="flex justify-center rounded-[28px] px-3 py-16 sm:rounded-[36px] sm:px-10 sm:py-28"
+            className="rounded-[28px] px-4 py-16 sm:rounded-[36px] sm:px-12 sm:py-24 lg:px-20 lg:py-28"
           >
-            <div className="glass flex w-full max-w-[680px] flex-col items-center rounded-[32px] px-6 py-12 text-center sm:px-12 sm:py-16">
+            {/* The full width of the stage, inside a generous margin. */}
+            <div className="glass flex w-full flex-col items-center rounded-[32px] px-6 py-14 text-center sm:px-12 sm:py-20">
               <h2 className="headline">
                 Put your first service in front of agents today.
               </h2>
