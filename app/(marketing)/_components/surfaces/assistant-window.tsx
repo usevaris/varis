@@ -1,5 +1,4 @@
 import type { CSSProperties } from "react";
-import { Source_Serif_4 } from "next/font/google";
 import { ArrowUp, ChevronDown, GitPullRequest, PanelLeft, Plus, SquarePen, Wrench } from "lucide-react";
 import { Screen } from "./screen";
 
@@ -14,11 +13,9 @@ import { Screen } from "./screen";
  *
  * The tool calls are the Varis MCP server's real tool names. The app itself
  * is a generic chat client, not any one product, and like one it uses its
- * own type: the system font for its interface and a serif for the
- * conversation, not the website's Ubuntu (.client-ui in site.css).
+ * own type: the system font throughout, not the website's Ubuntu
+ * (.client-ui in site.css).
  */
-
-const serif = Source_Serif_4({ subsets: ["latin"], weight: ["400", "600"] });
 export function AssistantWindow({ className = "" }: { className?: string }) {
   return (
     <Screen
@@ -95,7 +92,7 @@ function UserMessage() {
           <span className="block text-[12px] text-fg/45">brightline/app · 38 files changed</span>
         </span>
       </div>
-      <p className={`${serif.className} max-w-[80%] rounded-3xl rounded-br-lg bg-fg/[0.07] px-5 py-3 text-[16px] leading-snug`}>
+      <p className="max-w-[80%] rounded-3xl rounded-br-lg bg-fg/[0.07] px-5 py-3 text-[15.5px] leading-snug">
         Before we ship this, get it a proper security review and make sure the
         CUDA kernels still pass on an H100.
       </p>
@@ -145,7 +142,7 @@ function ToolCalls() {
 function Answer() {
   return (
     <div className="seq mt-6 leading-relaxed" style={seq(2700)}>
-      <p className={`${serif.className} text-[16.5px]`}>
+      <p className="text-[15.5px]">
         One thing has to be fixed before you ship: the new upload route trusts
         the client&rsquo;s Content-Type header, so a script could be stored as
         an image. All 148 kernel tests pass on an H100, but{" "}
@@ -164,7 +161,7 @@ function Answer() {
         </span>
         <span className="text-[13px] font-medium text-[hsl(var(--hue-blue))]">Review</span>
       </div>
-      <p className={`${serif.className} mt-4 text-[16.5px]`}>Shall I push both fixes to the branch?</p>
+      <p className="mt-4 text-[15.5px]">Shall I push both fixes to the branch?</p>
     </div>
   );
 }
