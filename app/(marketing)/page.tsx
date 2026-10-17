@@ -43,7 +43,11 @@ export const metadata: Metadata = {
     siteName: "Varis",
     type: "website",
   },
-  twitter: { card: "summary_large_image", title: "Varis", description: DESCRIPTION },
+  twitter: {
+    card: "summary_large_image",
+    title: "Varis",
+    description: DESCRIPTION,
+  },
 };
 
 // Always the production URL: this is what a visitor pastes into their AI
@@ -144,7 +148,9 @@ function Tile({
   return (
     <Reveal delay={delay} className={`flex min-w-0 ${className}`}>
       <article className="tile flex min-w-0 flex-1 flex-col p-3">
-        <p className="tile-text max-w-[36rem] px-5 pt-6 pb-7 sm:px-7 sm:pt-8">{text}</p>
+        <p className="tile-text max-w-[36rem] px-5 pt-6 pb-7 sm:px-7 sm:pt-8">
+          {text}
+        </p>
         <Stage
           wallpaper={wallpaper}
           className="mt-auto flex min-h-[300px] items-center justify-center rounded-[22px] p-5 sm:p-8"
@@ -156,7 +162,9 @@ function Tile({
   );
 }
 
-function PrimaryButton({ href, children }: { href: string; children: ReactNode }) {
+function PrimaryButton(
+  { href, children }: { href: string; children: ReactNode },
+) {
   return (
     <Link
       href={href}
@@ -183,7 +191,10 @@ function TextLink({
       className={`group inline-flex items-center gap-1 text-[16px] font-medium text-(--link) hover:underline hover:underline-offset-4 ${className}`}
     >
       {children}
-      <span aria-hidden className="transition-transform duration-200 group-hover:translate-x-0.5">
+      <span
+        aria-hidden
+        className="transition-transform duration-200 group-hover:translate-x-0.5"
+      >
         ›
       </span>
     </Link>
@@ -199,17 +210,22 @@ function Hero() {
     <section className="pt-16 pb-24 sm:pt-24 sm:pb-32">
       <Container className="flex flex-col items-center text-center">
         <Reveal>
-          <h1 className="display max-w-[19ch]">Your next customer isn&rsquo;t a person.</h1>
+          <h1 className="display max-w-[19ch]">
+            Your next customer isn&rsquo;t a person.
+          </h1>
         </Reveal>
         <Reveal delay={80}>
           <p className="lead mt-6 max-w-[40rem] text-ink-2">
             AI agents are doing real work for people now, and they&rsquo;ll pay
-            for the models, compute, and data that help them get work done. Varis
-            lets them find what you&rsquo;ve built, call it, and pay for it. You
-            set the price, and you get paid every time.
+            for the models, compute, and data that help them get work done.
+            Varis lets them find what you&rsquo;ve built, call it, and pay for
+            it. You set the price, and you get paid every time.
           </p>
         </Reveal>
-        <Reveal delay={160} className="mt-9 flex flex-wrap items-center justify-center gap-x-7 gap-y-4">
+        <Reveal
+          delay={160}
+          className="mt-9 flex flex-wrap items-center justify-center gap-x-7 gap-y-4"
+        >
           <PrimaryButton href="/sign-up">Get started</PrimaryButton>
           <TextLink href={DOCS_PATH}>Read the docs</TextLink>
         </Reveal>
@@ -217,8 +233,10 @@ function Hero() {
 
       <Container className="mt-14 sm:mt-20">
         <Reveal delay={240}>
-          {/* The screen is bigger than its stage, as a real screenshot is:
-              the conversation stays in view and the rest runs off the edge. */}
+          {
+            /* The screen is bigger than its stage, as a real screenshot is:
+              the conversation stays in view and the rest runs off the edge. */
+          }
           <Stage
             wallpaper="dawn"
             className="relative h-[430px] rounded-[28px] sm:h-[560px] sm:rounded-[36px] lg:h-[700px]"
@@ -253,9 +271,9 @@ function WhatAgentsBuy() {
             wallpaper="dusk"
             text={
               <>
-                <strong>First, it got a second opinion.</strong> A security model
-                tuned on 40,000 audited pull requests reviewed the release and
-                caught an unsafe upload route, for 40 cents.
+                <strong>First, it got a second opinion.</strong>{" "}
+                A security model tuned on 40,000 audited pull requests reviewed
+                the release and caught an unsafe upload route, for 40 cents.
               </>
             }
           >
@@ -267,8 +285,8 @@ function WhatAgentsBuy() {
             delay={80}
             text={
               <>
-                <strong>Then it checked the dependencies.</strong> A
-                vulnerability database matched all 412 packages against every
+                <strong>Then it checked the dependencies.</strong>{" "}
+                A vulnerability database matched all 412 packages against every
                 known advisory, for five cents.
               </>
             }
@@ -280,9 +298,9 @@ function WhatAgentsBuy() {
             wallpaper="dawn"
             text={
               <>
-                <strong>It read up on a slowdown.</strong> A chapter from a CUDA
-                performance handbook explained why one kernel had got slower,
-                for 30 cents.
+                <strong>It read up on a slowdown.</strong>{" "}
+                A chapter from a CUDA performance handbook explained why one
+                kernel had got slower, for 30 cents.
               </>
             }
           >
@@ -294,9 +312,9 @@ function WhatAgentsBuy() {
             delay={80}
             text={
               <>
-                <strong>And it ran the tests on real hardware.</strong> A GPU
-                provider ran all 148 kernel tests on an H100 in 21 seconds, for
-                90 cents. Nobody had to rent a machine by the hour.
+                <strong>And it ran the tests on real hardware.</strong>{" "}
+                A GPU provider ran all 148 kernel tests on an H100 in 21
+                seconds, for 90 cents. Nobody had to rent a machine by the hour.
               </>
             }
           >
@@ -316,7 +334,8 @@ const COUNTS = [
   {
     number: "3",
     label: "lines of code",
-    line: "Use the SDK to define services and verify signed requests from agents.",
+    line:
+      "Use the SDK to define services and verify signed requests from agents.",
   },
   {
     number: "1",
@@ -328,7 +347,8 @@ const COUNTS = [
   {
     number: "0",
     label: "schemas to write",
-    line: "Your TypeScript types become the JSON Schemas that agents call against.",
+    line:
+      "Your TypeScript types become the JSON Schemas that agents call against.",
   },
 ];
 
@@ -365,18 +385,28 @@ function ThreeLines() {
           ))}
         </div>
 
-        <Reveal className="mx-auto mt-14">
+        <Reveal className="mx-auto mt-14 max-w-[50rem]">
           <aside className="info-callout flex gap-3.5 rounded-[20px] p-5 sm:p-6">
-            <Info aria-hidden className="mt-0.5 size-5 shrink-0 text-[hsl(var(--hue-blue))]" strokeWidth={2} />
+            <Info
+              aria-hidden
+              className="mt-0.5 size-5 shrink-0 text-[hsl(var(--hue-blue))]"
+              strokeWidth={2}
+            />
             <div>
               <p className="text-[15px] leading-relaxed">
-                More SDKs coming soon. You can write{" "}
-                <code className="font-mono">varis.json</code> by hand and
-                publish it with the CLI or <code className="font-mono">curl</code>.
+                More SDKs coming soon. For now, you can write{" "}
+                <code className="font-mono">varis.json</code>{" "}
+                by hand and publish it with the CLI or{" "}
+                <code className="font-mono">curl</code>.
               </p>
-              <TextLink href={`${DOCS_PATH}/sdks/other-languages`} className="mt-2 text-[15px]">
-                Read the doc
-              </TextLink>
+              <div className="w-full flex justify-end">
+                <TextLink
+                  href={`${DOCS_PATH}/sdks/other-languages`}
+                  className="mt-2 text-[15px]"
+                >
+                  Read the doc
+                </TextLink>
+              </div>
             </div>
           </aside>
         </Reveal>
@@ -404,9 +434,9 @@ function WhatVarisHandles() {
             wallpaper="mint"
             text={
               <>
-                <strong>The agent found the service on its own.</strong> It
-                searched Varis for a security review and saw every price before
-                it called anything.
+                <strong>The agent found the service on its own.</strong>{" "}
+                It searched Varis for a security review and saw every price
+                before it called anything.
               </>
             }
           >
@@ -418,10 +448,10 @@ function WhatVarisHandles() {
             delay={80}
             text={
               <>
-                <strong>The request arrived signed.</strong> Varis signed the
-                call to Sentinel&rsquo;s server with Ed25519, body and all, and
-                one line in their handler checked it before the model saw a
-                single line of code.
+                <strong>The request arrived signed.</strong>{" "}
+                Varis signed the call to Sentinel&rsquo;s server with Ed25519,
+                body and all, and one line in their handler checked it before
+                the model saw a single line of code.
               </>
             }
           >
@@ -432,9 +462,9 @@ function WhatVarisHandles() {
             wallpaper="dawn"
             text={
               <>
-                <strong>Jordan had already set its budget.</strong> When they
-                connected the agent, they chose what it could spend per call
-                and per day, and Varis held it to that.
+                <strong>Jordan had already set its budget.</strong>{" "}
+                When they connected the agent, they chose what it could spend
+                per call and per day, and Varis held it to that.
               </>
             }
           >
@@ -446,10 +476,10 @@ function WhatVarisHandles() {
             delay={80}
             text={
               <>
-                <strong>A failed call cost nothing.</strong> When one GPU
-                provider timed out, the 85 cents held for it went straight back,
-                and the agent tried another. Every step is written to an
-                append-only ledger.
+                <strong>A failed call cost nothing.</strong>{" "}
+                When one GPU provider timed out, the 85 cents held for it went
+                straight back, and the agent tried another. Every step is
+                written to an append-only ledger.
               </>
             }
           >
@@ -476,8 +506,12 @@ function AnyClient() {
         <Reveal>
           <div className="tile grid gap-3 p-3 lg:grid-cols-2">
             <div className="flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-12">
-              <p className="eyebrow text-[hsl(var(--hue-blue))]">For people running agents</p>
-              <h2 className="headline mt-3">Your agent connects from the AI you already use.</h2>
+              <p className="eyebrow text-[hsl(var(--hue-blue))]">
+                For people running agents
+              </p>
+              <h2 className="headline mt-3">
+                Your agent connects from the AI you already use.
+              </h2>
               <p className="lead mt-5 text-ink-2">
                 Jordan&rsquo;s agent runs in Claude. Yours might run in ChatGPT,
                 Cursor, VS Code, or any other client that supports MCP with
@@ -485,10 +519,15 @@ function AnyClient() {
                 your card.
               </p>
               <div className="mt-8 flex max-w-[26rem] items-center gap-2 rounded-[14px] bg-bg py-1.5 pr-1.5 pl-4">
-                <code className="min-w-0 flex-1 truncate font-mono text-[14px]">{MCP_URL}</code>
+                <code className="min-w-0 flex-1 truncate font-mono text-[14px]">
+                  {MCP_URL}
+                </code>
                 <CopyButton text={MCP_URL} />
               </div>
-              <TextLink href={`${DOCS_PATH}/use/connect-an-assistant`} className="mt-6 self-start">
+              <TextLink
+                href={`${DOCS_PATH}/use/connect-an-assistant`}
+                className="mt-6 self-start"
+              >
                 Connect an assistant
               </TextLink>
             </div>
@@ -502,11 +541,18 @@ function AnyClient() {
                 className="flex max-w-[440px] flex-wrap justify-center gap-2"
               >
                 {CLIENTS.map((client, i) => (
-                  <li key={client} className="glass rounded-full text-[14px] font-medium">
-                    <Reveal delay={200 + i * 70} className="px-4 py-2">{client}</Reveal>
+                  <li
+                    key={client}
+                    className="glass rounded-full text-[14px] font-medium"
+                  >
+                    <Reveal delay={200 + i * 70} className="px-4 py-2">
+                      {client}
+                    </Reveal>
                   </li>
                 ))}
-                <li className="rounded-full px-2 py-2 text-[14px] font-medium text-fg/70">and more</li>
+                <li className="rounded-full px-2 py-2 text-[14px] font-medium text-fg/70">
+                  and more
+                </li>
               </ul>
               <ConnectorDialog url={MCP_URL} />
             </Stage>
@@ -539,7 +585,9 @@ function GettingPaid() {
           </Stage>
         </Reveal>
         <Reveal className="mt-10 text-center">
-          <TextLink href={`${DOCS_PATH}/quickstart/publish`}>Publish your first service</TextLink>
+          <TextLink href={`${DOCS_PATH}/quickstart/publish`}>
+            Publish your first service
+          </TextLink>
         </Reveal>
       </Container>
     </section>
@@ -553,12 +601,14 @@ function GettingPaid() {
 const DOC_LINKS = [
   {
     title: "Publish a service",
-    line: "Go from an empty project to a priced, live service in about three minutes.",
+    line:
+      "Go from an empty project to a priced, live service in about three minutes.",
     href: `${DOCS_PATH}/quickstart/publish`,
   },
   {
     title: "Connect an agent",
-    line: "Hook up your AI client or your own agent, and make its first paid call.",
+    line:
+      "Hook up your AI client or your own agent, and make its first paid call.",
     href: `${DOCS_PATH}/quickstart/agent`,
   },
   {
@@ -568,7 +618,8 @@ const DOC_LINKS = [
   },
   {
     title: "CLI",
-    line: "Install it on macOS, Linux, or Windows, then test and publish from your terminal.",
+    line:
+      "Install it on macOS, Linux, or Windows, then test and publish from your terminal.",
     href: `${DOCS_PATH}/cli/install`,
   },
   {
@@ -578,7 +629,8 @@ const DOC_LINKS = [
   },
   {
     title: "For coding agents",
-    line: "The whole docs as one text file, ready to hand to Claude Code or Cursor.",
+    line:
+      "The whole docs as one text file, ready to hand to Claude Code or Cursor.",
     href: `${DOCS_PATH}/llms.txt`,
   },
 ];
@@ -600,13 +652,17 @@ function Docs() {
                 className="tile press group flex flex-1 flex-col p-7 hover:shadow-[0_0_0_1px_var(--line-strong)]"
               >
                 <span className="flex items-center justify-between gap-3">
-                  <span className="text-[18px] font-medium tracking-[-0.012em]">{doc.title}</span>
+                  <span className="text-[18px] font-medium tracking-[-0.012em]">
+                    {doc.title}
+                  </span>
                   <ArrowUpRight
                     aria-hidden
                     className="size-5 text-ink-3 transition-[color,transform] duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-fg"
                   />
                 </span>
-                <span className="mt-2 text-[15px] leading-relaxed text-ink-2">{doc.line}</span>
+                <span className="mt-2 text-[15px] leading-relaxed text-ink-2">
+                  {doc.line}
+                </span>
               </Link>
             </Reveal>
           ))}
@@ -623,11 +679,13 @@ function Docs() {
 const NEXT = [
   {
     title: "More languages.",
-    line: "TypeScript has an SDK today, and any language can already publish with a hand-written varis.json.",
+    line:
+      "TypeScript has an SDK today, and any language can already publish with a hand-written varis.json.",
   },
   {
     title: "Prices below a cent.",
-    line: "Down to a tenth of a cent, so even the smallest jobs are worth selling.",
+    line:
+      "Down to a tenth of a cent, so even the smallest jobs are worth selling.",
   },
   {
     title: "Official connectors.",
@@ -648,8 +706,12 @@ function Outlook() {
           {NEXT.map((item, i) => (
             <Reveal key={item.title} delay={i * 80} className="flex">
               <div className="tile flex-1 p-7">
-                <h3 className="text-[18px] font-medium tracking-[-0.012em]">{item.title}</h3>
-                <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{item.line}</p>
+                <h3 className="text-[18px] font-medium tracking-[-0.012em]">
+                  {item.title}
+                </h3>
+                <p className="mt-2 text-[15px] leading-relaxed text-ink-2">
+                  {item.line}
+                </p>
               </div>
             </Reveal>
           ))}
@@ -673,10 +735,12 @@ function Closing() {
             className="flex justify-center rounded-[28px] px-3 py-16 sm:rounded-[36px] sm:px-10 sm:py-28"
           >
             <div className="glass flex w-full max-w-[680px] flex-col items-center rounded-[32px] px-6 py-12 text-center sm:px-12 sm:py-16">
-              <h2 className="headline">Put your first service in front of agents today.</h2>
+              <h2 className="headline">
+                Put your first service in front of agents today.
+              </h2>
               <p className="lead mt-5 max-w-[30rem] text-fg/70">
-                Sign up and you&rsquo;ll get $5 in credits, so you can try it from
-                the agent&rsquo;s side too.
+                Sign up and you&rsquo;ll get $5 in credits, so you can try it
+                from the agent&rsquo;s side too.
               </p>
               <div className="mt-9 flex flex-wrap items-center justify-center gap-x-7 gap-y-4">
                 <PrimaryButton href="/sign-up">Get started</PrimaryButton>

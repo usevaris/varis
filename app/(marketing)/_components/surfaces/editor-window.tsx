@@ -2,9 +2,9 @@ import type { CSSProperties, ReactNode } from "react";
 import {
   ChevronDown,
   ChevronRight,
-  Files,
   FileCode2,
   FileJson,
+  Files,
   Folder,
   GitBranch,
   Search,
@@ -22,14 +22,20 @@ import { Screen } from "./screen";
  */
 const LINES: { code: string; added?: boolean }[] = [
   { code: `import { Varis } from "@usevaris/sdk";`, added: true },
-  { code: `import { reviewDiff, type Review, type ReviewRequest } from "@/lib/model";` },
+  {
+    code:
+      `import { reviewDiff, validateUser, type Review, type ReviewRequest } from "@/lib/model";`,
+  },
   { code: `` },
   { code: `const varis = new Varis();`, added: true },
   { code: `` },
   { code: `varis.services.define<ReviewRequest, Review>({`, added: true },
   { code: `  slug: "security-review",`, added: true },
   { code: `  name: "Security review",`, added: true },
-  { code: `  description: "Finds security flaws in a code diff, with fixes.",`, added: true },
+  {
+    code: `  description: "Finds security flaws in a code diff, with fixes.",`,
+    added: true,
+  },
   { code: `  service_type: "model",`, added: true },
   { code: `  categories: ["security", "code-review"],`, added: true },
   { code: `  method: "POST",`, added: true },
@@ -38,9 +44,17 @@ const LINES: { code: string; added?: boolean }[] = [
   { code: `});`, added: true },
   { code: `` },
   { code: `export async function POST(request: Request) {` },
-  { code: `  if (!(await varis.verifyRequest(request))) {`, added: true },
-  { code: `    return new Response("Unauthorized", { status: 401 });`, added: true },
+  {
+    code:
+      `  if (!((await varis.verifyRequest(request)) || (await validateUser(request))) {`,
+    added: true,
+  },
+  {
+    code: `    return new Response("Unauthorized", { status: 401 });`,
+    added: true,
+  },
   { code: `  }`, added: true },
+  { code: `  }` },
   { code: `  const { diff, language } = await request.json();` },
   { code: `  return Response.json(await reviewDiff(diff, language));` },
   { code: `}` },
@@ -68,7 +82,10 @@ export function EditorWindow({ className = "" }: { className?: string }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="window-rule flex h-[38px] shrink-0 items-end px-2">
             <span className="flex h-[34px] items-center gap-2 rounded-t-lg bg-fg/[0.05] px-3.5 text-[13px]">
-              <FileCode2 className="size-4 text-[hsl(var(--hue-blue))]" strokeWidth={1.75} />
+              <FileCode2
+                className="size-4 text-[hsl(var(--hue-blue))]"
+                strokeWidth={1.75}
+              />
               route.ts
               <span className="ml-1 size-2 rounded-full bg-fg/40" />
             </span>
@@ -117,7 +134,9 @@ function Explorer() {
         <p
           key={item.name}
           style={{ paddingLeft: 12 + item.depth * 14 }}
-          className={`flex items-center gap-1.5 py-1 pr-3 ${item.active ? "bg-[hsl(var(--hue-blue)/0.14)]" : "text-fg/70"}`}
+          className={`flex items-center gap-1.5 py-1 pr-3 ${
+            item.active ? "bg-[hsl(var(--hue-blue)/0.14)]" : "text-fg/70"
+          }`}
         >
           {item.folder
             ? item.open
@@ -125,10 +144,25 @@ function Explorer() {
               : <ChevronRight className="size-3.5 shrink-0 text-fg/40" />
             : <span className="w-3.5 shrink-0" />}
           {item.folder
-            ? <Folder className="size-4 shrink-0 text-[hsl(var(--hue-blue))]" strokeWidth={1.75} />
+            ? (
+              <Folder
+                className="size-4 shrink-0 text-[hsl(var(--hue-blue))]"
+                strokeWidth={1.75}
+              />
+            )
             : item.json
-            ? <FileJson className="size-4 shrink-0 text-[hsl(var(--hue-amber))]" strokeWidth={1.75} />
-            : <FileCode2 className="size-4 shrink-0 text-[hsl(var(--hue-blue))]" strokeWidth={1.75} />}
+            ? (
+              <FileJson
+                className="size-4 shrink-0 text-[hsl(var(--hue-amber))]"
+                strokeWidth={1.75}
+              />
+            )
+            : (
+              <FileCode2
+                className="size-4 shrink-0 text-[hsl(var(--hue-blue))]"
+                strokeWidth={1.75}
+              />
+            )}
           <span className="truncate">{item.name}</span>
         </p>
       ))}
@@ -154,8 +188,8 @@ const OUTPUT: { text: ReactNode; gap: number }[] = [
   {
     text: (
       <>
-        <span className={OK}>✓ security-review  created</span>
-        <span className="text-fg/40"> (var_srvc_7Hq2Lk9x)</span>
+        <span className={OK}>✓ security-review created</span>
+        <span className="text-fg/40">(var_srvc_7Hq2Lk9x)</span>
       </>
     ),
     gap: 900,
@@ -173,11 +207,13 @@ const PROMPT_MS = ARRIVALS[ARRIVALS.length - 1] + 300;
 
 function TerminalPanel() {
   return (
-    <div className="h-[206px] shrink-0 shadow-[inset_0_0.5px_0_var(--window-chrome)]">
+    <div className="h-[246px] shrink-0 shadow-[inset_0_0.5px_0_var(--window-chrome)]">
       <div className="flex h-9 items-center gap-6 px-5 text-[11.5px] font-medium tracking-[0.04em] text-fg/45 uppercase">
         <span>Problems</span>
         <span>Output</span>
-        <span className="border-b border-fg/70 pb-1.5 pt-2 text-fg">Terminal</span>
+        <span className="border-b border-fg/70 pb-1.5 pt-2 text-fg">
+          Terminal
+        </span>
       </div>
       <pre className="px-5 pt-1 font-mono text-[13.5px] leading-[20px]">
         <code className="block">
@@ -216,8 +252,8 @@ function TerminalPanel() {
 function Prompt() {
   return (
     <span>
-      <span className="text-[hsl(var(--hue-blue))]">~/sentinel-api</span>
-      <span className="text-fg/45"> % </span>
+      <span className="text-[hsl(var(--hue-blue))]">ada@Lovelace-MacBook-Pro sentinel-api{" "}</span>
+      <span className="text-fg/45">%{" "}</span>
     </span>
   );
 }
