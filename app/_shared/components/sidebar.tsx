@@ -13,17 +13,22 @@ import {
 import { SettingsModal } from "./settings/settings-modal";
 import Image from "next/image";
 import {
+  BookOpen,
   BotIcon,
   Box,
   CreditCardIcon,
   CreditCardReaderIcon,
   KeyRound,
   LayoutDashboardIcon,
+  LifeBuoy,
+  type LucideIcon,
+  MessageSquareText,
   Terminal,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { formatFullName } from "@/lib/format";
+import { COMMUNITY_URL, DOCS_PATH, FEEDBACK_URL } from "@/lib/constants";
 
 const RENAME_DEBOUNCE_MS = 500;
 
@@ -37,7 +42,7 @@ export function Sidebar() {
       <aside className="sticky top-0 flex h-full w-60 shrink-0 rounded-xl p-0.5 border border-fg/8 flex-col gap-3">
         <WorkspaceHeader workspace={workspace} />
         <SidebarItems />
-        <UserCard
+        <SidebarFooter
           profile={profile}
           onOpenProfile={() => setProfileOpen(true)}
         />
@@ -213,6 +218,58 @@ function WorkspaceHeader({ workspace }: { workspace: Workspace | undefined }) {
   );
 }
 
+// Help, always one click away. Each opens in a new tab, so the dashboard
+// stays where it was.
+const HELP_LINKS: { label: string; href: string; icon: LucideIcon }[] = [
+  { label: "Docs", href: DOCS_PATH, icon: BookOpen },
+  { label: "Help", href: COMMUNITY_URL, icon: LifeBuoy },
+  { label: "Feedback", href: FEEDBACK_URL, icon: MessageSquareText },
+];
+
+/**
+ * The foot of the sidebar: the user's card, which opens settings, and the
+ * help links beside it.
+ */
+function SidebarFooter({
+  profile,
+  onOpenProfile,
+}: {
+  profile: Profile | undefined;
+  onOpenProfile: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-1 pr-1">
+      <div className="min-w-0 flex-1">
+        <UserCard profile={profile} onOpenProfile={onOpenProfile} />
+      </div>
+      {HELP_LINKS.map((link) => <HelpLink key={link.label} {...link} />)}
+    </div>
+  );
+}
+
+function HelpLink(
+  { label, href, icon: Icon }: { label: string; href: string; icon: LucideIcon },
+) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`${label} (opens in a new tab)`}
+      className="group relative flex size-8 shrink-0 items-center justify-center rounded-lg text-fg/55 transition-colors hover:bg-fg/5 hover:text-fg focus-visible:bg-fg/5 focus-visible:text-fg"
+    >
+      <Icon size={16} />
+      {/* A tooltip for sighted users; the aria-label speaks for it. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-fg px-2 py-1 text-xs font-medium text-bg opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+      >
+        {label}
+      </span>
+    </a>
+  );
+}
+
 function UserCard({
   profile,
   onOpenProfile,
@@ -228,7 +285,7 @@ function UserCard({
     <button
       type="button"
       onClick={onOpenProfile}
-      className="flex items-center gap-3 px-1 py-1 hover:shadow-[inset_0_0_0_1px_rgb(59_130_246_/_20%)] rounded-xl text-left cursor-pointer"
+      className="flex w-full min-w-0 items-center gap-3 px-1 py-1 hover:shadow-[inset_0_0_0_1px_rgb(59_130_246_/_20%)] rounded-xl text-left cursor-pointer"
     >
       <Avatar photo={profile?.photo} initial={initial} />
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">
