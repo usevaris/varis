@@ -1,0 +1,375 @@
+-- Provider payouts: the monthly transfer of earnings to each provider's
+-- connected account (Phase T).
+--
+-- One payout row per owner per month, in transactions. It is written on hold
+-- BEFORE Stripe is called, so a crash between the two leaves a record the
+-- next run finds; it settles with the transfer's ID, or fails with a reason.
+-- A failed payout drops out of every balance, so its earnings are simply
+-- transferable again next month. Nothing is ever deleted or edited back.
+--
+-- The rules live in the caller's constants (lib/payments/payout-rules.ts):
+-- the hold period becomes arg_cutoff, the minimum becomes
+-- arg_minimum_credits. This file never inlines either.
+--
+-- service_role only. The transfer job has no user, and these are
+-- platform-wide figures.
+
+-- What an owner may be paid as of a cutoff, in credits, rounded down to whole
+-- cents. Owners with no earnings activity are absent; every owner present
+-- has a figure of zero or more.
+--
+-- Transferable is everything on the earnings side that is old enough:
+--   + earnings settled at or before the cutoff
+--   + their reversals, whenever the reversal happened: a refund issued
+--     yesterday still stops an old earning from being paid
+--   - every payout held or settled, of any age, so earnings a payout covered
+--     are never counted twice
+--   - earnings converted to credits (transfer_out)
+--   + reversals of either of those
+-- A failed payout counts for nothing, which returns its earnings.
+--
+-- No payout points at the earnings it covered; it doesn't need to. Payouts
+-- only ever take what was old enough, so subtracting them all from
+-- everything old enough is exact. A reversal after a payout can push the sum
+-- below zero; that shortfall stays in the sum and nets against the next
+-- earnings, and the figure reported is zero.
+--
+-- The sub-cent remainder stays behind: Stripe moves whole cents, and a fee on
+-- a cheap call lands between them.
+create or replace function private.transferable_credits (
+  arg_cutoff timestamptz,
+  arg_owner_id text default null
+)
+returns table (owner_id text, credits bigint)
+language sql
+stable
+set search_path = public, pg_temp
+as $$
+  select
+    t.owner_id,
+    (greatest(0, sum(t.credits)) / 100 * 100)::bigint
+  from public.transactions as t
+  left join public.transactions as p
+    on p.id = t.parent_transaction_id
+  where (arg_owner_id is null or t.owner_id = arg_owner_id)
+    and (
+      (t.transaction_type = 'earning'
+        and t.status = 'settled'
+        and t.completed_at <= arg_cutoff)
+      or (t.transaction_type = 'payout'
+        and t.status in ('hold', 'settled'))
+      or (t.transaction_type = 'transfer_out'
+        and t.status = 'settled')
+      or (t.transaction_type = 'reversal'
+        and (
+          (p.transaction_type = 'earning' and p.completed_at <= arg_cutoff)
+          or p.transaction_type in ('payout', 'transfer_out')
+        ))
+    )
+  group by t.owner_id;
+$$;
+
+-- Every owner with something to transfer as of the cutoff, and what the job
+-- needs to decide whether to pay them. Eligibility is the caller's: it knows
+-- the minimum and the supported countries.
+create or replace function public.transferable_earnings (
+  arg_cutoff timestamptz
+)
+returns table (
+  owner_id text,
+  transferable_credits bigint,
+  stripe_account_id text,
+  payouts_status text,
+  payout_country text
+)
+language sql
+stable
+security definer
+set search_path = public, private, pg_temp
+as $$
+  select
+    tc.owner_id,
+    tc.credits,
+    c.stripe_account_id,
+    coalesce(c.payouts_status, 'not_started'),
+    c.payout_country
+  from private.transferable_credits(arg_cutoff) as tc
+  left join private.owner_configs as c
+    on c.owner_id = tc.owner_id
+  where tc.credits > 0
+  order by tc.owner_id;
+$$;
+
+-- Records the month's payout for one owner, on hold, before any money moves.
+--
+-- Idempotent per owner per month on payout:<owner_id>:<YYYY-MM>. If the row
+-- exists, whatever its status, it comes back with created = false and
+-- nothing is written: a rerun after a crash finds the held payout and
+-- retries its transfer with the same key; a failed one waits for next month.
+--
+-- Otherwise it computes the amount itself, under the owner's lock, rather
+-- than trusting the caller's figure, and returns no row when that is below
+-- the minimum. An owner without a verified account raises: the job checks
+-- that first, so reaching here means a bug.
+create or replace function public.record_payout (
+  arg_owner_id text,
+  arg_period date,
+  arg_cutoff timestamptz,
+  arg_minimum_credits bigint
+)
+returns table (
+  payout_id text,
+  payout_credits bigint,
+  payout_status text,
+  transfer_id text,
+  payout_key text,
+  created boolean
+)
+language plpgsql
+volatile
+security definer
+set search_path = public, private, pg_temp
+as $$
+declare
+  let_key text;
+  let_existing public.transactions;
+  let_config private.owner_configs;
+  let_credits bigint;
+  let_payout_id text;
+begin
+  if arg_period is null or arg_period <> date_trunc('month', arg_period)::date then
+    raise exception 'payout_period_must_start_a_month' using errcode = '22023';
+  end if;
+
+  if arg_cutoff is null or arg_cutoff > now() then
+    raise exception 'payout_cutoff_must_be_past' using errcode = '22023';
+  end if;
+
+  if arg_minimum_credits is null or arg_minimum_credits <= 0 then
+    raise exception 'payout_minimum_must_be_positive' using errcode = '22023';
+  end if;
+
+  let_key := format('payout:%s:%s', arg_owner_id, to_char(arg_period, 'YYYY-MM'));
+
+  -- Serialises with reversals of this owner's earnings and with a second run
+  -- racing this one. The second waits here, then finds the first's row.
+  perform 1 from public.owners as o where o.id = arg_owner_id for update;
+  if not found then
+    raise exception 'owner_not_found' using errcode = 'P0002';
+  end if;
+
+  select * into let_existing
+  from public.transactions as t
+  where t.idempotency_key = let_key;
+
+  if let_existing.id is not null then
+    return query select
+      let_existing.id,
+      -let_existing.credits::bigint,
+      let_existing.status,
+      let_existing.external_reference,
+      let_key,
+      false;
+    return;
+  end if;
+
+  select * into let_config
+  from private.owner_configs as c
+  where c.owner_id = arg_owner_id;
+
+  if let_config.stripe_account_id is null or let_config.payouts_status <> 'verified' then
+    raise exception 'payout_account_not_verified'
+      using errcode = '23514',
+            detail = format('Owner %s has payouts status %s.',
+              arg_owner_id, coalesce(let_config.payouts_status, 'not_started'));
+  end if;
+
+  select tc.credits into let_credits
+  from private.transferable_credits(arg_cutoff, arg_owner_id) as tc;
+
+  let_credits := coalesce(let_credits, 0);
+
+  if let_credits < arg_minimum_credits then
+    return;
+  end if;
+
+  -- transactions.credits is an integer: $214,748.36 in one row.
+  if let_credits > 2147483647 then
+    raise exception 'payout_too_large_for_one_row'
+      using errcode = '22003',
+            detail = format('%s credits for owner %s.', let_credits, arg_owner_id);
+  end if;
+
+  insert into public.transactions (
+    owner_id, transaction_type, credits, status, held_at,
+    payout_period, idempotency_key
+  )
+  values (
+    arg_owner_id, 'payout', -let_credits::integer, 'hold', now(),
+    arg_period, let_key
+  )
+  returning id into let_payout_id;
+
+  return query select let_payout_id, let_credits, 'hold'::text, null::text, let_key, true;
+end;
+$$;
+
+-- Settles a held payout with the Stripe transfer that paid it. Returns true
+-- when this call settled it; the same transfer again returns false. A
+-- different transfer, or a payout already failed, raises: either means two
+-- outcomes for one payout.
+create or replace function public.settle_payout (
+  arg_payout_id text,
+  arg_transfer_id text
+)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  let_payout public.transactions;
+begin
+  if arg_transfer_id is null or arg_transfer_id !~ '^tr_[0-9A-Za-z]+$' then
+    raise exception 'invalid_transfer_id' using errcode = '22023';
+  end if;
+
+  select * into let_payout
+  from public.transactions as t
+  where t.id = arg_payout_id
+    and t.transaction_type = 'payout'
+  for update;
+
+  if let_payout.id is null then
+    raise exception 'payout_not_found' using errcode = 'P0002';
+  end if;
+
+  if let_payout.status = 'settled' then
+    if let_payout.external_reference = arg_transfer_id then
+      return false;
+    end if;
+    raise exception 'payout_transfer_conflict'
+      using errcode = '23505',
+            detail = format('%s already settled with %s.',
+              arg_payout_id, let_payout.external_reference);
+  end if;
+
+  if let_payout.status = 'failed' then
+    raise exception 'payout_already_failed'
+      using errcode = '23514',
+            detail = let_payout.failure_reason;
+  end if;
+
+  update public.transactions as t
+  set status = 'settled',
+      completed_at = now(),
+      external_reference = arg_transfer_id
+  where t.id = arg_payout_id;
+
+  return true;
+end;
+$$;
+
+-- Fails a held payout, so its earnings count as transferable again. Returns
+-- true when this call failed it; a payout already failed returns false. A
+-- settled payout raises: money moved, and undoing that is a reversal row.
+create or replace function public.fail_payout (
+  arg_payout_id text,
+  arg_reason text
+)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  let_payout public.transactions;
+begin
+  if arg_reason is null or length(trim(arg_reason)) = 0 then
+    raise exception 'payout_failure_reason_required' using errcode = '22023';
+  end if;
+
+  select * into let_payout
+  from public.transactions as t
+  where t.id = arg_payout_id
+    and t.transaction_type = 'payout'
+  for update;
+
+  if let_payout.id is null then
+    raise exception 'payout_not_found' using errcode = 'P0002';
+  end if;
+
+  if let_payout.status = 'failed' then
+    return false;
+  end if;
+
+  if let_payout.status = 'settled' then
+    raise exception 'payout_already_settled'
+      using errcode = '23514',
+            detail = format('%s settled with %s.',
+              arg_payout_id, let_payout.external_reference);
+  end if;
+
+  update public.transactions as t
+  set status = 'failed',
+      completed_at = now(),
+      failure_reason = arg_reason
+  where t.id = arg_payout_id;
+
+  return true;
+end;
+$$;
+
+-- Records a connected account's country, as Stripe reports it, and returns
+-- the owner it belongs to, or null for an account Varis never recorded.
+--
+-- Write-once. The same country again changes nothing; a different one
+-- raises, because Stripe accounts do not change country and a mismatch
+-- means the caller read the wrong account.
+create or replace function public.set_payout_account_country (
+  arg_stripe_account_id text,
+  arg_country text
+)
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = public, private, pg_temp
+as $$
+declare
+  let_owner_id text;
+  let_country text;
+begin
+  if arg_country is null or arg_country !~ '^[A-Z]{2}$' then
+    raise exception 'invalid_payout_country' using errcode = '22023';
+  end if;
+
+  update private.owner_configs as c
+  set payout_country = coalesce(c.payout_country, arg_country)
+  where c.stripe_account_id = arg_stripe_account_id
+  returning c.owner_id, c.payout_country into let_owner_id, let_country;
+
+  if let_owner_id is not null and let_country <> arg_country then
+    raise exception 'payout_country_conflict'
+      using errcode = '23505',
+            detail = format('%s is recorded in %s, not %s.',
+              arg_stripe_account_id, let_country, arg_country);
+  end if;
+
+  return let_owner_id;
+end;
+$$;
+
+revoke all on function public.transferable_earnings (timestamptz) from public, anon, authenticated;
+revoke all on function public.record_payout (text, date, timestamptz, bigint) from public, anon, authenticated;
+revoke all on function public.settle_payout (text, text) from public, anon, authenticated;
+revoke all on function public.fail_payout (text, text) from public, anon, authenticated;
+revoke all on function public.set_payout_account_country (text, text) from public, anon, authenticated;
+
+grant execute on function public.transferable_earnings (timestamptz) to service_role;
+grant execute on function public.record_payout (text, date, timestamptz, bigint) to service_role;
+grant execute on function public.settle_payout (text, text) to service_role;
+grant execute on function public.fail_payout (text, text) to service_role;
+grant execute on function public.set_payout_account_country (text, text) to service_role;

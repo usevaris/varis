@@ -67,12 +67,26 @@ create table public.transactions (
   reversed_by text,
 
   -- The payment processor's ID for the money behind this row: the Stripe
-  -- PaymentIntent for a top-up. Required on top-ups, absent everywhere else
-  -- for now; payouts gain one with the transfer job in weekend 9.
+  -- PaymentIntent for a top-up, the Stripe transfer for a settled payout.
+  -- Absent everywhere else.
   --
   -- Unique, so a webhook delivered twice, or the reconciliation job finding a
   -- payment the webhook already credited, can never credit it twice.
+  --
+  -- A payout is written on hold before Stripe is called, so it has no
+  -- transfer yet. Its reference is set once, as it settles; the guard
+  -- trigger allows that one write and no other.
   external_reference text,
+
+  -- Payouts only. The month the run paid, as its first day, and the key that
+  -- makes one payout per owner per month: payout:<owner_id>:<YYYY-MM>. The
+  -- same key goes to Stripe, so a retried transfer is the same transfer.
+  payout_period date,
+  idempotency_key text,
+
+  -- Failed payouts only: why the transfer did not happen. A failed payout
+  -- drops out of every balance, so its earnings are transferable again.
+  failure_reason text,
 
   -- Write-once, one per transition. These are what let you reconstruct the
   -- balance as it stood at any past moment, which a bare status column
@@ -90,7 +104,7 @@ create table public.transactions (
       'grant',         -- signup credits, given
       'invocation',    -- a consumer paying to call a service
       'earning',       -- a provider being paid when that call settles
-      'payout',        -- earnings leaving for a bank account
+      'payout',        -- earnings transferred to the provider's connected account
       'transfer_out',  -- earnings converted away, to credits
       'transfer_in',   -- the credits side of that same conversion
       'reversal'       -- undoes exactly one row above
@@ -122,7 +136,9 @@ create table public.transactions (
     end
   ),
 
-  -- Fees exist on earnings and nowhere else, and they always add up.
+  -- Fees exist on earnings and on their reversals, and they always add up.
+  -- insert_reversal mirrors an earning's fees, negated, so a refunded call
+  -- takes back the platform's share; any other reversal carries none.
   constraint transactions_fees_shape check (
     case
       when transaction_type = 'earning' then
@@ -131,6 +147,13 @@ create table public.transactions (
         and gross_credits > 0
         and fee_credits >= 0
         and credits = gross_credits - fee_credits
+      when transaction_type = 'reversal' then
+        (gross_credits is null and fee_credits is null)
+        or (
+          gross_credits < 0
+          and fee_credits <= 0
+          and credits = gross_credits - fee_credits
+        )
       else gross_credits is null and fee_credits is null
     end
   ),
@@ -155,6 +178,10 @@ create table public.transactions (
       -- A top-up is money that arrived, so it always names the payment.
       when 'topup' then invocation_id is null and parent_transaction_id is null
         and external_reference is not null
+      -- A payout names its transfer exactly when it settled. A held payout
+      -- has not reached Stripe yet, and a failed one never made a transfer.
+      when 'payout' then invocation_id is null and parent_transaction_id is null
+        and (external_reference is not null) = (status = 'settled')
       else invocation_id is null and parent_transaction_id is null
         and external_reference is null
     end
@@ -164,6 +191,27 @@ create table public.transactions (
     case
       when transaction_type = 'reversal' then reversal_reason is not null
       else reversal_reason is null and reversed_by is null
+    end
+  ),
+
+  -- The period and key are a payout's and nothing else's, and every payout
+  -- has both. The period is a month's first day.
+  constraint transactions_payout_shape check (
+    case
+      when transaction_type = 'payout' then
+        payout_period is not null
+        and idempotency_key is not null
+        and payout_period = date_trunc('month', payout_period)::date
+      else payout_period is null and idempotency_key is null
+    end
+  ),
+
+  -- A failure states why; nothing else carries a failure reason.
+  constraint transactions_failure_reason_shape check (
+    case
+      when transaction_type = 'payout' and status = 'failed' then
+        failure_reason is not null and length(trim(failure_reason)) > 0
+      else failure_reason is null
     end
   ),
 
@@ -199,6 +247,12 @@ create unique index transactions_one_per_invocation_idx
 create unique index transactions_external_reference_idx
   on public.transactions (external_reference)
   where external_reference is not null;
+
+-- One payout per owner per month. record_payout relies on this to make a
+-- rerun of the transfer job a no-op.
+create unique index transactions_idempotency_key_idx
+  on public.transactions (idempotency_key)
+  where idempotency_key is not null;
 
 -- One reversal per row reversed. Two reversals of one charge is a refund paid
 -- twice.

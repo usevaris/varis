@@ -22,7 +22,8 @@ begin
     or new.fee_credits is distinct from old.fee_credits
     or new.invocation_id is distinct from old.invocation_id
     or new.parent_transaction_id is distinct from old.parent_transaction_id
-    or new.external_reference is distinct from old.external_reference
+    or new.payout_period is distinct from old.payout_period
+    or new.idempotency_key is distinct from old.idempotency_key
     or new.created_at is distinct from old.created_at
   then
     raise exception 'transaction_amounts_are_immutable'
@@ -39,6 +40,34 @@ begin
         using errcode = '23514',
               detail = format('%s -> %s is not allowed', old.status, new.status);
     end if;
+  end if;
+
+  -- The two outcome fields of a payout, written once as it leaves hold: the
+  -- transfer as it settles, the reason as it fails. A payout is held before
+  -- Stripe is called, so neither can exist on insert. Every other row, and
+  -- every other moment, keeps both exactly as they were.
+  if new.external_reference is distinct from old.external_reference
+    and not (
+      old.transaction_type = 'payout'
+      and old.status = 'hold' and new.status = 'settled'
+      and old.external_reference is null
+    )
+  then
+    raise exception 'transaction_amounts_are_immutable'
+      using errcode = '23514',
+            detail = 'external_reference is set once, when a payout settles.';
+  end if;
+
+  if new.failure_reason is distinct from old.failure_reason
+    and not (
+      old.transaction_type = 'payout'
+      and old.status = 'hold' and new.status = 'failed'
+      and old.failure_reason is null
+    )
+  then
+    raise exception 'transaction_amounts_are_immutable'
+      using errcode = '23514',
+            detail = 'failure_reason is set once, when a payout fails.';
   end if;
 
   -- Write-once timestamps. A second settle would otherwise silently move the

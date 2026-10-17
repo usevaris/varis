@@ -43,7 +43,19 @@ create table private.owner_configs (
     constraint owner_configs_payouts_status_check
       check (payouts_status in ('not_started', 'pending', 'verified', 'restricted')),
 
+  -- The connected account's country, ISO 3166-1 alpha-2, uppercase, as
+  -- Stripe reports it. The transfer job pays only countries in
+  -- lib/payments/payout-countries.ts. Write-once: an account's country never
+  -- changes. Null until the first read from Stripe after onboarding starts.
+  payout_country text
+    constraint owner_configs_payout_country_format
+      check (payout_country ~ '^[A-Z]{2}$'),
+
   created_at timestamptz not null default now(),
+
+  -- A country describes an account, so there must be one.
+  constraint owner_configs_payout_country_needs_account
+    check (payout_country is null or stripe_account_id is not null),
 
   -- A status other than not_started describes an account, so there must be
   -- one; and once there is one, it has a status.

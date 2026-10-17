@@ -37,9 +37,9 @@ select
       and t.pool = 'credits'
   ), 0)::bigint as settled_credits,
 
-  -- Accrued but not yet paid out. Earnings insert as settled, so there is no
-  -- available-versus-settled distinction on this side until payouts introduce
-  -- held rows in weekend 9.
+  -- Accrued but not yet paid out. Earnings insert as settled; a payout is
+  -- held while its transfer is in flight, so available takes it off at once
+  -- and settled only once Stripe confirms. A failed payout drops out of both.
   coalesce(sum(t.credits) filter (
     where t.status in ('hold', 'settled')
       and t.pool = 'earnings'
