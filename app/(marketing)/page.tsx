@@ -399,14 +399,13 @@ function ThreeLines() {
                 by hand and publish it with the CLI or{" "}
                 <code className="font-mono">curl</code>.
               </p>
-              <div className="w-full flex justify-end">
-                <TextLink
-                  href={`${DOCS_PATH}/sdks/other-languages`}
-                  className="mt-2 text-[15px]"
-                >
-                  Read the doc
-                </TextLink>
-              </div>
+
+              <TextLink
+                href={`${DOCS_PATH}/sdks/other-languages`}
+                className="mt-2 text-[15px]"
+              >
+                Read the doc
+              </TextLink>
             </div>
           </aside>
         </Reveal>
@@ -476,10 +475,11 @@ function WhatVarisHandles() {
             delay={80}
             text={
               <>
-                <strong>A failed call cost nothing.</strong>{" "}
-                When one GPU provider timed out, the 85 cents held for it went
-                straight back, and the agent tried another. Every step is
-                written to an append-only ledger.
+                <strong>A broken answer cost nothing.</strong> One GPU
+                provider sent back results that didn&rsquo;t match its own
+                output schema. Varis counted that as a failed delivery, so the
+                85 cents held for it went straight back, and the agent tried
+                another. Every step is written to an append-only ledger.
               </>
             }
           >

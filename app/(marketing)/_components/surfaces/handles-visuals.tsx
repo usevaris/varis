@@ -1,4 +1,4 @@
-import { Check, Search } from "lucide-react";
+import { Search } from "lucide-react";
 
 /**
  * The pictures in the "what Varis handles" tiles. Each is a real surface:
@@ -94,9 +94,13 @@ export function SignedRequest() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Spend limits: the real consent sheet's presets                             */
+/* Spend limits: the real consent screen                                      */
 /* -------------------------------------------------------------------------- */
 
+// The presets and layout of app/authorisation/agent/_components/
+// agent-consent.tsx: pill options, each preset's two limits as columns (the
+// amount over what it limits), Custom last, then Approve over Deny. Jordan
+// chose Heavy, since a 90-cent GPU run is over Standard's 50 cents a call.
 const PRESETS = [
   { label: "Light", perCall: "$0.10", daily: "$2.00" },
   { label: "Standard", perCall: "$0.50", daily: "$10.00" },
@@ -105,40 +109,63 @@ const PRESETS = [
 
 export function ConsentSheet() {
   return (
-    <div aria-hidden className="glass w-full max-w-[360px] rounded-[28px] p-5 sm:p-6">
-      <p className="text-center text-[17px] font-medium tracking-[-0.015em]">
+    <div aria-hidden className="glass w-full max-w-[380px] rounded-[28px] px-5 py-6 sm:px-7">
+      <p className="text-center text-[18px] font-medium tracking-[-0.015em]">
         Connect Claude to Varis
       </p>
       <p className="mt-1 text-center text-[12.5px] text-fg/55">
         Set what it may spend from Brightline&rsquo;s balance.
       </p>
-      <div className="mt-5 space-y-2">
+      <div className="mt-6 flex flex-col gap-2">
         {PRESETS.map((preset) => (
-          <div
-            key={preset.label}
-            className={`flex items-center justify-between rounded-[14px] px-3.5 py-2.5 ${preset.chosen ? "bg-bg/80 shadow-[0_0_0_1.5px_hsl(var(--hue-blue))]" : "bg-bg/40 shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.08)]"}`}
-          >
-            <span className="flex items-center gap-2.5">
-              <span
-                className={`flex size-4 items-center justify-center rounded-full ${preset.chosen ? "bg-[hsl(var(--hue-blue))] text-white" : "shadow-[inset_0_0_0_1px_rgb(0_0_0/0.2)]"}`}
-              >
-                {preset.chosen && <Check className="size-2.5" strokeWidth={3.5} />}
-              </span>
-              <span className="text-[13.5px] font-medium">{preset.label}</span>
+          <ConsentOption key={preset.label} label={preset.label} chosen={preset.chosen}>
+            <span className="flex gap-4 text-right">
+              <ConsentAmount value={preset.perCall} unit="per call" />
+              <ConsentAmount value={preset.daily} unit="per day" />
             </span>
-            <span className="text-right text-[12px] leading-tight text-fg/60 tabular-nums">
-              {preset.perCall} a call
-              <br />
-              {preset.daily} a day
-            </span>
-          </div>
+          </ConsentOption>
         ))}
+        <ConsentOption label="Custom">
+          <span className="text-[12px] text-fg/50">Set your own</span>
+        </ConsentOption>
       </div>
-      <div className="mt-5 grid grid-cols-2 gap-2 text-[13.5px] font-medium">
-        <span className="rounded-full bg-fg/[0.08] py-2.5 text-center">Deny</span>
+      <div className="mt-6 flex flex-col gap-1.5 text-[13.5px] font-medium">
         <span className="rounded-full bg-fg py-2.5 text-center text-bg">Approve</span>
+        <span className="py-2 text-center">Deny</span>
       </div>
+      <p className="mt-3 text-center text-[11.5px] text-fg/40">
+        Identified by <span className="text-fg/60">claude.ai</span> · returns to{" "}
+        <span className="text-fg/60">claude.ai</span>
+      </p>
     </div>
+  );
+}
+
+function ConsentOption({
+  label,
+  chosen = false,
+  children,
+}: {
+  label: string;
+  chosen?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={`flex items-center justify-between rounded-full px-5 py-2.5 ${chosen ? "spectrum-border bg-blue-500/10" : "bg-bg/40 shadow-[inset_0_0_0_1px_rgb(0_0_0/0.08)]"}`}
+    >
+      <span className="text-[13.5px] font-medium">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+function ConsentAmount({ value, unit }: { value: string; unit: string }) {
+  return (
+    <span className="flex w-14 flex-col">
+      <span className="text-[13.5px] leading-tight font-medium tabular-nums">{value}</span>
+      <span className="text-[11px] text-fg/50">{unit}</span>
+    </span>
   );
 }
 
@@ -147,12 +174,13 @@ export function ConsentSheet() {
 /* -------------------------------------------------------------------------- */
 
 // Brightline's side of the afternoon: what its release agent bought, named
-// by service as the dashboard's transactions are. One GPU provider timed
-// out, its hold was released, and the agent used another.
+// by service as the dashboard's transactions are. One GPU provider answered
+// with output that broke its own output schema, so the gateway failed the
+// call (schema_violation) and released the hold, and the agent used another.
 const TRANSACTIONS = [
   { service: "CUDA handbook", amount: "-$0.30", status: "Settled", time: "2:42 PM" },
   { service: "H100 run", amount: "-$0.90", status: "Settled", time: "2:41 PM" },
-  { service: "GPU sandbox", amount: "-$0.85", status: "Failed · released", time: "2:41 PM", note: "Provider timed out" },
+  { service: "GPU sandbox", amount: "-$0.85", status: "Failed · released", time: "2:41 PM", note: "Output didn't match its schema" },
   { service: "CVE lookup", amount: "-$0.05", status: "Settled", time: "2:40 PM" },
   { service: "Security review", amount: "-$0.40", status: "Settled", time: "2:40 PM" },
 ];
