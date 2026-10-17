@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   COMMUNITY_URL,
   DOCS_PATH,
@@ -28,7 +28,6 @@ import {
   SignedRequest,
   TransactionList,
 } from "./_components/surfaces/handles-visuals";
-import { PhoneLockScreen } from "./_components/surfaces/phone-lock-screen";
 
 const DESCRIPTION =
   "Varis is where AI agents find and pay for the services they need. Put a price on something you already run, and get paid every time an agent calls it.";
@@ -191,10 +190,6 @@ function TextLink({
   );
 }
 
-function seq(ms: number): CSSProperties {
-  return { "--seq": `${ms}ms` } as CSSProperties;
-}
-
 /* -------------------------------------------------------------------------- */
 /* Hero                                                                       */
 /* -------------------------------------------------------------------------- */
@@ -228,15 +223,7 @@ function Hero() {
             wallpaper="dawn"
             className="relative h-[430px] rounded-[28px] sm:h-[560px] sm:rounded-[36px] lg:h-[700px]"
           >
-            <AssistantWindow className="absolute top-[19%] left-[-64%] w-[215%] sm:top-[13%] sm:left-[-28%] sm:w-[150%] lg:top-[11%] lg:left-[-6%] lg:w-[96%]" />
-
-            {/* Sentinel's side, on another person's device: Sam's phone,
-                running off the bottom of the stage, with the sale arriving
-                by email as the review settles. */}
-            <PhoneLockScreen
-              className="absolute top-[30%] right-8 z-20 hidden h-[500px] w-[232px] sm:block lg:top-[33%] lg:right-12"
-              notificationStyle={seq(3000)}
-            />
+            <AssistantWindow className="absolute top-[19%] left-[-64%] w-[215%] sm:top-[13%] sm:left-[-28%] sm:w-[150%] lg:top-[11%] lg:left-[6%] lg:w-[100%]" />
 
             {/* Jordan's side: the agent spending within its limit. */}
             <BudgetWidget className="seq absolute bottom-10 left-10 z-20 hidden lg:block" />
