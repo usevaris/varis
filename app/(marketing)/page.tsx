@@ -509,7 +509,9 @@ function AnyClient() {
               <p className="eyebrow text-[hsl(var(--hue-blue))]">
                 For people running agents
               </p>
-              <h2 className="headline mt-3">
+              {/* A step below the section headlines: this one shares its tile
+                  with a picture, so it gets half the width. */}
+              <h2 className="headline mt-3 text-[clamp(1.875rem,3vw,2.625rem)]!">
                 Your agent connects from the AI you already use.
               </h2>
               <p className="lead mt-5 text-ink-2">
