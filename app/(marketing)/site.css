@@ -348,6 +348,128 @@
 }
 
 /* ---------------------------------------------------------------------------
+   Legal documents
+
+   Every element Markdown produces, set for long reading: one column,
+   generous leading, quiet body text with the structure in the ink colour.
+   --------------------------------------------------------------------------- */
+.site .legal-prose {
+  font-size: 1rem;
+  line-height: 1.7;
+  color: color-mix(in srgb, var(--fg) 78%, transparent);
+}
+
+.site .legal-prose > :first-child {
+  margin-top: 0;
+}
+
+.site .legal-prose :is(h2, h3, h4) {
+  color: var(--fg);
+  font-weight: 500;
+  text-wrap: balance;
+}
+
+.site .legal-prose h2 {
+  margin: 3rem 0 1rem;
+  font-size: 1.375rem;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+.site .legal-prose h3 {
+  margin: 2rem 0 0.75rem;
+  font-size: 1.125rem;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.site .legal-prose h4 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+.site .legal-prose :is(p, ul, ol, blockquote, table, pre) {
+  margin-top: 1rem;
+}
+
+.site .legal-prose :is(ul, ol) {
+  padding-left: 1.25rem;
+}
+
+.site .legal-prose ul {
+  list-style: disc;
+}
+
+.site .legal-prose ol {
+  list-style: decimal;
+}
+
+.site .legal-prose li {
+  margin-top: 0.5rem;
+  padding-left: 0.25rem;
+}
+
+.site .legal-prose li :is(ul, ol) {
+  margin-top: 0.25rem;
+}
+
+.site .legal-prose :is(strong, b) {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.site .legal-prose a {
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--fg) 25%, transparent);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 160ms ease;
+}
+
+.site .legal-prose a:hover {
+  text-decoration-color: color-mix(in srgb, var(--fg) 60%, transparent);
+}
+
+.site .legal-prose blockquote {
+  padding-left: 1rem;
+  border-left: 2px solid var(--line-strong);
+}
+
+.site .legal-prose hr {
+  margin: 2.5rem 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.site .legal-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+
+.site .legal-prose table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.site .legal-prose :is(th, td) {
+  padding: 0.625rem 1rem 0.625rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.site .legal-prose th {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+/* ---------------------------------------------------------------------------
    App windows
 
    A desktop window: glass body, a title bar with traffic lights, and an
