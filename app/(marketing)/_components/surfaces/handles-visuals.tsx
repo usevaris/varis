@@ -177,12 +177,13 @@ function ConsentAmount({ value, unit }: { value: string; unit: string }) {
 // by service as the dashboard's transactions are. One GPU provider answered
 // with output that broke its own output schema, so the gateway failed the
 // call (schema_violation) and released the hold, and the agent used another.
+// Times are 24-hour and to the second: agents decide faster than a minute.
 const TRANSACTIONS = [
-  { service: "CUDA handbook", amount: "-$0.30", status: "Settled", time: "2:42 PM" },
-  { service: "H100 run", amount: "-$0.90", status: "Settled", time: "2:41 PM" },
-  { service: "GPU sandbox", amount: "-$0.85", status: "Failed · released", time: "2:41 PM", note: "Output didn't match its schema" },
-  { service: "CVE lookup", amount: "-$0.05", status: "Settled", time: "2:40 PM" },
-  { service: "Security review", amount: "-$0.40", status: "Settled", time: "2:40 PM" },
+  { service: "CUDA handbook", amount: "-$0.30", status: "Settled", time: "14:40:47" },
+  { service: "H100 run", amount: "-$0.90", status: "Settled", time: "14:40:24" },
+  { service: "GPU sandbox", amount: "-$0.85", status: "Failed · released", time: "14:40:21", note: "Output didn't match its schema" },
+  { service: "CVE lookup", amount: "-$0.05", status: "Settled", time: "14:40:19" },
+  { service: "Security review", amount: "-$0.40", status: "Settled", time: "14:40:12" },
 ];
 
 export function TransactionList() {

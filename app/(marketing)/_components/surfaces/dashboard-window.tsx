@@ -8,6 +8,8 @@ import { Screen } from "./screen";
  * same shell, sidebar, stat cards, labels, and activity rows, with the
  * website's glass in place of flat white.
  *
+ * Times are 24-hour, as formatDateTime writes them for a reader whose locale
+ * uses the 24-hour clock; the first row is Jordan's review settling.
  * Amounts are formatted the way formatCredits writes them: an earning from a
  * 40-cent call is +$0.32, after the fee. 27,013 reviews at $0.32 is the
  * $8,644.16 accrued.
@@ -21,10 +23,10 @@ const NAV = [
 ];
 
 const ACTIVITY = [
-  { label: "Earned from Security review", time: "Oct 17, 02:41:07 PM", amount: "+$0.32" },
-  { label: "Earned from Security review", time: "Oct 17, 02:40:58 PM", amount: "+$0.32" },
-  { label: "Earned from Secrets scan", time: "Oct 17, 02:40:51 PM", amount: "+$0.08" },
-  { label: "Earned from Security review", time: "Oct 17, 02:40:39 PM", amount: "+$0.32" },
+  { label: "Earned from Security review", time: "Oct 17, 14:40:19", amount: "+$0.32" },
+  { label: "Earned from Security review", time: "Oct 17, 14:40:03", amount: "+$0.32" },
+  { label: "Earned from Secrets scan", time: "Oct 17, 14:39:51", amount: "+$0.08" },
+  { label: "Earned from Security review", time: "Oct 17, 14:39:38", amount: "+$0.32" },
 ];
 
 export function DashboardWindow({ className = "" }: { className?: string }) {
