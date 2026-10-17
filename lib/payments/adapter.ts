@@ -103,6 +103,16 @@ export type PayoutAccountEvent =
   | { type: "payout_account_changed"; accountId: string }
   | { type: "ignored"; reason: string };
 
+/**
+ * The outcome of a transfer to a provider's payout account. Anything the
+ * adapter can't call one or the other, such as a timeout, throws instead:
+ * the payout stays held and the next run retries it with the same key.
+ */
+export type TransferResult =
+  | { status: "transferred"; transferId: string }
+  /** The processor refused it, so nothing moved. Its message, for the log. */
+  | { status: "failed"; reason: string };
+
 export interface PaymentAdapter {
   /**
    * Everything in the platform's own account, available and pending, in US
@@ -195,6 +205,27 @@ export interface PaymentAdapter {
 
   /** A single-use sign-in to the provider's own payouts dashboard. */
   createPayoutDashboardLink(accountId: string): Promise<{ url: string }>;
+
+  /**
+   * Moves a provider's earnings from the platform's available balance to
+   * their payout account, in US cents.
+   *
+   * The idempotency key is the payout's, payout:<owner_id>:<YYYY-MM>. The
+   * same key again returns the first transfer, even after the processor has
+   * forgotten the key, so a rerun never pays twice.
+   */
+  createTransfer(args: {
+    accountId: string;
+    amountCents: number;
+    idempotencyKey: string;
+    ownerId: string;
+  }): Promise<TransferResult>;
+
+  /**
+   * Pays the account's balance out to its bank every day, as soon as funds
+   * are available, so a monthly transfer reaches the bank within days.
+   */
+  setDailyPayoutSchedule(accountId: string): Promise<void>;
 
   /** The account's status, read from the processor now. */
   readPayoutAccountStatus(accountId: string): Promise<PayoutAccountStatus>;

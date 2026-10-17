@@ -326,6 +326,61 @@ export function createStripePaymentAdapter(
       return { url: link.url };
     },
 
+    async createTransfer({ accountId, amountCents, idempotencyKey, ownerId }) {
+      // Stripe forgets an idempotency key after 24 hours, and a rerun after
+      // that would create a second transfer. The key doubles as the
+      // transfer group, so an earlier transfer is found by looking.
+      const earlier = await stripe.transfers.list({
+        destination: accountId,
+        transfer_group: idempotencyKey,
+        limit: 1,
+      });
+      const found = earlier.data[0];
+      if (found) {
+        if (found.amount !== amountCents || found.currency !== "usd") {
+          throw new Error(
+            `${found.id} for ${idempotencyKey} is ${found.amount} ${found.currency}, not ${amountCents} usd`,
+          );
+        }
+        return { status: "transferred", transferId: found.id };
+      }
+
+      try {
+        const transfer = await stripe.transfers.create(
+          {
+            amount: amountCents,
+            currency: "usd",
+            destination: accountId,
+            transfer_group: idempotencyKey,
+            metadata: { owner_id: ownerId, payout_key: idempotencyKey },
+          },
+          { idempotencyKey },
+        );
+        return { status: "transferred", transferId: transfer.id };
+      } catch (err) {
+        // A request Stripe refused, such as balance_insufficient or an
+        // account that can't take transfers: nothing moved. A timeout or a
+        // 5xx may have moved money, so it throws and the payout stays held.
+        if (err instanceof Stripe.errors.StripeInvalidRequestError) {
+          return {
+            status: "failed",
+            reason: err.code ? `${err.code}: ${err.message}` : err.message,
+          };
+        }
+        throw err;
+      }
+    },
+
+    async setDailyPayoutSchedule(accountId) {
+      // A v1 endpoint, which takes a v2 account's ID; Accounts v2 has no
+      // payout settings of its own. Varis carries the losses, so it may
+      // choose the interval. delay_days stays at the account's default.
+      await stripe.balanceSettings.update(
+        { payments: { payouts: { schedule: { interval: "daily" } } } },
+        { stripeAccount: accountId },
+      );
+    },
+
     async readPayoutAccountStatus(accountId) {
       const account = await stripe.v2.core.accounts.retrieve(accountId, {
         include: ["configuration.recipient"],
