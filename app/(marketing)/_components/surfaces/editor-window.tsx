@@ -15,50 +15,56 @@ import { Screen } from "./screen";
 /**
  * A code editor open on Sentinel Labs' review route: the security-review
  * service the hero's agent buys. Sentinel hosts a security model, and this
- * route is how agents reach it. The three Varis additions carry a
- * source-control gutter mark, as an editor shows lines added since the last
- * commit. The terminal panel below runs `varis publish`, with the CLI's real
+ * route is how agents reach it. The Varis changes carry source-control
+ * gutter marks, as an editor shows changes since the last commit: green for
+ * added lines, blue for a modified one. The request check is modified, not
+ * added: the route already turned away anyone who wasn't a signed-in user,
+ * and now lets Varis's signed requests through as well. The terminal panel below runs `varis publish`, with the CLI's real
  * output, typing the command once the screen scrolls into view.
  */
-const LINES: { code: string; added?: boolean }[] = [
-  { code: `import { Varis } from "@usevaris/sdk";`, added: true },
+type Mark = "added" | "modified";
+
+const LINES: { code: string; mark?: Mark }[] = [
+  { code: `import { Varis } from "@usevaris/sdk";`, mark: "added" },
   {
     code:
       `import { reviewDiff, validateUser, type Review, type ReviewRequest } from "@/lib/model";`,
   },
   { code: `` },
-  { code: `const varis = new Varis();`, added: true },
+  { code: `const varis = new Varis();`, mark: "added" },
   { code: `` },
-  { code: `varis.services.define<ReviewRequest, Review>({`, added: true },
-  { code: `  slug: "security-review",`, added: true },
-  { code: `  name: "Security review",`, added: true },
+  { code: `varis.services.define<ReviewRequest, Review>({`, mark: "added" },
+  { code: `  slug: "security-review",`, mark: "added" },
+  { code: `  name: "Security review",`, mark: "added" },
   {
     code: `  description: "Finds security flaws in a code diff, with fixes.",`,
-    added: true,
+    mark: "added",
   },
-  { code: `  service_type: "model",`, added: true },
-  { code: `  categories: ["security", "code-review"],`, added: true },
-  { code: `  method: "POST",`, added: true },
-  { code: `  path: "/review",`, added: true },
-  { code: `  price_cents: 40,`, added: true },
-  { code: `});`, added: true },
+  { code: `  service_type: "model",`, mark: "added" },
+  { code: `  categories: ["security", "code-review"],`, mark: "added" },
+  { code: `  method: "POST",`, mark: "added" },
+  { code: `  path: "/review",`, mark: "added" },
+  { code: `  price_cents: 40,`, mark: "added" },
+  { code: `});`, mark: "added" },
   { code: `` },
   { code: `export async function POST(request: Request) {` },
   {
     code:
       `  if (!((await varis.verifyRequest(request)) || (await validateUser(request))) {`,
-    added: true,
+    mark: "modified",
   },
-  {
-    code: `    return new Response("Unauthorized", { status: 401 });`,
-    added: true,
-  },
-  { code: `  }`, added: true },
+  { code: `    return new Response("Unauthorized", { status: 401 });` },
   { code: `  }` },
   { code: `  const { diff, language } = await request.json();` },
   { code: `  return Response.json(await reviewDiff(diff, language));` },
   { code: `}` },
 ];
+
+const MARK_COLOURS: Record<Mark | "none", string> = {
+  added: "bg-[hsl(var(--hue-green))]",
+  modified: "bg-[hsl(var(--hue-blue))]",
+  none: "",
+};
 
 const TREE = [
   { depth: 0, name: "sentinel-api", folder: true, open: true },
@@ -98,7 +104,7 @@ export function EditorWindow({ className = "" }: { className?: string }) {
                     {i + 1}
                   </span>
                   <span
-                    className={`mr-4 w-[3px] shrink-0 ${line.added ? "bg-[hsl(var(--hue-green))]" : ""}`}
+                    className={`mr-4 w-[3px] shrink-0 ${MARK_COLOURS[line.mark ?? "none"]}`}
                   />
                   <span className="whitespace-pre text-fg/85">
                     {line.code === "" ? " " : highlightLine(line.code, i)}
