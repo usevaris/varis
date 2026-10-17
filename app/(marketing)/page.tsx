@@ -581,7 +581,7 @@ function GettingPaid() {
       <Container>
         <SectionIntro
           eyebrow="Getting paid"
-          headline="Micropayments on zero-cost rails add up."
+          headline="Micropayments add up fast, on our zero-cost rail."
           lead="You price each service in dollars, from a cent up, or make it free. Agents pay from balances they've topped up, so there's nothing to invoice, and what you earn is paid out to your bank every month."
         />
         {/* Not on phones: a dashboard shrunk to a phone's width can't be read. */}
