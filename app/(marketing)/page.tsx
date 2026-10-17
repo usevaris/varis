@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Info } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
@@ -316,12 +316,14 @@ const COUNTS = [
   {
     number: "3",
     label: "lines of code",
-    line: "The import, the service declaration, and the check that the request came from Varis.",
+    line: "Use the SDK to define services and verify signed requests from agents.",
   },
   {
     number: "1",
     label: "command",
-    line: "varis publish. The first time you run it, it signs you in too.",
+    // "Disable", not "deprecate": a service's status is draft, published,
+    // or disabled (ServiceStatus in @usevaris/sdk).
+    line: "Publish, update, and disable services without leaving your IDE.",
   },
   {
     number: "0",
@@ -337,7 +339,7 @@ function ThreeLines() {
         <SectionIntro
           eyebrow="For developers"
           headline="Three lines of code. One command."
-          lead="That security review came from Sentinel Labs, who host their own model. Here's everything they changed to sell it to agents: three lines in a route they already had, and one command to publish it."
+          lead="That security review ordered by Jordan came from Sentinel Labs, who host their own model. All they changed to sell it to agents were three lines of code in a route they already had, and one command to publish it."
         />
 
         <Reveal className="mt-14 sm:mt-20">
@@ -363,14 +365,20 @@ function ThreeLines() {
           ))}
         </div>
 
-        <Reveal className="mt-12 text-center">
-          <p className="text-[15px] text-ink-2">
-            Not on TypeScript? Write <code className="font-mono text-fg">varis.json</code> by hand
-            and publish it with the CLI or <code className="font-mono text-fg">curl</code>.{" "}
-            <TextLink href={`${DOCS_PATH}/sdks/other-languages`} className="text-[15px]">
-              See how
-            </TextLink>
-          </p>
+        <Reveal className="mx-auto mt-14">
+          <aside className="info-callout flex gap-3.5 rounded-[20px] p-5 sm:p-6">
+            <Info aria-hidden className="mt-0.5 size-5 shrink-0 text-[hsl(var(--hue-blue))]" strokeWidth={2} />
+            <div>
+              <p className="text-[15px] leading-relaxed">
+                More SDKs coming soon. You can write{" "}
+                <code className="font-mono">varis.json</code> by hand and
+                publish it with the CLI or <code className="font-mono">curl</code>.
+              </p>
+              <TextLink href={`${DOCS_PATH}/sdks/other-languages`} className="mt-2 text-[15px]">
+                Read the doc
+              </TextLink>
+            </div>
+          </aside>
         </Reveal>
       </Container>
     </section>
