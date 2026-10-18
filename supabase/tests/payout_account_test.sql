@@ -8,24 +8,24 @@
 
 begin;
 
-select plan (19);
+select plan (24);
 
 -- Reachability ---------------------------------------------------------------
 
 select ok (
   not has_function_privilege ('authenticated', 'public.owner_payout_account(text, uuid)', 'execute')
   and not has_function_privilege ('authenticated', 'public.set_owner_stripe_account_id(text, uuid, text)', 'execute')
-  and not has_function_privilege ('authenticated', 'public.set_payouts_status(text, text)', 'execute'),
+  and not has_function_privilege ('authenticated', 'public.set_payouts_status(text, text, text)', 'execute'),
   'signed-in users cannot call the functions'
 );
 
 select ok (
-  not has_function_privilege ('anon', 'public.set_payouts_status(text, text)', 'execute'),
+  not has_function_privilege ('anon', 'public.set_payouts_status(text, text, text)', 'execute'),
   'anonymous callers cannot move a payouts status'
 );
 
 select ok (
-  has_function_privilege ('service_role', 'public.set_payouts_status(text, text)', 'execute'),
+  has_function_privilege ('service_role', 'public.set_payouts_status(text, text, text)', 'execute'),
   'service_role can, for the webhook'
 );
 
@@ -141,7 +141,7 @@ select is (
 -- Status changes -------------------------------------------------------------
 
 select is (
-  public.set_payouts_status ('acct_First', 'verified'),
+  public.set_payouts_status ('acct_First', 'verified', 'US'),
   (select owner_one from let_fixtures),
   'a Stripe report moves the status and names the owner'
 );
@@ -164,16 +164,51 @@ select results_eq (
 );
 
 select is (
-  public.set_payouts_status ('acct_Unknown', 'verified'),
+  public.set_payouts_status ('acct_Unknown', 'verified', 'US'),
   null,
   'an account Varis never recorded changes nothing and names no owner'
 );
 
 select throws_ok (
-  $$ select public.set_payouts_status ('acct_First', 'not_started') $$,
+  $$ select public.set_payouts_status ('acct_First', 'not_started', null) $$,
   '22023'::text,
   null::text,
   'a status cannot go back to not_started'
+);
+
+-- Country --------------------------------------------------------------------
+
+select is (
+  (select payout_country from private.owner_configs where stripe_account_id = 'acct_First'),
+  'US'::text,
+  'the country is recorded with the status'
+);
+
+select is (
+  public.set_payouts_status ('acct_First', 'restricted', null),
+  (select owner_one from let_fixtures),
+  'a report with no country still moves the status'
+);
+
+select is (
+  (select row (payouts_status, payout_country)::text from private.owner_configs
+    where stripe_account_id = 'acct_First'),
+  row ('restricted'::text, 'US'::text)::text,
+  'and keeps the recorded country'
+);
+
+select throws_ok (
+  $$ select public.set_payouts_status ('acct_First', 'verified', 'GB') $$,
+  '23505'::text,
+  null::text,
+  'a recorded country never changes'
+);
+
+select throws_ok (
+  $$ select public.set_payouts_status ('acct_First', 'verified', 'us') $$,
+  '22023'::text,
+  null::text,
+  'a country is two uppercase letters'
 );
 
 -- Shape ----------------------------------------------------------------------

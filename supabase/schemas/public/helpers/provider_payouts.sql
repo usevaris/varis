@@ -356,56 +356,14 @@ begin
 end;
 $$;
 
--- Records a connected account's country, as Stripe reports it, and returns
--- the owner it belongs to, or null for an account Varis never recorded.
---
--- Write-once. The same country again changes nothing; a different one
--- raises, because Stripe accounts do not change country and a mismatch
--- means the caller read the wrong account.
-create or replace function public.set_payout_account_country (
-  arg_stripe_account_id text,
-  arg_country text
-)
-returns text
-language plpgsql
-volatile
-security definer
-set search_path = public, private, pg_temp
-as $$
-declare
-  let_owner_id text;
-  let_country text;
-begin
-  if arg_country is null or arg_country !~ '^[A-Z]{2}$' then
-    raise exception 'invalid_payout_country' using errcode = '22023';
-  end if;
-
-  update private.owner_configs as c
-  set payout_country = coalesce(c.payout_country, arg_country)
-  where c.stripe_account_id = arg_stripe_account_id
-  returning c.owner_id, c.payout_country into let_owner_id, let_country;
-
-  if let_owner_id is not null and let_country <> arg_country then
-    raise exception 'payout_country_conflict'
-      using errcode = '23505',
-            detail = format('%s is recorded in %s, not %s.',
-              arg_stripe_account_id, let_country, arg_country);
-  end if;
-
-  return let_owner_id;
-end;
-$$;
-
 revoke all on function public.transferable_earnings (timestamptz) from public, anon, authenticated;
 revoke all on function public.held_payouts () from public, anon, authenticated;
 revoke all on function public.record_payout (text, date, timestamptz, bigint) from public, anon, authenticated;
 revoke all on function public.settle_payout (text, text) from public, anon, authenticated;
 revoke all on function public.fail_payout (text, text) from public, anon, authenticated;
-revoke all on function public.set_payout_account_country (text, text) from public, anon, authenticated;
 
 grant execute on function public.transferable_earnings (timestamptz) to service_role;
 grant execute on function public.held_payouts () to service_role;
 grant execute on function public.record_payout (text, date, timestamptz, bigint) to service_role;
 grant execute on function public.settle_payout (text, text) to service_role;
 grant execute on function public.fail_payout (text, text) to service_role;
-grant execute on function public.set_payout_account_country (text, text) to service_role;

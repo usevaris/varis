@@ -13,7 +13,7 @@
 
 begin;
 
-select plan (42);
+select plan (38);
 
 -- Reachability ---------------------------------------------------------------
 
@@ -22,7 +22,6 @@ select ok (
   and not has_function_privilege ('authenticated', 'public.record_payout(text, date, timestamptz, bigint)', 'execute')
   and not has_function_privilege ('authenticated', 'public.settle_payout(text, text)', 'execute')
   and not has_function_privilege ('authenticated', 'public.fail_payout(text, text)', 'execute')
-  and not has_function_privilege ('authenticated', 'public.set_payout_account_country(text, text)', 'execute')
   and not has_function_privilege ('authenticated', 'public.held_payouts()', 'execute'),
   'signed-in users cannot call the payout functions'
 );
@@ -38,7 +37,6 @@ select ok (
   and has_function_privilege ('service_role', 'public.record_payout(text, date, timestamptz, bigint)', 'execute')
   and has_function_privilege ('service_role', 'public.settle_payout(text, text)', 'execute')
   and has_function_privilege ('service_role', 'public.fail_payout(text, text)', 'execute')
-  and has_function_privilege ('service_role', 'public.set_payout_account_country(text, text)', 'execute')
   and has_function_privilege ('service_role', 'public.held_payouts()', 'execute'),
   'service_role can, for the transfer job'
 );
@@ -430,31 +428,7 @@ select throws_ok (
 );
 
 -- Country --------------------------------------------------------------------
-
-select is (
-  public.set_payout_account_country ('acct_PayoutA', 'US'),
-  (select owner_a from let_fixtures),
-  'a connected account''s country is recorded'
-);
-
-select is (
-  public.set_payout_account_country ('acct_PayoutA', 'US'),
-  (select owner_a from let_fixtures),
-  'the same country again is a no-op'
-);
-
-select throws_ok (
-  $$ select public.set_payout_account_country ('acct_PayoutA', 'GB') $$,
-  '23505'::text,
-  null::text,
-  'a recorded country never changes'
-);
-
-select is (
-  public.set_payout_account_country ('acct_Unknown', 'US'),
-  null::text,
-  'an account Varis never recorded changes nothing'
-);
+-- How it is recorded is in payout_account_test.sql.
 
 select is (
   (select payout_country from public.transferable_earnings ((select cutoff from let_fixtures))

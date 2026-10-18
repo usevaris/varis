@@ -4,7 +4,7 @@
 -- The two the dashboard calls take the acting user and check membership,
 -- because service_role carries no session and the caller's word is not proof.
 -- The third is for the Stripe webhook, which has no user: it is keyed by the
--- connected account, and only moves a status Stripe reported.
+-- connected account, and only stores what Stripe reported.
 
 -- The owner's connected account, or null, and its status. Always one row:
 -- an owner with no config row reads as not_started.
@@ -75,14 +75,21 @@ begin
 end;
 $$;
 
--- Moves a connected account to the status Stripe reports, and returns the
--- owner it belongs to, or null for an account Varis never recorded (another
--- platform's test account, or one whose owner was deleted).
+-- Stores what Stripe reports about a connected account, its status and its
+-- country, and returns the owner it belongs to, or null for an account Varis
+-- never recorded (another platform's test account, or one whose owner was
+-- deleted).
 --
 -- not_started is not accepted: an account that exists has started.
+--
+-- The country is write-once. Null leaves it as it is, for a read where Stripe
+-- reported none; the same country again changes nothing; a different one
+-- raises, because Stripe accounts do not change country and a mismatch means
+-- the caller read the wrong account.
 create or replace function public.set_payouts_status (
   arg_stripe_account_id text,
-  arg_payouts_status text
+  arg_payouts_status text,
+  arg_payout_country text
 )
 returns text
 language plpgsql
@@ -92,16 +99,39 @@ set search_path = public, private, pg_temp
 as $$
 declare
   let_owner_id text;
+  let_country text;
 begin
   if arg_payouts_status not in ('pending', 'verified', 'restricted') then
     raise exception 'invalid payouts status %', arg_payouts_status
       using errcode = '22023';
   end if;
 
-  update private.owner_configs as c
-  set payouts_status = arg_payouts_status
+  if arg_payout_country is not null and arg_payout_country !~ '^[A-Z]{2}$' then
+    raise exception 'invalid payout country %', arg_payout_country
+      using errcode = '22023';
+  end if;
+
+  select c.owner_id, c.payout_country into let_owner_id, let_country
+  from private.owner_configs as c
   where c.stripe_account_id = arg_stripe_account_id
-  returning c.owner_id into let_owner_id;
+  for update;
+
+  if let_owner_id is null then
+    return null;
+  end if;
+
+  if let_country is not null and arg_payout_country is not null
+    and let_country <> arg_payout_country then
+    raise exception 'payout_country_conflict'
+      using errcode = '23505',
+            detail = format('%s is recorded in %s, not %s.',
+              arg_stripe_account_id, let_country, arg_payout_country);
+  end if;
+
+  update private.owner_configs as c
+  set payouts_status = arg_payouts_status,
+      payout_country = coalesce(c.payout_country, arg_payout_country)
+  where c.owner_id = let_owner_id;
 
   return let_owner_id;
 end;
@@ -109,8 +139,8 @@ $$;
 
 revoke all on function public.owner_payout_account (text, uuid) from public, anon, authenticated;
 revoke all on function public.set_owner_stripe_account_id (text, uuid, text) from public, anon, authenticated;
-revoke all on function public.set_payouts_status (text, text) from public, anon, authenticated;
+revoke all on function public.set_payouts_status (text, text, text) from public, anon, authenticated;
 
 grant execute on function public.owner_payout_account (text, uuid) to service_role;
 grant execute on function public.set_owner_stripe_account_id (text, uuid, text) to service_role;
-grant execute on function public.set_payouts_status (text, text) to service_role;
+grant execute on function public.set_payouts_status (text, text, text) to service_role;
