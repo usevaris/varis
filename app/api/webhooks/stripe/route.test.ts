@@ -21,6 +21,8 @@ const db = vi.hoisted(() => ({
   calls: [] as Record<string, unknown>[],
   credited: new Set<string>(),
   fail: false,
+  reversal: [] as { reversal_id: string; reversed_credits: number; created: boolean }[],
+  reversals: [] as Record<string, unknown>[],
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({
@@ -33,6 +35,10 @@ vi.mock("@/lib/supabase/admin", () => ({
         );
         if (!seen) db.payouts.push(args);
         return Promise.resolve({ data: !seen, error: null });
+      }
+      if (name === "reverse_payout") {
+        db.reversals.push(args);
+        return Promise.resolve({ data: db.reversal, error: null });
       }
       if (name !== "credit_topup") throw new Error(`unexpected rpc ${name}`);
       db.calls.push(args);
@@ -119,6 +125,8 @@ beforeEach(() => {
   db.calls = [];
   db.credited = new Set();
   db.fail = false;
+  db.reversal = [];
+  db.reversals = [];
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -233,8 +241,8 @@ describe("POST /api/webhooks/stripe", () => {
     expect(db.payouts).toEqual([]);
   });
 
-  it("alerts on a reversed provider transfer and leaves the ledger alone", async () => {
-    const response = await deliver({
+  function reversalEvent(amountReversed = 1_000) {
+    return {
       id: "evt_reversal_1",
       object: "event",
       type: "transfer.reversed",
@@ -244,17 +252,54 @@ describe("POST /api/webhooks/stripe", () => {
           id: "tr_Provider1",
           object: "transfer",
           amount: 3_000,
-          amount_reversed: 3_000,
+          amount_reversed: amountReversed,
           currency: "usd",
           destination: "acct_Provider1",
         },
       },
-    });
+    };
+  }
 
-    expect(await response.json()).toMatchObject({ outcome: "alerted" });
-    expect(db.calls).toEqual([]);
+  it("records a reversed provider transfer against its payout, in credits, without mailing", async () => {
+    db.reversal = [{ reversal_id: "var_trxn_rev", reversed_credits: 100_000, created: true }];
+
+    const response = await deliver(reversalEvent());
+
+    expect(await response.json()).toMatchObject({ outcome: "reversal_recorded" });
+    expect(db.reversals).toEqual([{
+      arg_transfer_id: "tr_Provider1",
+      arg_reversed_credits: 100_000,
+      arg_reason: "transfer reversed in Stripe",
+    }]);
+    expect(mail.sent).toEqual([]);
+  });
+
+  it("answers a redelivered reversal with 200 and mails nothing", async () => {
+    db.reversal = [{ reversal_id: "var_trxn_rev", reversed_credits: 100_000, created: false }];
+
+    const response = await deliver(reversalEvent());
+
+    expect(await response.json()).toMatchObject({ outcome: "reversal_already_recorded" });
+    expect(mail.sent).toEqual([]);
+  });
+
+  it("mails when a second, larger reversal can't be recorded", async () => {
+    db.reversal = [{ reversal_id: "var_trxn_rev", reversed_credits: 100_000, created: false }];
+
+    const response = await deliver(reversalEvent(2_000));
+
+    expect(await response.json()).toMatchObject({ outcome: "reversal_not_recorded" });
     expect(mail.sent).toEqual([
-      expect.objectContaining({ text: expect.stringContaining("tr_Provider1") }),
+      expect.objectContaining({ text: expect.stringContaining("record the difference by hand") }),
+    ]);
+  });
+
+  it("mails when the transfer is not a Varis payout", async () => {
+    const response = await deliver(reversalEvent());
+
+    expect(await response.json()).toMatchObject({ outcome: "reversal_not_recorded" });
+    expect(mail.sent).toEqual([
+      expect.objectContaining({ text: expect.stringContaining("No Varis payout has this transfer") }),
     ]);
   });
 });

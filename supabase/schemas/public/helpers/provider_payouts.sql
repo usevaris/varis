@@ -356,14 +356,78 @@ begin
 end;
 $$;
 
+-- Records Stripe pulling a settled payout's transfer back, in full or in
+-- part, as a reversal row against the payout. The money is back in the
+-- platform's balance, so the reversed amount counts as transferable again:
+-- the provider is still owed those earnings unless the invocations behind
+-- them are reversed too, which is a separate decision.
+--
+-- arg_reversed_credits is the transfer's total reversed so far, from the
+-- event, in credits. One reversal row per payout: a redelivered event
+-- returns the existing row with created = false, and the caller compares
+-- reversed_credits to spot a second, larger reversal it must record by hand.
+-- A transfer that isn't a Varis payout returns no row.
+create or replace function public.reverse_payout (
+  arg_transfer_id text,
+  arg_reversed_credits integer,
+  arg_reason text
+)
+returns table (reversal_id text, reversed_credits integer, created boolean)
+language plpgsql
+volatile
+security definer
+set search_path = public, private, pg_temp
+as $$
+declare
+  let_payout public.transactions;
+  let_existing public.transactions;
+begin
+  if arg_transfer_id is null or arg_transfer_id !~ '^tr_[0-9A-Za-z]+$' then
+    raise exception 'invalid_transfer_id' using errcode = '22023';
+  end if;
+
+  if arg_reversed_credits is null or arg_reversed_credits <= 0 then
+    raise exception 'reversed_credits_must_be_positive' using errcode = '22023';
+  end if;
+
+  select * into let_payout
+  from public.transactions as t
+  where t.external_reference = arg_transfer_id
+    and t.transaction_type = 'payout';
+
+  if let_payout.id is null then
+    return;
+  end if;
+
+  perform 1 from public.owners as o where o.id = let_payout.owner_id for update;
+
+  select * into let_existing
+  from public.transactions as t
+  where t.parent_transaction_id = let_payout.id
+    and t.transaction_type = 'reversal';
+
+  if let_existing.id is not null then
+    return query select let_existing.id, let_existing.credits, false;
+    return;
+  end if;
+
+  return query select
+    private.insert_reversal(let_payout.id, arg_reason, 'stripe', arg_reversed_credits),
+    arg_reversed_credits,
+    true;
+end;
+$$;
+
 revoke all on function public.transferable_earnings (timestamptz) from public, anon, authenticated;
 revoke all on function public.held_payouts () from public, anon, authenticated;
 revoke all on function public.record_payout (text, date, timestamptz, bigint) from public, anon, authenticated;
 revoke all on function public.settle_payout (text, text) from public, anon, authenticated;
 revoke all on function public.fail_payout (text, text) from public, anon, authenticated;
+revoke all on function public.reverse_payout (text, integer, text) from public, anon, authenticated;
 
 grant execute on function public.transferable_earnings (timestamptz) to service_role;
 grant execute on function public.held_payouts () to service_role;
 grant execute on function public.record_payout (text, date, timestamptz, bigint) to service_role;
 grant execute on function public.settle_payout (text, text) to service_role;
 grant execute on function public.fail_payout (text, text) to service_role;
+grant execute on function public.reverse_payout (text, integer, text) to service_role;

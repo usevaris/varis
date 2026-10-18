@@ -1,4 +1,7 @@
--- Writes one reversal row against one settled row.
+-- Writes one reversal row against one settled row: in full, or, with
+-- arg_credits, for part of it. Partial reversals are for payouts, where a
+-- transfer can be pulled back in part; a row with fees always reverses in
+-- full, so its fee can't be half-returned.
 --
 -- PRIVATE on purpose. A reversal is almost never correct on its own: reversing
 -- a consumer's charge without reversing the provider's earning leaves the
@@ -7,7 +10,8 @@
 create or replace function private.insert_reversal (
   arg_transaction_id text,
   arg_reason text,
-  arg_reversed_by text
+  arg_reversed_by text,
+  arg_credits integer default null
 )
 returns text
 language plpgsql
@@ -36,6 +40,19 @@ begin
     raise exception 'cannot_reverse_a_reversal' using errcode = '23514';
   end if;
 
+  -- A partial amount is signed like the reversal it makes, and no larger
+  -- than the row it reverses.
+  if arg_credits is not null and (
+    let_parent.gross_credits is not null
+    or sign(arg_credits) <> -sign(let_parent.credits)
+    or abs(arg_credits) > abs(let_parent.credits)
+  ) then
+    raise exception 'invalid_partial_reversal'
+      using errcode = '22023',
+            detail = format('%s credits against %s on %s.',
+              arg_credits, let_parent.credits, let_parent.id);
+  end if;
+
   -- Opposite sign, same magnitude, same owner, same pool. The pair nets to
   -- zero by plain addition, which is why public.balances needs no reversal
   -- logic of its own.
@@ -49,7 +66,7 @@ begin
     reversal_reason, reversed_by, completed_at
   )
   values (
-    let_parent.owner_id, 'reversal', -let_parent.credits,
+    let_parent.owner_id, 'reversal', coalesce(arg_credits, -let_parent.credits),
     case when let_parent.gross_credits is null then null else -let_parent.gross_credits end,
     case when let_parent.fee_credits is null then null else -let_parent.fee_credits end,
     'settled', let_parent.invocation_id, let_parent.id,

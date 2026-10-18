@@ -10,11 +10,10 @@
 //                              Ojehs bank, or came back. Recorded so
 //                              platform_position knows what was withdrawn.
 //
-// And one about a provider's money after it left Varis, which changes
-// nothing and emails PLATFORM_ALERT_EMAIL:
-//
-//   transfer.reversed          a transfer to a provider was reversed in the
-//                              Stripe dashboard.
+//   transfer.reversed          a transfer to a provider was pulled back in
+//                              the Stripe dashboard. Recorded as a reversal
+//                              row against its payout; emails
+//                              PLATFORM_ALERT_EMAIL only when it can't be.
 //
 // A provider's failed bank payout arrives at /api/webhooks/stripe/accounts.
 // A failed transfer has no event: Stripe refuses it during the API call, and
@@ -33,6 +32,7 @@ import { paymentAdapter } from "@/lib/payments/stripe";
 import { creditTopUpPayment } from "@/lib/payments/credit-top-up";
 import { recordPlatformPayoutFromEvent } from "./_lib/record-platform-payout";
 import { alertProviderPayoutEvent } from "./_lib/provider-payout-alert";
+import { recordPayoutReversalFromEvent } from "./_lib/record-payout-reversal";
 
 export async function POST(request: Request) {
   const signature = request.headers.get("stripe-signature");
@@ -58,9 +58,17 @@ export async function POST(request: Request) {
   }
 
   if (event.type === "provider_transfer_reversed") {
-    // 200 either way: a retry can't make an email more likely to send.
-    const { outcome } = await alertProviderPayoutEvent(event);
-    return Response.json({ received: true, outcome });
+    const reversal = await recordPayoutReversalFromEvent(event);
+    if (reversal.outcome === "failed") {
+      return Response.json({ error: "Could not record" }, { status: 500 });
+    }
+    if (reversal.outcome === "reversal_not_recorded") {
+      // 200: a retry can't record it, and the alert asks a human to.
+      await alertProviderPayoutEvent(event, reversal.reason);
+    } else if (reversal.outcome === "reversal_recorded") {
+      console.info("[stripe] recorded", { type: event.type, ...reversal });
+    }
+    return Response.json({ received: true, outcome: reversal.outcome });
   }
 
   const result = event.type === "top_up_succeeded"

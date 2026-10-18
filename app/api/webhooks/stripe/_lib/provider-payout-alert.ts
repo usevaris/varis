@@ -1,10 +1,10 @@
 // Emails PLATFORM_ALERT_EMAIL about a provider's money after it left Varis:
 // a bank payout that failed, or a transfer someone reversed in Stripe.
 //
-// Neither changes the ledger here. A failed bank payout returns the money to
+// A failed bank payout changes nothing in the ledger: the money is back in
 // the provider's Stripe balance, where Stripe retries it once they fix their
-// bank details. A reversal moves money back to Varis, and recording it is a
-// human's job until reversal after transfer is built.
+// bank details. A reversal is recorded by record-payout-reversal.ts; this
+// mails only when it couldn't be, with why.
 
 import { centsToCredits, formatCredits } from "@/lib/money";
 import { sendEmail, type Email } from "@/lib/email/resend";
@@ -17,7 +17,11 @@ type ProviderMoneyEvent =
 
 const dollars = (cents: number) => formatCredits(centsToCredits(cents));
 
-export function providerPayoutAlertEmail(event: ProviderMoneyEvent, to: string): Email {
+export function providerPayoutAlertEmail(
+  event: ProviderMoneyEvent,
+  to: string,
+  detail?: string,
+): Email {
   const text = event.type === "provider_payout_failed"
     ? `Stripe could not pay ${event.accountId}'s bank: payout ${event.payoutId} ` +
       `failed. Its amount and reason are on the payout in the Stripe ` +
@@ -27,7 +31,7 @@ export function providerPayoutAlertEmail(event: ProviderMoneyEvent, to: string):
       `daily payout.`
     : `Transfer ${event.transferId} to ${event.accountId} was reversed: ` +
       `${dollars(event.amountReversedCents)} of ${dollars(event.amountCents)}. ` +
-      `The ledger still shows it paid. Record the reversal by hand.`;
+      (detail ?? "Record the reversal by hand.");
 
   const subject = event.type === "provider_payout_failed"
     ? `Varis: a provider's bank payout failed (${event.accountId})`
@@ -50,12 +54,13 @@ export function providerPayoutAlertEmail(event: ProviderMoneyEvent, to: string):
 /** Logs the event and mails the alert. Never throws. */
 export async function alertProviderPayoutEvent(
   event: ProviderMoneyEvent,
+  detail?: string,
 ): Promise<{ outcome: "alerted" | "alert_not_sent" }> {
   console.error(
     event.type === "provider_payout_failed"
       ? "[stripe] PROVIDER BANK PAYOUT FAILED"
       : "[stripe] PROVIDER TRANSFER REVERSED",
-    event,
+    { ...event, detail },
   );
 
   const to = process.env.PLATFORM_ALERT_EMAIL;
@@ -63,7 +68,7 @@ export async function alertProviderPayoutEvent(
     console.error("[stripe] PLATFORM_ALERT_EMAIL is not set; no alert sent");
     return { outcome: "alert_not_sent" };
   }
-  const sent = await sendEmail(providerPayoutAlertEmail(event, to));
+  const sent = await sendEmail(providerPayoutAlertEmail(event, to, detail));
   if (!sent.ok) {
     console.error("[stripe] provider payout alert failed", sent.error);
     return { outcome: "alert_not_sent" };

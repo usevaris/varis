@@ -13,7 +13,7 @@
 
 begin;
 
-select plan (40);
+select plan (45);
 
 -- Reachability ---------------------------------------------------------------
 
@@ -22,7 +22,8 @@ select ok (
   and not has_function_privilege ('authenticated', 'public.record_payout(text, date, timestamptz, bigint)', 'execute')
   and not has_function_privilege ('authenticated', 'public.settle_payout(text, text)', 'execute')
   and not has_function_privilege ('authenticated', 'public.fail_payout(text, text)', 'execute')
-  and not has_function_privilege ('authenticated', 'public.held_payouts()', 'execute'),
+  and not has_function_privilege ('authenticated', 'public.held_payouts()', 'execute')
+  and not has_function_privilege ('authenticated', 'public.reverse_payout(text, integer, text)', 'execute'),
   'signed-in users cannot call the payout functions'
 );
 
@@ -37,7 +38,8 @@ select ok (
   and has_function_privilege ('service_role', 'public.record_payout(text, date, timestamptz, bigint)', 'execute')
   and has_function_privilege ('service_role', 'public.settle_payout(text, text)', 'execute')
   and has_function_privilege ('service_role', 'public.fail_payout(text, text)', 'execute')
-  and has_function_privilege ('service_role', 'public.held_payouts()', 'execute'),
+  and has_function_privilege ('service_role', 'public.held_payouts()', 'execute')
+  and has_function_privilege ('service_role', 'public.reverse_payout(text, integer, text)', 'execute'),
   'service_role can, for the transfer job'
 );
 
@@ -445,6 +447,48 @@ select throws_ok (
   '23514'::text,
   null::text,
   'no other row can gain a reference'
+);
+
+-- Reversal after transfer ----------------------------------------------------
+
+select is (
+  (select row (reversed_credits, created)::text
+    from public.reverse_payout ('tr_PayoutA1', 100000, 'transfer reversed in Stripe')),
+  row (100000, true)::text,
+  'a reversed transfer writes a reversal row against its payout'
+);
+
+select is (
+  (select row (reversed_credits, created)::text
+    from public.reverse_payout ('tr_PayoutA1', 100000, 'transfer reversed in Stripe')),
+  row (100000, false)::text,
+  'the same event again writes nothing'
+);
+
+select is (
+  pg_temp.transferable ((select owner_a from let_fixtures), now ()),
+  130000::bigint,
+  'the reversed amount is transferable again'
+);
+
+select is (
+  (select count (*) from public.reverse_payout ('tr_NotAPayout', 100, 'transfer reversed in Stripe')),
+  0::bigint,
+  'a transfer that is not a Varis payout changes nothing'
+);
+
+select throws_ok (
+  format ($$ select private.insert_reversal (%L, 'partial', 'test', 10) $$,
+    (select id from public.transactions
+      where owner_id = (select owner_a from let_fixtures)
+        and transaction_type = 'earning'
+        and status = 'settled'
+        and not exists (select 1 from public.transactions as r
+          where r.parent_transaction_id = transactions.id)
+      limit 1)),
+  '22023'::text,
+  null::text,
+  'a row with fees never reverses in part'
 );
 
 -- Country --------------------------------------------------------------------
