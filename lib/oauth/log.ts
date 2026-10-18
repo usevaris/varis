@@ -1,6 +1,6 @@
-// One log line per OAuth request (caveat 15 in .docs/oauth-plan.md): path,
-// grant type where there is one, status, and a short reason on failure.
-// Connecting from Claude is debugged from these lines.
+// One log line per OAuth request: path, grant type where there is one,
+// status, and a short reason on failure. Connecting from Claude is debugged
+// from these lines.
 //
 // Never pass a code, token, verifier, or state here. The fields are fixed so
 // one can't slip in.
