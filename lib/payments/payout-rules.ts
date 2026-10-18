@@ -44,20 +44,3 @@ export function payoutPeriod(runStartedAt: Date): string {
   const month = String(runStartedAt.getUTCMonth() + 1).padStart(2, "0");
   return `${year}-${month}-01`;
 }
-
-/** The next scheduled run strictly after `now`. */
-export function nextPayoutRun(now: Date): Date {
-  const thisMonth = new Date(Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth(),
-    PAYOUT_RUN_DAY,
-    PAYOUT_RUN_HOUR_UTC,
-  ));
-  if (thisMonth.getTime() > now.getTime()) return thisMonth;
-  return new Date(Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth() + 1,
-    PAYOUT_RUN_DAY,
-    PAYOUT_RUN_HOUR_UTC,
-  ));
-}
