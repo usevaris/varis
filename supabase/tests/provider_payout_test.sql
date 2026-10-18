@@ -13,7 +13,7 @@
 
 begin;
 
-select plan (38);
+select plan (40);
 
 -- Reachability ---------------------------------------------------------------
 
@@ -384,6 +384,26 @@ select is (
     (select cutoff from let_fixtures), 250000)),
   row (250000::bigint, true)::text,
   'next month picks the failed amount up'
+);
+
+-- The earnings panel's read --------------------------------------------------
+
+select is (
+  (select row (transferable_credits, last_payout_credits, last_payout_status)::text
+    from public.owner_payout_account (
+      (select owner_a from let_fixtures), '00000000-0000-0000-0000-00000000000a',
+      (select cutoff from let_fixtures))),
+  row (0::bigint, 250000::bigint, 'settled'::text)::text,
+  'the panel reads nothing transferable after a settled payout, and that payout as the last'
+);
+
+select is (
+  (select row (transferable_credits, last_payout_credits, last_payout_status)::text
+    from public.owner_payout_account (
+      (select owner_b from let_fixtures), '00000000-0000-0000-0000-00000000000b',
+      (select cutoff from let_fixtures))),
+  row (0::bigint, 250000::bigint, 'hold'::text)::text,
+  'the last payout is the newest: next month''s, on hold, which covers the failed one''s earnings'
 );
 
 -- Eligibility and arguments --------------------------------------------------

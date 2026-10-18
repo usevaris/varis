@@ -11,7 +11,7 @@ import { Section, SectionError, StatCard, StatCardSkeleton } from "./stat-card";
 import {
   PayoutsStatusBadge,
   useOpenEarningsPanel,
-  usePayoutsStatus,
+  usePayouts,
 } from "./payouts-status";
 
 // Balance is the one thing every owner sees, consumer or provider. Held
@@ -22,7 +22,7 @@ import {
 export function BalancePanel() {
   const { data, isPending, isError } = balanceQuery();
   const [topUpOpen, setTopUpOpen] = useState(false);
-  const payouts = usePayoutsStatus();
+  const payouts = usePayouts();
   const openEarnings = useOpenEarningsPanel();
 
   if (isError) {
@@ -70,7 +70,7 @@ export function BalancePanel() {
           value={formatCredits(data.available_earnings)}
           emphasis
           action={payouts.isSuccess
-            ? <PayoutsStatusBadge status={payouts.data} />
+            ? <PayoutsStatusBadge status={payouts.data.status} />
             : undefined}
           hint={
             <span className="flex mt-1 items-center gap-2">

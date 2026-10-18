@@ -13,7 +13,7 @@ select plan (24);
 -- Reachability ---------------------------------------------------------------
 
 select ok (
-  not has_function_privilege ('authenticated', 'public.owner_payout_account(text, uuid)', 'execute')
+  not has_function_privilege ('authenticated', 'public.owner_payout_account(text, uuid, timestamptz)', 'execute')
   and not has_function_privilege ('authenticated', 'public.set_owner_stripe_account_id(text, uuid, text)', 'execute')
   and not has_function_privilege ('authenticated', 'public.set_payouts_status(text, text, text)', 'execute'),
   'signed-in users cannot call the functions'
@@ -50,7 +50,7 @@ select
 
 select throws_ok (
   format (
-    $$ select * from public.owner_payout_account (%L, '00000000-0000-0000-0000-000000000002') $$,
+    $$ select * from public.owner_payout_account (%L, '00000000-0000-0000-0000-000000000002', now ()) $$,
     (select owner_one from let_fixtures)
   ),
   '42501'::text,
@@ -72,7 +72,7 @@ select throws_ok (
 
 select results_eq (
   format (
-    $$ select stripe_account_id, payouts_status from public.owner_payout_account (%L, '00000000-0000-0000-0000-000000000001') $$,
+    $$ select stripe_account_id, payouts_status from public.owner_payout_account (%L, '00000000-0000-0000-0000-000000000001', now ()) $$,
     (select owner_one from let_fixtures)
   ),
   $$ values (null::text, 'not_started'::text) $$,
@@ -87,7 +87,7 @@ select public.set_owner_stripe_customer_id (
 
 select results_eq (
   format (
-    $$ select stripe_account_id, payouts_status from public.owner_payout_account (%L, '00000000-0000-0000-0000-000000000002') $$,
+    $$ select stripe_account_id, payouts_status from public.owner_payout_account (%L, '00000000-0000-0000-0000-000000000002', now ()) $$,
     (select owner_two from let_fixtures)
   ),
   $$ values (null::text, 'not_started'::text) $$,
@@ -106,7 +106,7 @@ select is (
 
 select results_eq (
   format (
-    $$ select stripe_account_id, payouts_status from public.owner_payout_account (%L, '00000000-0000-0000-0000-000000000001') $$,
+    $$ select stripe_account_id, payouts_status from public.owner_payout_account (%L, '00000000-0000-0000-0000-000000000001', now ()) $$,
     (select owner_one from let_fixtures)
   ),
   $$ values ('acct_First'::text, 'pending'::text) $$,
@@ -156,7 +156,7 @@ select is (
 
 select results_eq (
   format (
-    $$ select stripe_account_id, payouts_status from public.owner_payout_account (%L, '00000000-0000-0000-0000-000000000001') $$,
+    $$ select stripe_account_id, payouts_status from public.owner_payout_account (%L, '00000000-0000-0000-0000-000000000001', now ()) $$,
     (select owner_one from let_fixtures)
   ),
   $$ values ('acct_First'::text, 'verified'::text) $$,

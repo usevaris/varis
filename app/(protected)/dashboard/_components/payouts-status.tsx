@@ -5,27 +5,28 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Badge, type BadgeTone } from "@/app/_shared/components/badge";
 import type { PayoutsStatus } from "@/lib/payments/payouts";
-import { payoutsStatusAction } from "../actions";
+import { payoutsSummaryAction } from "../actions";
 
-// The owner's payouts status, shared by the dashboard's earnings card and the
-// earnings panel, and how either one opens the panel.
+// The owner's payouts status and summary, shared by the dashboard's earnings
+// card and the earnings panel, and how either one opens the panel.
 
 /** ?panel=earnings opens the earnings panel over the dashboard. */
 export const EARNINGS_PANEL_PARAM = "panel";
 export const EARNINGS_PANEL_VALUE = "earnings";
 
-export const payoutsStatusQueryKey = ["payouts", "status"] as const;
+export const payoutsQueryKey = ["payouts", "summary"] as const;
 
 /**
- * The status as stored, kept current by the webhook. No call to Stripe, so
- * it is cheap enough for every dashboard load. The open panel refreshes it
- * from Stripe.
+ * The status as stored, kept current by the webhook, with what is
+ * transferable now and the last payout. No call to Stripe, so it is cheap
+ * enough for every dashboard load. The open panel refreshes the status from
+ * Stripe.
  */
-export function usePayoutsStatus() {
+export function usePayouts() {
   return useQuery({
-    queryKey: payoutsStatusQueryKey,
+    queryKey: payoutsQueryKey,
     queryFn: async () => {
-      const result = await payoutsStatusAction();
+      const result = await payoutsSummaryAction();
       if (!result.ok) throw new Error(result.error);
       return result.data;
     },

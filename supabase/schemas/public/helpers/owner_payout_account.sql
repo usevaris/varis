@@ -6,13 +6,24 @@
 -- The third is for the Stripe webhook, which has no user: it is keyed by the
 -- connected account, and only stores what Stripe reported.
 
--- The owner's connected account, or null, and its status. Always one row:
--- an owner with no config row reads as not_started.
+-- The owner's connected account, or null, and its status, with what the
+-- earnings panel shows beside them: what is transferable as of arg_cutoff
+-- (the caller's hold period, from lib/payments/payout-rules.ts), and the
+-- owner's most recent payout. Always one row: an owner with no config row
+-- reads as not_started, and one never paid has null last_payout_* columns.
 create or replace function public.owner_payout_account (
   arg_owner_id text,
-  arg_user_id uuid
+  arg_user_id uuid,
+  arg_cutoff timestamptz
 )
-returns table (stripe_account_id text, payouts_status text)
+returns table (
+  stripe_account_id text,
+  payouts_status text,
+  transferable_credits bigint,
+  last_payout_credits bigint,
+  last_payout_status text,
+  last_payout_at timestamptz
+)
 language plpgsql
 stable
 security definer
@@ -24,12 +35,32 @@ begin
       using errcode = '42501';
   end if;
 
+  if arg_cutoff is null then
+    raise exception 'payout_cutoff_required' using errcode = '22023';
+  end if;
+
   return query
     select
       c.stripe_account_id,
-      coalesce(c.payouts_status, 'not_started')
+      coalesce(c.payouts_status, 'not_started'),
+      coalesce(
+        (select tc.credits
+          from private.transferable_credits(arg_cutoff, arg_owner_id) as tc),
+        0
+      )::bigint,
+      -p.credits::bigint,
+      p.status,
+      coalesce(p.completed_at, p.created_at)
     from public.owners as o
     left join private.owner_configs as c on c.owner_id = o.id
+    left join lateral (
+      select t.credits, t.status, t.completed_at, t.created_at
+      from public.transactions as t
+      where t.owner_id = o.id
+        and t.transaction_type = 'payout'
+      order by t.payout_period desc, t.created_at desc
+      limit 1
+    ) as p on true
     where o.id = arg_owner_id;
 end;
 $$;
@@ -137,10 +168,10 @@ begin
 end;
 $$;
 
-revoke all on function public.owner_payout_account (text, uuid) from public, anon, authenticated;
+revoke all on function public.owner_payout_account (text, uuid, timestamptz) from public, anon, authenticated;
 revoke all on function public.set_owner_stripe_account_id (text, uuid, text) from public, anon, authenticated;
 revoke all on function public.set_payouts_status (text, text, text) from public, anon, authenticated;
 
-grant execute on function public.owner_payout_account (text, uuid) to service_role;
+grant execute on function public.owner_payout_account (text, uuid, timestamptz) to service_role;
 grant execute on function public.set_owner_stripe_account_id (text, uuid, text) to service_role;
 grant execute on function public.set_payouts_status (text, text, text) to service_role;

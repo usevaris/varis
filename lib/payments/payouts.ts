@@ -4,6 +4,7 @@ import type { Actor } from "@/lib/supabase/actor";
 import { VARIS_APP_URL } from "@/lib/constants";
 import type { PayoutAccountStatus } from "./adapter";
 import { isPayoutCountry } from "./payout-countries";
+import { payoutCutoff } from "./payout-rules";
 import { paymentAdapter } from "./stripe";
 
 // Provider payout accounts (M5), for a signed-in member acting for their
@@ -37,11 +38,26 @@ const ONBOARDING_URLS = {
   returnUrl: `${VARIS_APP_URL}/dashboard?panel=earnings`,
 };
 
-/** The owner's payouts status as stored. No call to Stripe. */
-export async function readOwnerPayoutsStatus(
-  actor: Actor,
-): Promise<PayoutsStatus> {
-  return (await ownerPayoutAccount(actor)).status;
+/**
+ * The owner's payouts status as stored, what is transferable now, and their
+ * last payout, for the dashboard and the earnings panel. No call to Stripe.
+ */
+export type PayoutsSummary = {
+  status: PayoutsStatus;
+  /** Old enough to transfer and not yet paid, in whole cents of credits. */
+  transferableCredits: number;
+  lastPayout: {
+    credits: number;
+    /** hold while its transfer is in flight. */
+    status: "hold" | "settled" | "failed";
+    /** When it settled or failed, or was recorded while on hold. */
+    at: string;
+  } | null;
+};
+
+export async function readOwnerPayouts(actor: Actor): Promise<PayoutsSummary> {
+  const { status, transferableCredits, lastPayout } = await ownerPayoutAccount(actor);
+  return { status, transferableCredits, lastPayout };
 }
 
 /**
@@ -147,15 +163,35 @@ export async function syncPayoutAccountStatus(
 
 async function ownerPayoutAccount(
   actor: Actor,
-): Promise<{ stripeAccountId: string | null; status: PayoutsStatus }> {
+): Promise<PayoutsSummary & { stripeAccountId: string | null }> {
   const { data, error } = await adminClient()
     .rpc("owner_payout_account", {
       arg_owner_id: actor.ownerId,
       arg_user_id: actor.userId,
+      arg_cutoff: payoutCutoff(new Date()).toISOString(),
     })
-    .single<{ stripe_account_id: string | null; payouts_status: PayoutsStatus }>();
+    .single<{
+      stripe_account_id: string | null;
+      payouts_status: PayoutsStatus;
+      transferable_credits: number;
+      last_payout_credits: number | null;
+      last_payout_status: "hold" | "settled" | "failed" | null;
+      last_payout_at: string | null;
+    }>();
   if (error) throw error;
-  return { stripeAccountId: data.stripe_account_id, status: data.payouts_status };
+  return {
+    stripeAccountId: data.stripe_account_id,
+    status: data.payouts_status,
+    transferableCredits: data.transferable_credits,
+    lastPayout: data.last_payout_status && data.last_payout_credits !== null &&
+        data.last_payout_at
+      ? {
+        credits: data.last_payout_credits,
+        status: data.last_payout_status,
+        at: data.last_payout_at,
+      }
+      : null,
+  };
 }
 
 /**

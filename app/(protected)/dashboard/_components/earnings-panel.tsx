@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ExternalLink, Globe } from "lucide-react";
+import { Badge, type BadgeTone } from "@/app/_shared/components/badge";
 import { Button } from "@/app/_shared/components/button";
 import { SelectField } from "@/app/_shared/components/inputs";
 import { SidePanel } from "@/app/_shared/components/side-panel";
@@ -11,11 +12,17 @@ import { Skeleton } from "@/app/_shared/components/skeleton";
 import { showToast } from "@/app/_shared/components/toast";
 import { balanceQuery } from "@/lib/queries/dashboard";
 import { formatCredits } from "@/lib/money";
+import { formatDateTime } from "@/lib/format";
 import {
   isPayoutCountry,
   PAYOUT_COUNTRY_OPTIONS,
 } from "@/lib/payments/payout-countries";
-import type { PayoutsStatus } from "@/lib/payments/payouts";
+import type { PayoutsStatus, PayoutsSummary } from "@/lib/payments/payouts";
+import {
+  nextPayoutRun,
+  PAYOUT_HOLD_DAYS,
+  PAYOUT_MINIMUM_CREDITS,
+} from "@/lib/payments/payout-rules";
 import {
   continuePayoutOnboardingAction,
   openPayoutDashboardAction,
@@ -27,9 +34,8 @@ import { SectionError, StatCard, StatCardSkeleton } from "./stat-card";
 import {
   EARNINGS_PANEL_PARAM,
   EARNINGS_PANEL_VALUE,
-  PayoutsStatusBadge,
-  payoutsStatusQueryKey,
-  usePayoutsStatus,
+  payoutsQueryKey,
+  usePayouts,
 } from "./payouts-status";
 import Image from "next/image";
 
@@ -40,6 +46,8 @@ import Image from "next/image";
 //
 // The two are shown apart: a provider earns from the first paid call whether
 // or not Stripe has verified them, and the monthly transfer job pays them.
+// Beside the accrued total: what the next run would pay, what is still held,
+// when that run is, and how the last payout went.
 
 /** The picker's choice for a country Varis can't pay out to yet. */
 const OTHER_COUNTRY = "other";
@@ -75,13 +83,13 @@ export function EarningsPanel() {
 
 function EarningsContent({ enabled }: { enabled: boolean }) {
   const balance = balanceQuery();
-  const status = usePayoutsStatus();
+  const payouts = usePayouts();
   const queryClient = useQueryClient();
 
   // While open, read the status fresh from Stripe and share it with the
   // dashboard card. Mid-onboarding, the stored one may lag the webhook.
   const synced = useQuery({
-    queryKey: [...payoutsStatusQueryKey, "synced"],
+    queryKey: [...payoutsQueryKey, "synced"],
     queryFn: async () => {
       const result = await syncPayoutsStatusAction();
       if (!result.ok) throw new Error(result.error);
@@ -91,7 +99,10 @@ function EarningsContent({ enabled }: { enabled: boolean }) {
   });
   useEffect(() => {
     if (synced.data) {
-      queryClient.setQueryData(payoutsStatusQueryKey, synced.data);
+      queryClient.setQueryData<PayoutsSummary>(
+        payoutsQueryKey,
+        (old) => old && { ...old, status: synced.data },
+      );
     }
   }, [synced.data, queryClient]);
 
@@ -123,11 +134,94 @@ function EarningsContent({ enabled }: { enabled: boolean }) {
             hint="Paid out monthly."
           />
         )}
+
+      {payouts.isError
+        ? <SectionError>Could not load payouts.</SectionError>
+        : payouts.isPending || balance.isPending
+        ? <StatCardSkeleton count={2} />
+        : balance.isSuccess && (
+          <PayoutSchedule
+            summary={payouts.data}
+            accruedCredits={balance.data.available_earnings}
+          />
+        )}
+
       <div className="h-3" />
-      {status.isPending
+      {payouts.isPending
         ? <Skeleton className="h-40 w-full rounded-2xl" />
-        : status.isSuccess && <PayoutsSetup status={status.data} />}
+        : payouts.isSuccess && <PayoutsSetup status={payouts.data.status} />}
     </div>
+  );
+}
+
+const LAST_PAYOUT_BADGES: Record<
+  NonNullable<PayoutsSummary["lastPayout"]>["status"],
+  { tone: BadgeTone; label: string }
+> = {
+  hold: { tone: "warning", label: "In progress" },
+  settled: { tone: "positive", label: "Paid" },
+  failed: { tone: "critical", label: "Failed" },
+};
+
+/**
+ * What the next monthly run would pay, what is still inside the hold, when
+ * the run is, and the last payout. Held is the rest of accrued, so the two
+ * always add up to it.
+ */
+function PayoutSchedule({
+  summary,
+  accruedCredits,
+}: {
+  summary: PayoutsSummary;
+  accruedCredits: number;
+}) {
+  const held = Math.max(0, accruedCredits - summary.transferableCredits);
+  const nextRun = formatDateTime(nextPayoutRun(new Date()).toISOString(), {
+    time: false,
+  });
+  const last = summary.lastPayout;
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-4">
+        <StatCard
+          label="Transferable now"
+          value={formatCredits(summary.transferableCredits)}
+          hint={`Over ${PAYOUT_HOLD_DAYS} days old.`}
+        />
+        <StatCard
+          label="Held"
+          value={formatCredits(held)}
+          hint={`Earned in the last ${PAYOUT_HOLD_DAYS} days.`}
+        />
+      </div>
+      <p className="text-sm text-fg/60">
+        Next payout on {nextRun}, if at least{" "}
+        {formatCredits(PAYOUT_MINIMUM_CREDITS)}{" "}
+        is transferable. Less carries over to the month after.
+      </p>
+      {last && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-fg/8 p-4">
+          <div>
+            <p className="text-xs text-fg/60">Last payout</p>
+            <p className="tabular-nums font-medium">
+              {formatCredits(last.credits)}{" "}
+              <span className="text-sm font-normal text-fg/60">
+                {formatDateTime(last.at, { time: false })}
+              </span>
+            </p>
+            {last.status === "failed" && (
+              <p className="mt-1 text-xs text-fg/60">
+                It goes out again with the next payout.
+              </p>
+            )}
+          </div>
+          <Badge tone={LAST_PAYOUT_BADGES[last.status].tone}>
+            {LAST_PAYOUT_BADGES[last.status].label}
+          </Badge>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -168,7 +262,9 @@ function PayoutsSetup({ status }: { status: PayoutsStatus }) {
       return (
         <Block
           title="Payouts are set up"
-          body="Earnings are paid monthly into the bank account you gave Stripe, once they reach $25. Smaller amounts carry over to the next month."
+          body={`Earnings are paid monthly into the bank account you gave Stripe, once they reach ${
+            formatCredits(PAYOUT_MINIMUM_CREDITS)
+          }. Smaller amounts carry over to the next month.`}
         >
           <RedirectButton
             label="Open Stripe dashboard"

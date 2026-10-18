@@ -16,7 +16,8 @@ import {
   openPayoutDashboard,
   type PayoutsStatus,
   PayoutsError,
-  readOwnerPayoutsStatus,
+  type PayoutsSummary,
+  readOwnerPayouts,
   startPayoutOnboarding,
   syncOwnerPayoutsStatus,
 } from "@/lib/payments/payouts";
@@ -140,13 +141,13 @@ function payoutsFailure(
   return { ok: false, error: fallback };
 }
 
-export async function payoutsStatusAction(): Promise<
-  PayoutsActionResult<PayoutsStatus>
+export async function payoutsSummaryAction(): Promise<
+  PayoutsActionResult<PayoutsSummary>
 > {
   const auth = await resolveActor();
   if (!auth.ok) return { ok: false, error: auth.error };
   try {
-    return { ok: true, data: await readOwnerPayoutsStatus(auth.actor) };
+    return { ok: true, data: await readOwnerPayouts(auth.actor) };
   } catch (err) {
     return payoutsFailure(err, "Could not load your payouts status.");
   }
