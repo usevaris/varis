@@ -122,3 +122,17 @@ export const LOW_BALANCE_CREDITS = 30_000;
 
 /** Window for the "last 7 days" metrics on the dashboard home. */
 export const ACTIVITY_WINDOW_DAYS = 7;
+
+/**
+ * Bearer token prefixes, as private.generate_secret writes them. Each marks a
+ * secret wherever it appears: the gateway reads them to route a credential,
+ * and lib/error-reporting.ts redacts anything that starts with one.
+ */
+export const DEVICE_TOKEN_PREFIX = "var_dt_";
+export const AGENT_KEY_PREFIX = "var_ak_";
+export const OAUTH_ACCESS_TOKEN_PREFIX = "var_oat_";
+export const CREDENTIAL_PREFIXES = [
+  DEVICE_TOKEN_PREFIX,
+  AGENT_KEY_PREFIX,
+  OAUTH_ACCESS_TOKEN_PREFIX,
+] as const;

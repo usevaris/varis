@@ -2,6 +2,11 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { adminClient } from "@/lib/supabase/admin";
+import {
+  AGENT_KEY_PREFIX,
+  DEVICE_TOKEN_PREFIX,
+  OAUTH_ACCESS_TOKEN_PREFIX,
+} from "@/lib/constants";
 
 /**
  * Resolves the credentials on an API request to the actor it acts as.
@@ -117,12 +122,10 @@ export type DeveloperActorResult =
  * somehow matches an oauth row is rejected rather than trusted.
  */
 const AGENT_CREDENTIAL_PREFIXES: Record<string, "key" | "oauth"> = {
-  var_ak_: "key",
-  var_oat_: "oauth",
+  [AGENT_KEY_PREFIX]: "key",
+  // An OAuth access token, issued by /v1/oauth/token for the MCP server.
+  [OAUTH_ACCESS_TOKEN_PREFIX]: "oauth",
 };
-
-/** An OAuth access token, issued by /v1/oauth/token for the MCP server. */
-const OAUTH_ACCESS_TOKEN_PREFIX = "var_oat_";
 
 export type ResolveOptions = {
   /**
@@ -131,9 +134,6 @@ export type ResolveOptions = {
    */
   allowOAuth?: boolean;
 };
-
-/** The CLI's user token, issued by `varis login`. One per signed-in machine. */
-const DEVICE_TOKEN_PREFIX = "var_dt_";
 
 /**
  * A device token expires this long after its last use. Mirrors the column

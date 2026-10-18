@@ -19,7 +19,7 @@ import type { AuthInfo } from "@modelcontextprotocol/server";
 import { apiError, newRequestId } from "@/lib/api/response";
 import { type AgentActor, requireAgent } from "@/lib/supabase/gateway-actor";
 import { hitRateLimit, rateLimitedResponse } from "@/lib/rate-limit";
-import { MCP_RESOURCE_METADATA_URL } from "@/lib/constants";
+import { MCP_RESOURCE_METADATA_URL, OAUTH_ACCESS_TOKEN_PREFIX } from "@/lib/constants";
 import { logOAuthRequest } from "@/lib/oauth/log";
 
 const PATH = "/v1/mcp";
@@ -79,7 +79,7 @@ export function withAgentCredential(
 
     const response = await handler(request);
     // One line per OAuth-authenticated request; agent-key traffic stays quiet.
-    if (token.startsWith("var_oat_")) {
+    if (token.startsWith(OAUTH_ACCESS_TOKEN_PREFIX)) {
       logOAuthRequest({ path: PATH, status: response.status });
     }
     return response;
