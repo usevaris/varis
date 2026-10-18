@@ -226,8 +226,10 @@ least 30 days' notice before we raise the fee for a service you already publish.
 invocation settles. The holding period protects against card disputes and fraud.
 
 7.10 **Transfers and payouts.** Once you complete payout onboarding with Stripe,
-we transfer your transferable earnings to your connected account each day, and
-Stripe pays them to your bank monthly. There is no minimum. Stripe's
+we transfer your transferable earnings to your connected account once a month,
+on or around the 1st, once they total at least $25. Smaller amounts carry over
+to the next month. Stripe then pays them to your bank, usually within a few
+business days. Stripe's
 [Connected Account Agreement](https://stripe.com/legal/connect-account) also
 applies to you.
 

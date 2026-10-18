@@ -7,7 +7,7 @@
 -- row MEANS but never what it is WORTH, and the ledger still reconstructs.
 --
 -- Without this trigger that guarantee is a convention, and conventions lose to
--- one bad afternoon in weekend 9.
+-- one bad afternoon.
 create or replace function private.transactions_guard_update ()
 returns trigger
 language plpgsql
