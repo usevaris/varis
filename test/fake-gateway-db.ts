@@ -23,6 +23,8 @@ export const db = {
   /** owner_id -> available credits. */
   balances: {} as Record<string, number>,
   rpcCalls: [] as string[],
+  /** rpc name -> the error it returns instead of running. */
+  rpcErrors: {} as Record<string, { message: string; code?: string }>,
   seq: 0,
 };
 
@@ -113,6 +115,7 @@ export function resetDb() {
   db.invocations = [];
   db.balances = { [CONSUMER]: 10_000 };
   db.rpcCalls = [];
+  db.rpcErrors = {};
   db.seq = 0;
 }
 
@@ -242,6 +245,7 @@ export function fakeAdmin() {
     },
     rpc(name: string, args: Row) {
       db.rpcCalls.push(name);
+      if (db.rpcErrors[name]) return rpcResult(null, db.rpcErrors[name]);
       const handler = RPC[name];
       if (!handler) throw new Error(`unexpected rpc ${name}`);
       return handler(args);

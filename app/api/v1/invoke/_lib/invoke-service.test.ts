@@ -18,6 +18,9 @@ vi.mock("@/lib/supabase/admin", async () => ({
 
 vi.mock("next/server", () => ({ after: () => {} }));
 
+const reportError = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/error-reporting", () => ({ reportError }));
+
 vi.mock("@/lib/gateway/endpoint-address", () => ({
   resolvesToPublicAddress: async () => true,
 }));
@@ -60,6 +63,7 @@ beforeEach(() => {
   resetDb();
   clearValidatorCache();
   fetchMock.mockReset();
+  reportError.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -166,5 +170,41 @@ describe("invokeService", () => {
     const body = await response.json();
     expect(body.error.code).toBe("input_schema_violation");
     expect(body.error.details.length).toBeGreaterThan(0);
+  });
+});
+
+describe("error reporting", () => {
+  it("doesn't report a provider timeout: it is the provider's failure", async () => {
+    fetchMock.mockRejectedValueOnce(
+      Object.assign(new Error("The operation timed out."), { name: "TimeoutError" }),
+    );
+
+    const result = await call();
+
+    expect(result.ok).toBe(false);
+    expect(db.invocations[0].failure_reason).toBe("timeout");
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("reports a ledger RPC failure, with the invocation's IDs", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    db.rpcErrors.settle_invocation = { message: "deadlock detected", code: "40P01" };
+
+    const result = await call();
+
+    // The agent still gets the true outcome.
+    expect(result.ok).toBe(true);
+    expect(reportError).toHaveBeenCalledOnce();
+    expect(reportError).toHaveBeenCalledWith(
+      { message: "deadlock detected", code: "40P01" },
+      {
+        where: "ledger.settle_invocation",
+        ownerId: CONSUMER,
+        agentId: AGENT_ID,
+        serviceId: SERVICE_ID,
+        requestId: "var_req_test",
+        invocationId: "var_invk_00000000000001",
+      },
+    );
   });
 });
