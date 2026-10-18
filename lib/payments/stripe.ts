@@ -388,14 +388,20 @@ export function createStripePaymentAdapter(
       );
     },
 
-    async readPayoutAccountStatus(accountId) {
+    async readPayoutAccount(accountId) {
       const account = await stripe.v2.core.accounts.retrieve(accountId, {
-        include: ["configuration.recipient"],
+        include: ["configuration.recipient", "identity"],
       });
-      return payoutAccountStatus(
-        account.configuration?.recipient?.capabilities?.stripe_balance
-          ?.stripe_transfers,
-      );
+      const country = account.identity?.country;
+      return {
+        status: payoutAccountStatus(
+          account.configuration?.recipient?.capabilities?.stripe_balance
+            ?.stripe_transfers,
+        ),
+        country: country && /^[a-z]{2}$/i.test(country)
+          ? country.toUpperCase()
+          : null,
+      };
     },
 
     parsePayoutAccountEvent(rawBody, signature): PayoutAccountEvent {

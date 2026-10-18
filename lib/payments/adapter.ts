@@ -233,8 +233,13 @@ export interface PaymentAdapter {
    */
   setDailyPayoutSchedule(accountId: string): Promise<void>;
 
-  /** The account's status, read from the processor now. */
-  readPayoutAccountStatus(accountId: string): Promise<PayoutAccountStatus>;
+  /**
+   * The account's status and country, read from the processor now. The
+   * country is ISO 3166-1 alpha-2, uppercase, or null if not reported.
+   */
+  readPayoutAccount(
+    accountId: string,
+  ): Promise<{ status: PayoutAccountStatus; country: string | null }>;
 
   /**
    * Verifies a payout account notification's signature and reads it. Throws

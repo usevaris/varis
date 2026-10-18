@@ -25,6 +25,22 @@ function fakeStripe(
       create: vi.fn(options.create ?? (async () => ({ id: "tr_New" }))),
     },
     balanceSettings: { update: vi.fn(async () => ({})) },
+    v2: {
+      core: {
+        accounts: {
+          retrieve: vi.fn(async () => ({
+            identity: { country: "gb" },
+            configuration: {
+              recipient: {
+                capabilities: {
+                  stripe_balance: { stripe_transfers: { status: "active", status_details: [] } },
+                },
+              },
+            },
+          })),
+        },
+      },
+    },
     balance: {
       retrieve: vi.fn(async () => ({
         available: [{ amount: 7_000, currency: "usd" }, { amount: 50, currency: "eur" }],
@@ -135,5 +151,19 @@ describe("platformAvailableBalanceCents", () => {
     const { adapter } = fakeStripe();
 
     await expect(adapter.platformAvailableBalanceCents()).resolves.toBe(7_000);
+  });
+});
+
+describe("readPayoutAccount", () => {
+  it("reads the status and the country, uppercased", async () => {
+    const { client, adapter } = fakeStripe();
+
+    await expect(adapter.readPayoutAccount("acct_Provider")).resolves.toEqual({
+      status: "verified",
+      country: "GB",
+    });
+    expect(client.v2.core.accounts.retrieve).toHaveBeenCalledWith("acct_Provider", {
+      include: ["configuration.recipient", "identity"],
+    });
   });
 });

@@ -15,7 +15,7 @@ import { paymentAdapter } from "./stripe";
 //
 // Onboarding and transfers are separate builds: this only gets a provider
 // verified. Earnings accrue from the first paid invocation either way, and
-// the monthly transfer job (weekend 9) is what pays them.
+// the monthly transfer job (app/api/jobs/provider-transfers) pays them.
 
 export type PayoutsStatus = "not_started" | PayoutAccountStatus;
 
@@ -113,21 +113,35 @@ export async function openPayoutDashboard(
 }
 
 /**
- * Reads an account's status from Stripe and stores it. Returns the status,
- * for the earnings panel; the webhook ignores it. An account Varis never
- * recorded changes nothing.
+ * Reads an account from Stripe and stores what Varis keeps of it: the status,
+ * and the country the transfer job checks. Returns the status, for the
+ * earnings panel; the webhook ignores it. An account Varis never recorded
+ * changes nothing.
+ *
+ * Once verified, the account is set to daily payouts to its bank, so a
+ * monthly transfer reaches the bank within days. Stripe only takes the
+ * setting on an account that can be paid out, so it is set here rather than
+ * at creation; repeating it on later syncs is harmless.
  */
 export async function syncPayoutAccountStatus(
   stripeAccountId: string,
 ): Promise<PayoutAccountStatus> {
-  const status = await paymentAdapter().readPayoutAccountStatus(
-    stripeAccountId,
-  );
-  const { error } = await adminClient().rpc("set_payouts_status", {
+  const adapter = paymentAdapter();
+  const admin = adminClient();
+  const { status, country } = await adapter.readPayoutAccount(stripeAccountId);
+
+  const { data: ownerId, error } = await admin.rpc("set_payouts_status", {
     arg_stripe_account_id: stripeAccountId,
     arg_payouts_status: status,
+    arg_payout_country: country,
   });
   if (error) throw error;
+  if (!ownerId) return status;
+
+  if (status === "verified") {
+    await adapter.setDailyPayoutSchedule(stripeAccountId);
+  }
+
   return status;
 }
 

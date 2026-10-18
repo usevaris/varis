@@ -229,8 +229,7 @@ export async function runProviderTransfers(
 export function skipReason(candidate: Candidate): SkipReason | null {
   if (!candidate.stripe_account_id) return "no_account";
   if (candidate.payouts_status !== "verified") return "not_verified";
-  // A null country is an account onboarded before the column existed, until
-  // the backfill script reads it from Stripe.
+  // A null country is an account Stripe hasn't reported one for yet.
   if (!candidate.payout_country || !isPayoutCountry(candidate.payout_country)) {
     return "unsupported_region";
   }
