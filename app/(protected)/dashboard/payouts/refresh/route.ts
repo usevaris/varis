@@ -10,6 +10,7 @@
 import { redirect } from "next/navigation";
 import { resolveActor } from "@/lib/supabase/actor";
 import { continuePayoutOnboarding } from "@/lib/payments/payouts";
+import { reportError } from "@/lib/error-reporting";
 
 export async function GET() {
   const auth = await resolveActor();
@@ -20,6 +21,11 @@ export async function GET() {
     ({ url } = await continuePayoutOnboarding(auth.actor));
   } catch (err) {
     console.error("[payouts] refresh failed", err);
+    reportError(err, {
+      where: "stripe.payout_onboarding_refresh",
+      ownerId: auth.actor.ownerId,
+      userId: auth.actor.userId,
+    });
     redirect("/dashboard?panel=earnings&payouts=failed");
   }
   redirect(url);

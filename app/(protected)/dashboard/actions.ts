@@ -1,6 +1,7 @@
 "use server";
 
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { serverClient } from "@/lib/supabase/server";
 import { resolveActor } from "@/lib/supabase/actor";
 import { CardNotFoundError, type SavedCard } from "@/lib/payments/adapter";
@@ -63,6 +64,7 @@ function topUpFailure(err: unknown, fallback: string): { ok: false; error: strin
     return { ok: false, error: "That card is no longer saved. Choose another." };
   }
   console.error("[top-up]", err);
+  reportError(err, { where: "stripe.top_up" });
   return { ok: false, error: fallback };
 }
 
@@ -138,6 +140,7 @@ function payoutsFailure(
 ): { ok: false; error: string } {
   if (err instanceof PayoutsError) return { ok: false, error: err.message };
   console.error("[payouts]", err);
+  reportError(err, { where: "stripe.payouts" });
   return { ok: false, error: fallback };
 }
 

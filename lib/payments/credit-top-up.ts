@@ -6,6 +6,7 @@ import "server-only";
 // payment seen by both is credited once.
 
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { centsToCredits } from "@/lib/money";
 import type { TopUpPayment } from "./adapter";
 
@@ -38,6 +39,12 @@ export async function creditTopUpPayment(
       credits: event.credits,
       amountReceivedCents: event.amountReceivedCents,
     });
+    // The metadata was written by our own checkout code, so a mismatch is
+    // our bug.
+    reportError(new Error("Top-up amount does not match its metadata"), {
+      where: "stripe.top_up_amount_mismatch",
+      ownerId: event.ownerId,
+    });
     return { outcome: "amount_mismatch", paymentId: event.paymentId };
   }
 
@@ -54,6 +61,10 @@ export async function creditTopUpPayment(
       paymentId: event.paymentId,
       ownerId: event.ownerId,
       error,
+    });
+    reportError(error ?? new Error("credit_topup returned no row"), {
+      where: "ledger.credit_topup",
+      ownerId: event.ownerId,
     });
     return { outcome: "failed", reason: failureReason(error) };
   }

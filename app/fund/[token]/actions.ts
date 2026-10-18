@@ -6,6 +6,7 @@ import {
   TopUpError,
 } from "@/lib/payments/top-up";
 import { hitRateLimit, ipSubject } from "@/lib/rate-limit";
+import { reportError } from "@/lib/error-reporting";
 
 export type FundingCheckoutResult =
   | { ok: true; url: string }
@@ -36,6 +37,7 @@ export async function startFundingCheckoutAction(
   } catch (err) {
     if (err instanceof TopUpError) return { ok: false, error: err.message };
     console.error("[fund] checkout failed", err);
+    reportError(err, { where: "stripe.funding_checkout" });
     return { ok: false, error: "Could not start the payment. Try again." };
   }
 }

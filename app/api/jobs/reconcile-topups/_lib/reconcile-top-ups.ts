@@ -13,6 +13,7 @@
 // last one. Everything here is safe to run twice.
 
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import type { PaymentAdapter } from "@/lib/payments/adapter";
 import { creditTopUpPayment } from "@/lib/payments/credit-top-up";
 
@@ -128,6 +129,10 @@ export async function reconcileTopUps(
 
   for (const item of flagged) {
     console.error("[reconcile] TOP-UP WITH NO PAYMENT BEHIND IT", item);
+    reportError(new Error(`Top-up with no payment behind it: ${item.reason}`), {
+      where: "ledger.unbacked_top_up",
+      ownerId: item.ownerId,
+    });
   }
 
   // 3. The platform's position ---------------------------------------------

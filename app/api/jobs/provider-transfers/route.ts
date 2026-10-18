@@ -9,6 +9,7 @@
 // What it does is in ./_lib/run-provider-transfers.ts.
 
 import { sendEmail } from "@/lib/email/resend";
+import { reportError } from "@/lib/error-reporting";
 import { paymentAdapter } from "@/lib/payments/stripe";
 import { isCron } from "../_lib/is-cron";
 import { transferAlertEmail, transferRunNeedsAttention } from "./_lib/alert-email";
@@ -26,14 +27,20 @@ export async function GET(request: Request) {
     report = await runProviderTransfers(paymentAdapter());
   } catch (err) {
     console.error("[transfers] RUN FAILED", err);
+    reportError(err, { where: "transfers.run_failed" });
     return Response.json({ ok: false }, { status: 500 });
   }
 
   console.info("[transfers] run summary", runSummary(report));
   for (const item of report.failed) console.error("[transfers] TRANSFER REFUSED", item);
+  // OUTCOME UNKNOWN is reported by runProviderTransfers. A refused transfer
+  // is usually the provider's account, so it gets the email only.
   for (const item of report.errors) console.error("[transfers] OUTCOME UNKNOWN", item);
   if (report.insufficientBalance) {
     console.error("[transfers] BALANCE TOO LOW, NOTHING MOVED", report.insufficientBalance);
+    reportError(new Error("Platform balance too low for the monthly transfers"), {
+      where: "transfers.balance_too_low",
+    });
   }
 
   const alertTo = process.env.PLATFORM_ALERT_EMAIL;
@@ -41,10 +48,19 @@ export async function GET(request: Request) {
   if (transferRunNeedsAttention(report)) {
     if (!alertTo) {
       console.error("[transfers] needs attention, but PLATFORM_ALERT_EMAIL is not set");
+      reportError(new Error("PLATFORM_ALERT_EMAIL is not set"), {
+        where: "transfers.alert_not_sent",
+      });
     } else {
       const sent = await sendEmail(transferAlertEmail(report, alertTo));
       alerted = sent.ok;
-      if (!sent.ok) console.error("[transfers] alert email failed", sent.error);
+      if (!sent.ok) {
+        console.error("[transfers] alert email failed", sent.error);
+        // A fixed message: Resend's answer can quote the address.
+        reportError(new Error("Alert email failed"), {
+          where: "transfers.alert_not_sent",
+        });
+      }
     }
   }
 

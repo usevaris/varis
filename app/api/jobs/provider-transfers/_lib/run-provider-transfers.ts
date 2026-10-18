@@ -19,6 +19,7 @@
 // next run.
 
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import type { PaymentAdapter } from "@/lib/payments/adapter";
 import { CREDITS_PER_CENT } from "@/lib/money";
 import { isPayoutCountry } from "@/lib/payments/payout-countries";
@@ -213,6 +214,12 @@ export async function runProviderTransfers(
         key: recorded.payout_key,
       });
     } catch (err) {
+      // A ledger RPC failed, or Stripe timed out and the transfer may or may
+      // not have moved money. Reported here, where the stack still is.
+      reportError(err, {
+        where: "transfers.outcome_unknown",
+        ownerId: item.ownerId,
+      });
       report.errors.push({
         ownerId: item.ownerId,
         payoutId: item.kind === "held" ? item.payout.payout_id : null,

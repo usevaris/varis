@@ -21,6 +21,7 @@
 // request gets 400 and changes nothing.
 
 import { InvalidWebhookError } from "@/lib/payments/adapter";
+import { reportError } from "@/lib/error-reporting";
 import { paymentAdapter } from "@/lib/payments/stripe";
 import { syncPayoutAccountStatus } from "@/lib/payments/payouts";
 import { alertProviderPayoutEvent } from "../_lib/provider-payout-alert";
@@ -68,6 +69,7 @@ export async function POST(request: Request) {
       accountId: event.accountId,
       err,
     });
+    reportError(err, { where: "stripe.sync_payout_account" });
     return Response.json({ error: "Could not sync" }, { status: 500 });
   }
 }

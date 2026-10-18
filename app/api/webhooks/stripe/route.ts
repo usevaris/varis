@@ -28,6 +28,7 @@
 // else, including a payment already credited, is 200.
 
 import { InvalidWebhookError } from "@/lib/payments/adapter";
+import { reportError } from "@/lib/error-reporting";
 import { paymentAdapter } from "@/lib/payments/stripe";
 import { creditTopUpPayment } from "@/lib/payments/credit-top-up";
 import { recordPlatformPayoutFromEvent } from "./_lib/record-platform-payout";
@@ -64,6 +65,10 @@ export async function POST(request: Request) {
     }
     if (reversal.outcome === "reversal_not_recorded") {
       // 200: a retry can't record it, and the alert asks a human to.
+      // Reported too: the ledger and Stripe now disagree.
+      reportError(new Error(reversal.reason), {
+        where: "ledger.reversal_not_recorded",
+      });
       await alertProviderPayoutEvent(event, reversal.reason);
     } else if (reversal.outcome === "reversal_recorded") {
       console.info("[stripe] recorded", { type: event.type, ...reversal });

@@ -8,6 +8,7 @@
 // What it checks is in ./_lib/reconcile-top-ups.ts.
 
 import { sendEmail } from "@/lib/email/resend";
+import { reportError } from "@/lib/error-reporting";
 import { isCron } from "../_lib/is-cron";
 import { paymentAdapter } from "@/lib/payments/stripe";
 import { needsAttention, reconciliationAlertEmail } from "./_lib/alert-email";
@@ -25,6 +26,7 @@ export async function GET(request: Request) {
     report = await reconcileTopUps(paymentAdapter());
   } catch (err) {
     console.error("[reconcile] RUN FAILED", err);
+    reportError(err, { where: "reconcile.run_failed" });
     return Response.json({ ok: false }, { status: 500 });
   }
 
@@ -33,11 +35,20 @@ export async function GET(request: Request) {
   if (needsAttention(report)) {
     if (!alertTo) {
       console.error("[reconcile] needs attention, but PLATFORM_ALERT_EMAIL is not set");
+      reportError(new Error("PLATFORM_ALERT_EMAIL is not set"), {
+        where: "reconcile.alert_not_sent",
+      });
     } else {
       const day = new Date().toISOString().slice(0, 10);
       const sent = await sendEmail(reconciliationAlertEmail(report, alertTo, day));
       alerted = sent.ok;
-      if (!sent.ok) console.error("[reconcile] alert email failed", sent.error);
+      if (!sent.ok) {
+        console.error("[reconcile] alert email failed", sent.error);
+        // A fixed message: Resend's answer can quote the address.
+        reportError(new Error("Alert email failed"), {
+          where: "reconcile.alert_not_sent",
+        });
+      }
     }
   }
 

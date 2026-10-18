@@ -3,6 +3,7 @@
 // Idempotent: a redelivered event records nothing new.
 
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { CREDITS_PER_CENT } from "@/lib/money";
 import type { PaymentEvent } from "@/lib/payments/adapter";
 
@@ -34,6 +35,7 @@ export async function recordPayoutReversalFromEvent(
       transferId: event.transferId,
       error,
     });
+    reportError(error, { where: "ledger.reverse_payout" });
     return { outcome: "failed" };
   }
 

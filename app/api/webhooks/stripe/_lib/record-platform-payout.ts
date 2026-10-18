@@ -3,6 +3,7 @@
 // already been taken. Idempotent: a redelivered event records nothing new.
 
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import type { PaymentEvent } from "@/lib/payments/adapter";
 
 export type PlatformPayout = Extract<PaymentEvent, { type: "platform_payout" }>;
@@ -29,6 +30,7 @@ export async function recordPlatformPayoutFromEvent(
       outcome: event.outcome,
       error,
     });
+    reportError(error, { where: "ledger.record_platform_payout" });
     return { outcome: "failed" };
   }
 

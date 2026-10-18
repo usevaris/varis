@@ -30,6 +30,7 @@
 
 import { describeErrors, validatorsFor } from "@/lib/gateway/validators";
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import type { AgentActor } from "@/lib/supabase/gateway-actor";
 import {
   BEGIN_ERRORS,
@@ -83,6 +84,14 @@ export async function invokeService({
   requestId: string;
 }): Promise<InvokeServiceResult> {
   const admin = adminClient();
+  // Tags for reportError. Expected outcomes (a 4xx, a provider failure) are
+  // never reported: they land in invocations already.
+  const ids = {
+    ownerId: actor.ownerId,
+    agentId: actor.agentId,
+    serviceId,
+    requestId,
+  };
 
   // 3. Load the service and validate the input ------------------------------
 
@@ -100,6 +109,7 @@ export async function invokeService({
       serviceId,
       serviceError,
     });
+    reportError(serviceError, { where: "gateway.service_lookup", ...ids });
     return internalError(requestId);
   }
 
@@ -127,6 +137,8 @@ export async function invokeService({
       serviceId,
       err,
     });
+    // Publishing validates the schema, so this is a hole in that check.
+    reportError(err, { where: "gateway.schema_compile", ...ids });
     return fail(
       requestId,
       502,
@@ -162,6 +174,10 @@ export async function invokeService({
       requestId,
       allowedError,
     });
+    reportError(allowedError, {
+      where: "gateway.check_invocation_allowed",
+      ...ids,
+    });
     return internalError(requestId);
   }
 
@@ -187,6 +203,10 @@ export async function invokeService({
       requestId,
       allowed,
     });
+    reportError(new Error("check_invocation_allowed returned no verdict"), {
+      where: "gateway.check_invocation_allowed",
+      ...ids,
+    });
     return internalError(requestId);
   }
 
@@ -209,6 +229,10 @@ export async function invokeService({
     console.error("[gateway] begin_invocation failed", {
       requestId,
       beginError,
+    });
+    reportError(beginError ?? new Error("begin_invocation returned no row"), {
+      where: "gateway.begin_invocation",
+      ...ids,
     });
     return internalError(requestId);
   }
@@ -259,6 +283,11 @@ export async function invokeService({
         LIMIT_MESSAGES[holdError.message],
       );
     }
+    reportError(holdError, {
+      where: "ledger.hold_invocation_credits",
+      ...ids,
+      invocationId: invocation.id,
+    });
     return internalError(requestId, invocation.id);
   }
 
@@ -283,6 +312,11 @@ export async function invokeService({
       requestId,
       invocationId: invocation.id,
       err,
+    });
+    reportError(err, {
+      where: "gateway.sign_request",
+      ...ids,
+      invocationId: invocation.id,
     });
     return internalError(requestId, invocation.id);
   }
@@ -314,6 +348,13 @@ export async function invokeService({
       outcome: outcome.status === "failed" ? outcome.reason : "success",
       err,
     });
+    reportError(err, {
+      where: outcome.status === "success"
+        ? "ledger.settle_invocation"
+        : "ledger.fail_invocation_credits",
+      ...ids,
+      invocationId: invocation.id,
+    });
   }
 
   // 9. Record the outcome ---------------------------------------------------
@@ -338,6 +379,11 @@ export async function invokeService({
         err,
       },
     );
+    reportError(err, {
+      where: "gateway.complete_invocation",
+      ...ids,
+      invocationId: invocation.id,
+    });
   }
 
   // 10. Respond -------------------------------------------------------------
