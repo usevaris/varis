@@ -4,7 +4,17 @@ import Stripe from "stripe";
 vi.hoisted(() => {
   process.env.STRIPE_SECRET_KEY = "sk_test_unused";
   process.env.STRIPE_WEBHOOK_SECRET = "whsec_test_secret";
+  process.env.PLATFORM_ALERT_EMAIL = "alerts@test.usevaris.com";
 });
+
+const mail = vi.hoisted(() => ({ sent: [] as Record<string, unknown>[] }));
+
+vi.mock("@/lib/email/resend", () => ({
+  sendEmail: async (email: Record<string, unknown>) => {
+    mail.sent.push(email);
+    return { ok: true, id: "email_1" };
+  },
+}));
 
 const db = vi.hoisted(() => ({
   payouts: [] as Record<string, unknown>[],
@@ -104,6 +114,7 @@ function payoutEvent(
 }
 
 beforeEach(() => {
+  mail.sent = [];
   db.payouts = [];
   db.calls = [];
   db.credited = new Set();
@@ -220,5 +231,30 @@ describe("POST /api/webhooks/stripe", () => {
 
     expect(await response.json()).toMatchObject({ outcome: "ignored" });
     expect(db.payouts).toEqual([]);
+  });
+
+  it("alerts on a reversed provider transfer and leaves the ledger alone", async () => {
+    const response = await deliver({
+      id: "evt_reversal_1",
+      object: "event",
+      type: "transfer.reversed",
+      created: 1_791_160_000,
+      data: {
+        object: {
+          id: "tr_Provider1",
+          object: "transfer",
+          amount: 3_000,
+          amount_reversed: 3_000,
+          currency: "usd",
+          destination: "acct_Provider1",
+        },
+      },
+    });
+
+    expect(await response.json()).toMatchObject({ outcome: "alerted" });
+    expect(db.calls).toEqual([]);
+    expect(mail.sent).toEqual([
+      expect.objectContaining({ text: expect.stringContaining("tr_Provider1") }),
+    ]);
   });
 });

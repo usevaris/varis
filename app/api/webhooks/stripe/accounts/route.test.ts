@@ -4,7 +4,17 @@ import Stripe from "stripe";
 vi.hoisted(() => {
   process.env.STRIPE_SECRET_KEY = "sk_test_unused";
   process.env.STRIPE_ACCOUNT_WEBHOOK_SECRET = "whsec_test_accounts";
+  process.env.PLATFORM_ALERT_EMAIL = "alerts@test.usevaris.com";
 });
+
+const mail = vi.hoisted(() => ({ sent: [] as Record<string, unknown>[] }));
+
+vi.mock("@/lib/email/resend", () => ({
+  sendEmail: async (email: Record<string, unknown>) => {
+    mail.sent.push(email);
+    return { ok: true, id: "email_1" };
+  },
+}));
 
 const sync = vi.hoisted(() => ({
   calls: [] as string[],
@@ -58,6 +68,8 @@ function deliver(event: unknown, { signWith = SECRET } = {}) {
 }
 
 beforeEach(() => {
+  mail.sent = [];
+  vi.spyOn(console, "error").mockImplementation(() => {});
   sync.calls = [];
   sync.fail = false;
 });
@@ -123,5 +135,37 @@ describe("POST /api/webhooks/stripe/accounts", () => {
     sync.fail = true;
     const response = await deliver(thinEvent("v2.core.account.updated"));
     expect(response.status).toBe(500);
+  });
+
+  it("alerts on a provider's failed bank payout, and syncs nothing", async () => {
+    const response = await deliver({
+      ...thinEvent("v1.payout.failed", {
+        id: "po_Provider1",
+        type: "payout",
+        url: "/v1/payouts/po_Provider1",
+      }),
+      context: "acct_Provider1",
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ received: true, outcome: "alerted" });
+    expect(sync.calls).toEqual([]);
+    expect(mail.sent).toEqual([
+      expect.objectContaining({
+        to: "alerts@test.usevaris.com",
+        text: expect.stringContaining("po_Provider1"),
+        subject: expect.stringContaining("acct_Provider1"),
+        idempotencyKey: "stripe-event-evt_test_1",
+      }),
+    ]);
+  });
+
+  it("ignores a failed payout with no connected account", async () => {
+    const response = await deliver(
+      thinEvent("v1.payout.failed", { id: "po_Platform", type: "payout", url: "/v1/payouts/po_Platform" }),
+    );
+
+    expect(await response.json()).toMatchObject({ outcome: "ignored" });
+    expect(mail.sent).toEqual([]);
   });
 });

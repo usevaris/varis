@@ -7,10 +7,14 @@
 // way. The account's status is read fresh from Stripe and stored, which also
 // makes duplicates and events arriving out of order harmless.
 //
+// One more notice comes here: v1.payout.failed, a provider's payout to their
+// bank failing. It changes nothing and emails PLATFORM_ALERT_EMAIL.
+//
 // Subscribe the destination to v2.core.account.updated,
-// v2.core.account[requirements].updated, and
+// v2.core.account[requirements].updated,
 // v2.core.account[configuration.recipient].capability_status_updated, and
-// set its signing secret as STRIPE_ACCOUNT_WEBHOOK_SECRET.
+// v1.payout.failed from connected accounts, and set its signing secret as
+// STRIPE_ACCOUNT_WEBHOOK_SECRET.
 //
 // Stripe retries anything that is not a 2xx. So the answer is 500 only when a
 // retry could help: Stripe or the database failed. An unsigned or tampered
@@ -19,6 +23,7 @@
 import { InvalidWebhookError } from "@/lib/payments/adapter";
 import { paymentAdapter } from "@/lib/payments/stripe";
 import { syncPayoutAccountStatus } from "@/lib/payments/payouts";
+import { alertProviderPayoutEvent } from "../_lib/provider-payout-alert";
 
 export async function POST(request: Request) {
   const signature = request.headers.get("stripe-signature");
@@ -43,6 +48,12 @@ export async function POST(request: Request) {
 
   if (event.type === "ignored") {
     return Response.json({ received: true, outcome: "ignored" });
+  }
+
+  if (event.type === "provider_payout_failed") {
+    // 200 either way: a retry can't make an email more likely to send.
+    const { outcome } = await alertProviderPayoutEvent(event);
+    return Response.json({ received: true, outcome });
   }
 
   try {

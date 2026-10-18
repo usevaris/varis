@@ -72,8 +72,24 @@ export function createStripePaymentAdapter(
         );
       }
 
+      if (event.type === "transfer.reversed") {
+        const transfer = event.data.object;
+        const destination = typeof transfer.destination === "string"
+          ? transfer.destination
+          : transfer.destination?.id ?? "unknown";
+        return {
+          type: "provider_transfer_reversed",
+          eventId: event.id,
+          transferId: transfer.id,
+          accountId: destination,
+          amountCents: transfer.amount,
+          amountReversedCents: transfer.amount_reversed,
+        };
+      }
+
       if (event.type === "payout.paid" || event.type === "payout.failed") {
-        // A connected provider's payout is theirs, not the platform's.
+        // A connected provider's payout is theirs, not the platform's. Their
+        // failures arrive through parsePayoutAccountEvent.
         if (event.account) {
           return {
             type: "ignored",
@@ -420,6 +436,26 @@ export function createStripePaymentAdapter(
         throw new InvalidWebhookError(
           err instanceof Error ? err.message : "Invalid signature",
         );
+      }
+
+      // A provider's bank payout failed: a v1 event in the connected
+      // account's context, which names the account.
+      if (notification.type === "v1.payout.failed") {
+        const accountId = notification.context?.segments
+          .findLast((segment) => segment.startsWith("acct_"));
+        const payoutId = notification.related_object?.id;
+        if (!accountId || !payoutId) {
+          return {
+            type: "ignored",
+            reason: "v1.payout.failed names no connected account",
+          };
+        }
+        return {
+          type: "provider_payout_failed",
+          eventId: notification.id,
+          accountId,
+          payoutId,
+        };
       }
 
       // v2.core.account.updated and v2.core.account[...].*, but not

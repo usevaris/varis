@@ -84,6 +84,19 @@ export type PaymentEvent =
     /** When the processor says it happened. */
     occurredAt: Date;
   }
+  | {
+    /**
+     * A transfer to a provider was reversed, in part or in full, by someone
+     * at Varis in the processor's dashboard. Varis never reverses one in
+     * code yet, so this needs a human to record it in the ledger.
+     */
+    type: "provider_transfer_reversed";
+    eventId: string;
+    transferId: string;
+    accountId: string;
+    amountCents: number;
+    amountReversedCents: number;
+  }
   | { type: "ignored"; reason: string };
 
 /**
@@ -101,6 +114,18 @@ export type PayoutAccountStatus = "pending" | "verified" | "restricted";
  */
 export type PayoutAccountEvent =
   | { type: "payout_account_changed"; accountId: string }
+  | {
+    /**
+     * A payout from a provider's account to their bank failed. The money
+     * went back to their Stripe balance, not to Varis, so the ledger is
+     * unchanged: the transfer still happened. Stripe disables that bank
+     * account and retries once the provider fixes it.
+     */
+    type: "provider_payout_failed";
+    eventId: string;
+    accountId: string;
+    payoutId: string;
+  }
   | { type: "ignored"; reason: string };
 
 /**
