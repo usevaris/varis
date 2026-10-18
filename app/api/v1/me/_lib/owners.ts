@@ -11,6 +11,7 @@
 // many.
 
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
 import { requireStandaloneDeveloper } from "@/lib/supabase/gateway-actor";
 
@@ -40,6 +41,7 @@ export async function GET(request: Request) {
 
   if (error) {
     console.error("[api] owners lookup failed", { requestId, error });
+    reportError(error, { where: "api.owners_lookup", requestId });
     return apiError(
       500,
       "internal_error",

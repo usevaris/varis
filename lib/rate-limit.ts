@@ -36,6 +36,7 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { apiError } from "@/lib/api/response";
 
 /**
@@ -94,6 +95,9 @@ export async function hitRateLimit(
     console.error("[rate-limit] hit_rate_limit failed, allowing", {
       name,
       error,
+    });
+    reportError(error ?? new Error("hit_rate_limit returned no row"), {
+      where: "rate_limit.fails_open",
     });
     return { allowed: true };
   }

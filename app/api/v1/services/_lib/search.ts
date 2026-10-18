@@ -5,6 +5,7 @@
 // checking what exists are legitimate readers.
 
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
 import { centsToCredits, creditsToCents } from "@/lib/money";
 import { resolveAgentOrDeveloper } from "@/lib/supabase/gateway-actor";
@@ -195,6 +196,7 @@ export async function searchServices({
 
   if (error) {
     console.error("[api] search_services failed", { requestId, error });
+    reportError(error, { where: "api.search_services", requestId });
     return { ok: false };
   }
 

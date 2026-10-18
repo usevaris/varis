@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { DEFAULT_SIGNED_IN_PATH, safeNextPath } from "@/lib/auth/next-path";
 import { UTM_COOKIE, utmFromCookie } from "@/lib/attribution";
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { serverClient } from "@/lib/supabase/server";
 
 // Where GitHub sign-in lands. Supabase sends the browser here with a one-time
@@ -38,6 +39,10 @@ export async function GET(request: NextRequest) {
     });
     if (utmError) {
       console.error("[auth] record_signup_utm failed", { error: utmError });
+      reportError(utmError, {
+        where: "auth.record_signup_utm",
+        userId: data.user.id,
+      });
     }
   }
 

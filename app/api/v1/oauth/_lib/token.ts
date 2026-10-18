@@ -25,6 +25,7 @@
 import { createHash } from "node:crypto";
 import { newRequestId } from "@/lib/api/response";
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { logOAuthRequest } from "@/lib/oauth/log";
 import { isCodeVerifier, s256 } from "@/lib/oauth/pkce";
 
@@ -150,6 +151,7 @@ async function issue(
 
   if (error || !data) {
     console.error("[oauth] token rpc failed", { requestId, rpc, error });
+    reportError(error, { where: `oauth.${rpc}`, requestId });
     return oauthError(
       requestId,
       "server_error",

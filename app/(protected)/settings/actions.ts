@@ -2,6 +2,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { serverClient } from "@/lib/supabase/server";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth/password";
 
@@ -46,6 +47,7 @@ export async function listDevicesAction(): Promise<
 
   if (error) {
     console.error("[settings] list devices failed", { error });
+    reportError(error, { where: "settings.list_devices", userId: user.id });
     return { ok: false, error: "Couldn't load your devices." };
   }
 
@@ -73,6 +75,7 @@ export async function revokeDeviceAction(
 
   if (error) {
     console.error("[settings] revoke device failed", { error });
+    reportError(error, { where: "settings.revoke_device", userId: user.id });
     return { error: "Couldn't sign that device out. Try again." };
   }
 

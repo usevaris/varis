@@ -13,6 +13,7 @@
 // either way.
 
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
 import { requireStandaloneDeveloper } from "@/lib/supabase/gateway-actor";
 
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
 
   if (error) {
     console.error("[cli] logout revoke failed", { requestId, error });
+    reportError(error, { where: "cli.logout_revoke", requestId });
     return apiError(
       500,
       "internal_error",

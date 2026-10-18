@@ -12,6 +12,7 @@
 // checks themselves belong in one place.
 
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
 import {
   checkCategories,
@@ -178,6 +179,12 @@ export async function POST(request: Request) {
     }
 
     console.error("[api] publish_service failed", { requestId, error });
+    reportError(error, {
+      where: "api.publish_service",
+      requestId,
+      ownerId: auth.actor.ownerId,
+      userId: auth.actor.userId,
+    });
     return apiError(
       500,
       "internal_error",
@@ -190,6 +197,11 @@ export async function POST(request: Request) {
   const row = Array.isArray(data) ? data[0] : data;
   if (!row?.service_id) {
     console.error("[api] publish_service returned no row", { requestId, data });
+    reportError(new Error("publish_service returned no row"), {
+      where: "api.publish_service",
+      requestId,
+      ownerId: auth.actor.ownerId,
+    });
     return apiError(
       500,
       "internal_error",
@@ -209,6 +221,11 @@ export async function POST(request: Request) {
       requestId,
       serviceId: row.service_id,
       readError,
+    });
+    reportError(readError ?? new Error("published service not readable"), {
+      where: "api.publish_service_read",
+      requestId,
+      serviceId: row.service_id,
     });
     return apiError(
       500,

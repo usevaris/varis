@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import {
   AGENT_KEY_PREFIX,
   DEVICE_TOKEN_PREFIX,
@@ -286,6 +287,7 @@ async function resolveAgentFromKey(
 
   if (error) {
     console.error("[api] agent credential lookup failed", error);
+    reportError(error, { where: "actor.agent_credential_lookup" });
     return fail(500, "internal_error", "Could not verify the credential.");
   }
 
@@ -352,6 +354,11 @@ async function resolveDeveloperWithMembership(
 
   if (membershipError) {
     console.error("[api] membership lookup failed", membershipError);
+    reportError(membershipError, {
+      where: "actor.membership_lookup",
+      userId,
+      ownerId,
+    });
     return fail(500, "internal_error", "Could not verify the credential.");
   }
 
@@ -371,6 +378,11 @@ async function resolveDeveloperWithMembership(
       userId,
       ownerId,
       role: membership.role,
+    });
+    reportError(new Error(`Unknown member role: ${membership.role}`), {
+      where: "actor.unknown_member_role",
+      userId,
+      ownerId,
     });
     return fail(403, "insufficient_role", "This membership cannot act.");
   }
@@ -421,6 +433,7 @@ async function resolveStandaloneDeveloper(
 
   if (error) {
     console.error("[api] device token lookup failed", error);
+    reportError(error, { where: "actor.device_token_lookup" });
     return fail(500, "internal_error", "Could not verify the credential.");
   }
 
@@ -602,6 +615,10 @@ function slideDeviceTokenExpiry(token: DeviceTokenRow) {
         deviceTokenId: token.id,
         err,
       });
+      reportError(err, {
+        where: "actor.device_token_touch",
+        userId: token.user_id,
+      });
     }
   });
 }
@@ -623,6 +640,7 @@ function stampAgentCredentialLastUsed(credentialId: string) {
         credentialId,
         err,
       });
+      reportError(err, { where: "actor.agent_credential_touch" });
     }
   });
 }

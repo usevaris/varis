@@ -2,6 +2,7 @@
 
 import { resolveActor } from "@/lib/supabase/actor";
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { revalidatePath } from "next/cache";
 import { flatInputProblems, isServiceMethod } from "@/lib/schema/flat-input";
 import { isPrivateAddress } from "@/lib/gateway/endpoint-address";
@@ -175,6 +176,13 @@ export async function publishServiceAction(
 
   if (error || !data) {
     console.error("publish_service failed", error);
+    if (error?.code !== "23503") {
+      reportError(error ?? new Error("publish_service returned no row"), {
+        where: "dashboard.publish_service",
+        ownerId: resolved.actor.ownerId,
+        userId: resolved.actor.userId,
+      });
+    }
 
     // 23503 is the foreign key on category_slug.
     if (error?.code === "23503") {

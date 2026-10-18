@@ -1,5 +1,6 @@
 import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { hashIp } from "@/lib/rate-limit";
 import { sendEmail } from "@/lib/email/resend";
 import {
@@ -65,6 +66,7 @@ export async function joinWaitlist(
   if (error) {
     if (error.code === "22023") return { ok: false, error: INVALID_EMAIL };
     console.error("[waitlist] join failed", { error });
+    reportError(error, { where: "waitlist.join" });
     return { ok: false, error: "Couldn't add you to the list. Try again." };
   }
 
@@ -93,6 +95,9 @@ export async function joinWaitlist(
       if (!sent.ok) {
         console.error("[waitlist] acknowledgement not sent", {
           error: sent.error,
+        });
+        reportError(new Error("Waitlist acknowledgement not sent"), {
+          where: "waitlist.acknowledgement",
         });
       }
       return { ok: true };

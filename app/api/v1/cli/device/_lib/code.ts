@@ -12,6 +12,7 @@
 // mapping.
 
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
 import { DEVICE_VERIFICATION_URL } from "@/lib/constants";
 import { formatUserCode } from "@/lib/auth/user-code";
@@ -70,6 +71,7 @@ export async function POST(request: Request) {
       requestId,
       error,
     });
+    reportError(error, { where: "cli.create_device_authorisation", requestId });
     return apiError(
       500,
       "internal_error",

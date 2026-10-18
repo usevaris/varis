@@ -1,6 +1,7 @@
 "use server";
 
 import { serverClient } from "@/lib/supabase/server";
+import { reportError } from "@/lib/error-reporting";
 import { normaliseUserCode } from "@/lib/auth/user-code";
 import {
   decideDeviceRequest,
@@ -32,6 +33,7 @@ export async function decideDeviceAction(
     return await decideDeviceRequest(userCode, user.id, decision);
   } catch (error) {
     console.error("[device] decide failed", { error });
+    reportError(error, { where: "cli.decide_device_request", userId: user.id });
     return { state: "error" };
   }
 }

@@ -1,6 +1,7 @@
 "use server";
 
 import { serverClient } from "@/lib/supabase/server";
+import { reportError } from "@/lib/error-reporting";
 import {
   approveAgentConsent,
   type ConsentDecision,
@@ -26,6 +27,7 @@ export async function approveAgentAction(
     return await approveAgentConsent(request, user.id, limits);
   } catch (error) {
     console.error("[oauth] approve failed", { error });
+    reportError(error, { where: "oauth.approve", userId: user.id });
     return { ok: false, error: "Something went wrong. Try again." };
   }
 }

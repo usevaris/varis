@@ -22,6 +22,7 @@
 // same as every other route.
 
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { newRequestId } from "@/lib/api/response";
 import { hitRateLimit, ipSubject } from "@/lib/rate-limit";
 
@@ -107,6 +108,7 @@ export async function POST(request: Request) {
 
   if (error || !data) {
     console.error("[cli] exchange_device_code failed", { requestId, error });
+    reportError(error, { where: "cli.exchange_device_code", requestId });
     return Response.json(
       {
         error: "server_error",

@@ -8,6 +8,7 @@
 // the behaviour a CLI diffing against a codebase needs.
 
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
 import {
   checkCategories,
@@ -228,6 +229,12 @@ export async function PATCH(
       serviceId,
       error,
     });
+    reportError(error, {
+      where: "api.update_service",
+      requestId,
+      serviceId,
+      ownerId: auth.actor.ownerId,
+    });
     return apiError(
       500,
       "internal_error",
@@ -239,6 +246,11 @@ export async function PATCH(
   const row = Array.isArray(data) ? data[0] : data;
   if (!row?.service_id) {
     console.error("[api] update_service returned no row", { requestId, data });
+    reportError(new Error("update_service returned no row"), {
+      where: "api.update_service",
+      requestId,
+      serviceId,
+    });
     return apiError(
       500,
       "internal_error",
@@ -258,6 +270,11 @@ export async function PATCH(
       requestId,
       serviceId,
       readError,
+    });
+    reportError(readError ?? new Error("updated service not readable"), {
+      where: "api.update_service_read",
+      requestId,
+      serviceId,
     });
     return apiError(
       500,

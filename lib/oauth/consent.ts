@@ -1,5 +1,6 @@
 import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { centsToCredits, centsToDollarInput, CREDITS_PER_CENT, parseDollarsToCents } from "@/lib/money";
 import { authorisationResponseUrl } from "@/lib/oauth/redirect";
 import { type OAuthRequest, readOAuthRequest } from "@/lib/oauth/request";
@@ -116,6 +117,7 @@ export async function approveAgentConsent(
 
   if (error || !data) {
     console.error("[oauth] approve_oauth_grant failed", { error });
+    reportError(error, { where: "oauth.approve_oauth_grant" });
     return { ok: false, error: "Could not connect the client. Try again." };
   }
 

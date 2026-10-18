@@ -1,6 +1,7 @@
 "use server";
 
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { serverClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
@@ -55,6 +56,10 @@ export async function createAgentAction(input: {
 
   if (error || !data) {
     console.error("create_agent failed", error);
+    reportError(error ?? new Error("create_agent returned no row"), {
+      where: "dashboard.create_agent",
+      userId: user.id,
+    });
     return { ok: false, error: "Could not create the agent. Try again." };
     // return { ok: false, error: error.message };
   }

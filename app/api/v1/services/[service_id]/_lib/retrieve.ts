@@ -7,6 +7,7 @@
 // something before it goes live.
 
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/error-reporting";
 import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
 import {
   SERVICE_COLUMNS,
@@ -44,6 +45,7 @@ export async function GET(
 
   if (error) {
     console.error("[api] service read failed", { requestId, serviceId, error });
+    reportError(error, { where: "api.service_read", requestId, serviceId });
     return apiError(
       500,
       "internal_error",
