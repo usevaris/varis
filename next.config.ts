@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import { VARIS_API_HOST, VARIS_DOCS_ORIGIN } from "./lib/constants";
 
 const nextConfig: NextConfig = {
@@ -58,4 +59,20 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Sentry's build step: uploads source maps so stack traces read as source,
+// and adds the tunnel route. Without SENTRY_AUTH_TOKEN, as locally, nothing
+// is uploaded. Runtime options live in lib/error-reporting.ts.
+const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
+
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: sentryAuthToken,
+  sourcemaps: { disable: !sentryAuthToken },
+  widenClientFileUpload: true,
+  // Browser errors go to Sentry through this app, so ad blockers that block
+  // Sentry's host don't drop them. Under /api, which proxy.ts never runs on.
+  tunnelRoute: "/api/monitoring",
+  silent: !process.env.CI,
+  telemetry: false,
+});
