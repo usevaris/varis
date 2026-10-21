@@ -38,7 +38,7 @@ export function Sidebar() {
 
   return (
     <div className="h-full p-1">
-      <aside className="sticky top-0 flex h-full w-60 shrink-0 rounded-xl p-0.5 border border-fg/8 flex-col gap-3">
+      <aside className="sticky top-0 flex h-full w-60 shrink-0 p-0.5 border border-fg/8 flex-col gap-3">
         <WorkspaceHeader workspace={workspace} />
         <SidebarItems />
         <SidebarFooter
@@ -98,14 +98,14 @@ function SidebarItems() {
           <Link
             key={href}
             href={href}
+            // The selected page sits on a raised fill, and its icon takes
+            // the brand's orange: orange marks the active state, nothing else.
             className={[
-              "text-sm flex gap-2.5 items-center py-2",
-              isSelected
-                ? "border-l-4 border-blue-500 px-2 bg-blue-500/5"
-                : "px-3 hover:bg-fg/5",
+              "text-sm flex gap-2.5 items-center px-3 py-2 transition-colors duration-[80ms]",
+              isSelected ? "bg-fg/5 font-medium" : "text-fg/70 hover:bg-fg/5 hover:text-fg",
             ].join(" ")}
           >
-            <div className="text-fg/60">
+            <div className={isSelected ? "text-brand" : "text-fg/60"}>
               {icon}
             </div>
             {title}
@@ -179,8 +179,8 @@ function WorkspaceHeader({ workspace }: { workspace: Workspace | undefined }) {
   const initial = displayName.charAt(0).toUpperCase() || "?";
 
   return (
-    <div className="flex items-center gap-2.5 rounded-xl focus-within:shadow-[inset_0_0_0_1px_rgb(59_130_246_/_20%)] px-2 py-2">
-      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-fg/10 text-sm font-semibold text-fg/60">
+    <div className="flex items-center gap-2.5 border border-transparent px-2 py-2 focus-within:border-brand">
+      <div className="flex h-6 w-6 shrink-0 items-center justify-center bg-fg/10 text-sm font-medium text-fg/60">
         {initial}
       </div>
       {editing
@@ -227,7 +227,7 @@ const HELP_LINKS: { label: string; href: string; icon: React.ReactNode }[] = [
 ];
 
 const FOOTER_BUTTON =
-  "group relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-fg/55 transition-colors hover:bg-fg/5 hover:text-fg focus-visible:bg-fg/5 focus-visible:text-fg";
+  "group relative flex size-8 shrink-0 cursor-pointer items-center justify-center text-fg/55 transition-colors hover:bg-fg/5 hover:text-fg focus-visible:bg-fg/5 focus-visible:text-fg";
 
 /**
  * The foot of the sidebar: the user's avatar on the left, which opens
@@ -285,7 +285,7 @@ function Tooltip(
   return (
     <span
       aria-hidden
-      className={`pointer-events-none absolute bottom-full mb-2 whitespace-nowrap rounded-md bg-fg px-2 py-1 text-xs font-medium text-bg opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 ${align === "start" ? "left-0" : "left-1/2 -translate-x-1/2"}`}
+      className={`pointer-events-none absolute bottom-full mb-2 whitespace-nowrap bg-fg px-2 py-1 text-xs font-medium text-bg opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 ${align === "start" ? "left-0" : "left-1/2 -translate-x-1/2"}`}
     >
       {label}
     </span>
@@ -314,13 +314,13 @@ function Avatar(
         alt=""
         width={24}
         height={24}
-        className="h-6 w-6 shrink-0 rounded-full object-cover"
+        className="h-6 w-6 shrink-0 object-cover"
       />
     );
   }
 
   return (
-    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-fg/5 text-xs font-semibold text-fg">
+    <div className="flex h-8 w-8 shrink-0 items-center justify-center bg-fg/5 text-xs font-medium text-fg">
       {initial}
     </div>
   );

@@ -161,7 +161,7 @@ export function SidePanel({
         aria-hidden="true"
         onClick={onClose}
         style={{ transitionDuration: `${duration}ms` }}
-        className={`absolute inset-0 bg-black/40 transition-opacity ease-drawer ${
+        className={`absolute inset-0 bg-graphite-950/40 transition-opacity ease-lane ${
           visible ? "opacity-100" : "opacity-0"
         }`}
       />
@@ -172,12 +172,12 @@ export function SidePanel({
         aria-label={typeof title === "string" ? title : label}
         tabIndex={-1}
         style={{ transitionDuration: `${duration}ms` }}
-        // Inset by the layout's p-2 gutter and rounded like its card, so the
-        // panel reads as a second card rather than covering the frame.
-        className={`absolute inset-y-2 right-2 flex w-[calc(100%-1rem)] sm:w-[520px] flex-col overflow-hidden rounded-r-2xl border-l border-fg/8 bg-bg shadow-lg outline-none will-change-[translate] transition-[translate,opacity] ease-drawer ${
+        // Inset by the layout's p-2 gutter and bordered like its frame, so the
+        // panel reads as a second surface rather than covering the frame.
+        className={`absolute inset-y-2 right-2 flex w-[calc(100%-1rem)] sm:w-[520px] flex-col overflow-hidden border border-line bg-bg outline-none will-change-[translate] transition-[translate,opacity] ease-lane ${
           visible
             ? "translate-x-0 opacity-100"
-            // Past its own width plus the gutter and shadow, so nothing
+            // Past its own width plus the gutter, so nothing
             // peeks at the edge. Reduced motion keeps the fade, drops the slide.
             : "translate-x-[calc(100%+3rem)] motion-reduce:translate-x-0 motion-reduce:opacity-0"
         }`}
@@ -186,7 +186,7 @@ export function SidePanel({
           ? (
             <div className="flex items-start justify-between gap-4 border-b border-fg/5 px-6 py-5">
               <div className="min-w-0">
-                <h2 className="truncate text-sm font-semibold">{title}</h2>
+                <h2 className="truncate text-sm font-medium">{title}</h2>
                 {description && (
                   <div className="mt-1 text-xs text-fg/60">{description}</div>
                 )}
@@ -226,7 +226,7 @@ function CloseButton({
       title="Close panel"
       onClick={onClick}
       aria-label="Close panel"
-      className={`shrink-0 cursor-pointer rounded-full bg-bg p-1.5 text-fg/60 transition-colors hover:bg-fg/5 hover:text-fg ${
+      className={`shrink-0 cursor-pointer bg-bg p-1.5 text-fg/60 transition-colors hover:bg-fg/5 hover:text-fg ${
         className ?? ""
       }`}
     >

@@ -96,7 +96,7 @@ export function ProfilePane() {
         className="mt-16 flex flex-col max-w-md w-full items-center gap-6 sm:flex-row"
       >
         <div className="relative h-36 w-36 sm:mb-10 shrink-0">
-          <div className="flex h-36 w-36 items-center justify-center rounded-full bg-fg/5 text-3xl font-semibold text-fg/50">
+          <div className="flex h-36 w-36 items-center justify-center bg-fg/5 text-3xl font-medium text-fg/50">
             {initials}
           </div>
           {/* No storage backend for photos yet. */}
@@ -105,7 +105,7 @@ export function ProfilePane() {
             disabled
             aria-label="Change photo"
             onClick={() => avatarInputRef.current?.click()}
-            className="absolute -bottom-1 -right-1 flex h-12 w-12 items-center justify-center rounded-full border border-fg/8 bg-bg text-fg/60 disabled:cursor-not-allowed disabled:opacity-50"
+            className="absolute -bottom-1 -right-1 flex h-12 w-12 items-center justify-center border border-fg/8 bg-bg text-fg/60 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Camera size={26} />
           </button>
@@ -134,7 +134,7 @@ export function ProfilePane() {
               setSaved(false);
             }}
           />
-          {error && <p className="text-xs text-red-500">{error}</p>}
+          {error && <p className="text-xs text-danger">{error}</p>}
           <div className="mt-2 flex items-center justify-end gap-3">
             {saved && <p className="text-xs text-fg/60">Saved</p>}
             <Button type="submit" disabled={save.isPending} className="py-2!">
@@ -156,13 +156,13 @@ export function ProfilePane() {
             {signingOut ? "Signing out…" : "Sign out"}
           </Button>
         </div>
-        <div className="flex items-center justify-between gap-6 rounded-2xl bg-red-500/10 px-2 py-2 text-sm text-fg/80">
+        <div className="flex items-center justify-between gap-6 bg-danger/10 px-2 py-2 text-sm text-fg/80">
           <p className="pl-2">Delete your account</p>
           <Button
             variant="ghost"
             onClick={handleDelete}
             disabled={deleting}
-            className="py-1! text-red-500 hover:bg-red-500/10"
+            className="py-1! text-danger hover:bg-danger/10"
           >
             {deleting ? "Deleting…" : "Delete"}
           </Button>

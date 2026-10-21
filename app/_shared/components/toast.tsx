@@ -13,9 +13,9 @@ const ICONS: Record<ToastState, typeof CheckCircle2> = {
 };
 
 const ICON_STYLES: Record<ToastState, string> = {
-  error: "text-red-500",
-  success: "text-emerald-500",
-  info: "text-blue-500",
+  error: "text-danger",
+  success: "text-success",
+  info: "text-info",
   neutral: "text-fg/60",
 };
 
@@ -40,7 +40,8 @@ export function Toaster() {
       theme="system"
       toastOptions={{
         classNames: {
-          toast: "!bg-bg !text-fg !border !border-fg/10 !shadow-lg !rounded-2xl",
+          // Sonner rounds toasts with its own CSS; the brand's corners are square.
+          toast: "!rounded-none !bg-bg !text-fg !border !border-fg/10",
           description: "!text-fg/60",
         },
       }}

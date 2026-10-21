@@ -1,6 +1,5 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
 import {
   type Device,
   useDevices,
@@ -9,6 +8,7 @@ import {
 import { Button } from "../button";
 import { DataTable, type DataTableColumn } from "../data-table";
 import { PaneHeading } from "./pane-heading";
+import { Loader } from "@/app/_shared/components/loader";
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleDateString(undefined, {
@@ -60,9 +60,9 @@ export function DevicesPane() {
             variant="ghost"
             onClick={() => revoke.mutate(device.id)}
             disabled={revoking}
-            className="py-0.5! px-2! text-red-500 hover:bg-red-500/10"
+            className="py-0.5! px-2! text-danger hover:bg-danger/10"
           >
-            {revoking && <Loader2 className="h-4 w-4 animate-spin" />}
+            {revoking && <Loader className="size-4" />}
             Revoke
           </Button>
         );
@@ -82,7 +82,7 @@ export function DevicesPane() {
           ? <p className="text-sm text-fg/60">Loading…</p>
           : isError
           ? (
-            <p className="text-sm text-red-500">
+            <p className="text-sm text-danger">
               Couldn&apos;t load your devices. Close and reopen settings to try
               again.
             </p>
@@ -94,7 +94,7 @@ export function DevicesPane() {
               rowKey={(device) => device.id}
               divider={false}
               emptyState={
-                <p className="rounded-2xl bg-fg/5 px-4 py-6 text-center text-sm text-fg/60">
+                <p className="bg-fg/5 px-4 py-6 text-center text-sm text-fg/60">
                   No machines are signed in. Run varis login in a terminal to
                   sign one in.
                 </p>
@@ -102,7 +102,7 @@ export function DevicesPane() {
             />
           )}
         {revoke.isError && (
-          <p className="mt-3 text-xs text-red-500">{revoke.error.message}</p>
+          <p className="mt-3 text-xs text-danger">{revoke.error.message}</p>
         )}
       </div>
     </div>

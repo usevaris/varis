@@ -37,7 +37,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
 
   return (
     <Modal open={open} onClose={onClose} size="lg">
-      <div className="flex h-full w-full overflow-hidden rounded-3xl spectrum-border bg-bg shadow-xl">
+      <div className="flex h-full w-full overflow-hidden border border-line bg-bg">
         <nav
           aria-label="Settings"
           className="flex w-48 shrink-0 flex-col gap-1 border-r border-fg/8 bg-fg/2 p-3"
@@ -51,7 +51,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
               type="button"
               onClick={() => setSection(id)}
               aria-current={section === id ? "page" : undefined}
-              className={`flex items-center gap-2 rounded-full px-3 py-2 text-left text-sm transition-colors ${
+              className={`flex items-center gap-2 px-3 py-2 text-left text-sm transition-colors ${
                 section === id
                   ? "bg-fg/8 font-medium text-fg"
                   : "text-fg/70 hover:bg-fg/5"
@@ -68,7 +68,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close settings"
-            className="absolute right-4 top-4 rounded-full p-2 hover:bg-fg/5"
+            className="absolute right-4 top-4 p-2 hover:bg-fg/5"
           >
             <X className="h-5 w-5" />
           </button>

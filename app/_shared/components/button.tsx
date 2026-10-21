@@ -3,24 +3,22 @@
 import Link from "next/link";
 import type { ButtonHTMLAttributes, MouseEventHandler, ReactNode } from "react";
 
-export type ButtonVariant =
-  | "primary"
-  | "secondary"
-  | "ghost"
-  | "accent"
-  | "danger";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
+// Square, per the brand. Every variant carries a 1px border, transparent
+// where it shouldn't show, so they all sit at the same height side by side.
 const BASE_STYLES =
-  "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 border px-5 py-2.5 text-sm font-medium transition-colors duration-[80ms] cursor-pointer whitespace-nowrap disabled:pointer-events-none disabled:opacity-50";
 
 const VARIANT_STYLES: Record<ButtonVariant, string> = {
-  primary: "bg-fg text-bg hover:opacity-90",
-  secondary: "border border-fg/8 text-fg hover:bg-fg/5",
-  ghost: "text-fg hover:bg-fg/5",
-  /** The one action a screen exists for, such as Pay. */
-  accent: "bg-blue-500 text-white hover:bg-blue-600",
+  /** The one action a screen exists for, such as Publish or Pay. Text on
+   * orange is always graphite, never white. */
+  primary:
+    "border-transparent bg-brand text-on-brand hover:bg-brand-hover",
+  secondary: "border-line-strong bg-bg text-fg hover:bg-fg/5",
+  ghost: "border-transparent text-fg hover:bg-fg/5",
   /** Confirms something that can't be undone, such as removing a card. */
-  danger: "bg-red-600 text-white hover:bg-red-700",
+  danger: "border-transparent bg-danger text-white hover:bg-danger/90",
 };
 
 export interface ButtonProps

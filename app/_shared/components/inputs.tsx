@@ -18,10 +18,12 @@ export type TextFieldType =
   | "url"
   | "search";
 
+// Square, with the strong border the brand gives inputs. Focus turns the
+// border orange in place of the global focus ring.
 const FIELD_STYLES =
-  "w-full rounded-full border border-fg/8 bg-transparent px-5 py-2.5 text-sm text-fg outline-none placeholder:text-fg/40 focus:ring-1 focus:ring-blue-500/50 disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full border border-line-strong bg-bg px-3 py-2.5 text-sm text-fg outline-none placeholder:text-fg/40 focus:border-brand disabled:cursor-not-allowed disabled:opacity-50";
 
-const ERROR_FIELD_STYLES = "border-red-500 focus:border-red-500";
+const ERROR_FIELD_STYLES = "border-danger focus:border-danger";
 
 // --- Number constraint ---
 
@@ -103,9 +105,9 @@ function FieldLabel({
   required?: boolean;
 }) {
   return (
-    <label htmlFor={id} className="text-sm font-medium text-fg/70 ml-2">
+    <label htmlFor={id} className="text-sm font-medium text-fg">
       {label}
-      {required && <span className="text-red-500">*</span>}
+      {required && <span className="text-danger">*</span>}
     </label>
   );
 }
@@ -119,7 +121,7 @@ function FieldMessage({
 }) {
   if (!error && !helperText) return null;
   return (
-    <p className={`ml-3 text-xs ${error ? "text-red-500" : "text-fg/60"}`}>
+    <p className={`text-xs ${error ? "text-danger" : "text-fg/60"}`}>
       {error ?? helperText}
     </p>
   );

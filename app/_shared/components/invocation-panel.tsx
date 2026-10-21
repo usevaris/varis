@@ -202,7 +202,7 @@ export function InvocationPanel({
 
   let body: ReactNode;
   if (isError) {
-    body = <p className="text-sm text-red-600">Could not load this request.</p>;
+    body = <p className="text-sm text-danger">Could not load this request.</p>;
   } else if (isPending || !data) {
     body = <DetailsSkeleton />;
   } else {

@@ -1,8 +1,9 @@
 "use client";
 
-import { Loader2, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { Modal } from "./modal";
 import { Button } from "./button";
+import { Loader } from "@/app/_shared/components/loader";
 
 export interface ConfirmModalProps {
   open: boolean;
@@ -30,19 +31,19 @@ export function ConfirmModal({
 }: ConfirmModalProps) {
   return (
     <Modal open={open} onClose={onClose}>
-      <div className="w-full shrink-0 rounded-3xl spectrum-border bg-bg p-5 shadow-xl">
+      <div className="w-full shrink-0 border border-line bg-bg p-5">
         <div className="flex items-start gap-3">
           <div
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+            className={`flex h-9 w-9 shrink-0 items-center justify-center ${
               tone === "danger"
-                ? "bg-red-500/10 text-red-600"
+                ? "bg-danger/10 text-danger"
                 : "bg-fg/8 text-fg/70"
             }`}
           >
             <TriangleAlert size={18} />
           </div>
           <div className="min-w-0">
-            <h2 className="text-base font-semibold">{title}</h2>
+            <h2 className="text-base font-medium">{title}</h2>
             <p className="mt-2 text-sm text-fg/70">{description}</p>
           </div>
         </div>
@@ -54,9 +55,9 @@ export function ConfirmModal({
           <Button
             onClick={onConfirm}
             disabled={isLoading}
-            className={tone === "danger" ? "!bg-red-600 text-white" : ""}
+            variant={tone === "danger" ? "danger" : "primary"}
           >
-            {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+            {isLoading && <Loader className="size-4" />}
             {confirmLabel}
           </Button>
         </div>

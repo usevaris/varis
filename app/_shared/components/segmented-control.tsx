@@ -41,7 +41,7 @@ export function SegmentedControl<T extends string>({
 
   return (
     <div
-      className={`inline-flex shrink-0 rounded-full bg-fg/8 p-0.5 ${
+      className={`inline-flex shrink-0 bg-fg/8 p-0.5 ${
         className ?? ""
       }`}
     >
@@ -53,7 +53,7 @@ export function SegmentedControl<T extends string>({
       <div className="relative inline-grid auto-cols-fr grid-flow-col">
         <div
           aria-hidden
-          className="absolute inset-y-0 rounded-full bg-bg shadow-sm transition-transform duration-200 ease-out"
+          className="absolute inset-y-0 bg-bg transition-transform duration-200 ease-lane"
           style={{
             width: `${100 / options.length}%`,
             transform: `translateX(${selectedIndex * 100}%)`,
@@ -65,7 +65,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             aria-pressed={option.value === value}
             onClick={() => onChange(option.value)}
-            className={`relative z-10 flex gap-2 items-center justify-center whitespace-nowrap rounded-full font-medium transition-colors ${
+            className={`relative z-10 flex gap-2 items-center justify-center whitespace-nowrap font-medium transition-colors ${
               SIZE_STYLES[size].base
             } ${
               option.icon ? SIZE_STYLES[size].icon : SIZE_STYLES[size].text

@@ -3,7 +3,9 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-const TRANSITION_MS = 200;
+// The brand's base duration for dialogs, on its lane curve: a decided
+// start and a long settle, with no overshoot.
+const TRANSITION_MS = 240;
 
 export interface ModalProps {
   open: boolean;
@@ -78,18 +80,17 @@ export function Modal({ open, onClose, children, size = "sm" }: ModalProps) {
       <div
         aria-hidden="true"
         onClick={onClose}
-        className={`absolute inset-0 bg-black/60 h-full w-full transition-opacity duration-200 ${
+        className={`absolute inset-0 bg-graphite-950/60 h-full w-full transition-opacity duration-240 ease-lane ${
           visible ? "opacity-100" : "opacity-0"
         }`}
       />
       <div
         role="dialog"
         aria-modal="true"
-        className={`relative transition-all duration-200 ${SIZE_STYLES[size]} ${
-          visible ? "scale-100 opacity-100" : "scale-95 opacity-0"
+        className={`relative transition-[translate,opacity] duration-240 ease-lane ${SIZE_STYLES[size]} ${
+          visible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
         }`}
       >
-        <div aria-hidden="true" className="modal-aurora" />
         {children}
       </div>
     </div>,

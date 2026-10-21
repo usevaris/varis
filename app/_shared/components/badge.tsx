@@ -1,16 +1,17 @@
 import type { ReactNode } from "react";
 
-// A small status pill. InvocationStatusCell covers invocation status with a
-// coloured dot; this is the general form, for enums that need a tone and,
-// where the label alone could mislead, a tooltip.
+// A status chip, as the brand draws one: a fill tinted to 12%, a square dot,
+// and a 45° chamfer on one corner. InvocationStatusCell covers invocation
+// status with a dot alone; this is the general form, for enums that need a
+// tone and, where the label alone could mislead, a tooltip.
 
 export type BadgeTone = "neutral" | "positive" | "warning" | "critical";
 
 const TONE_STYLES: Record<BadgeTone, string> = {
   neutral: "bg-fg/8 text-fg/70",
-  positive: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
-  warning: "bg-amber-500/12 text-amber-700 dark:text-amber-500",
-  critical: "bg-red-500/12 text-red-700 dark:text-red-400",
+  positive: "bg-success/12 text-success",
+  warning: "bg-warning/12 text-warning",
+  critical: "bg-danger/12 text-danger",
 };
 
 export function Badge({
@@ -26,10 +27,11 @@ export function Badge({
   return (
     <span
       title={title}
-      className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${
+      className={`chamfer inline-flex items-center gap-1.5 whitespace-nowrap py-1 pr-3 pl-2 text-xs font-medium ${
         TONE_STYLES[tone]
       } ${title ? "cursor-help" : ""}`}
     >
+      <span aria-hidden className="size-1.5 shrink-0 bg-current" />
       {children}
     </span>
   );

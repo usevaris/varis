@@ -34,9 +34,9 @@ export function TopUpAmountPicker({
               onClick={() => onChoose(option)}
               disabled={disabled}
               aria-pressed={selected}
-              className={`rounded-full px-3 py-2.5 text-sm tabular-nums transition-colors cursor-pointer disabled:opacity-50 ${
+              className={`px-3 py-2.5 text-sm tabular-nums transition-colors cursor-pointer disabled:opacity-50 ${
                 selected
-                  ? "spectrum-border bg-fg/10 font-medium [--spectrum-width:1.5px]"
+                  ? "border border-brand bg-brand/8 font-medium"
                   : "border border-fg/8 text-fg/80 hover:bg-fg/5"
               }`}
             >
@@ -51,7 +51,7 @@ export function TopUpAmountPicker({
       {choice === "custom" && (
         <label className="mt-8 flex flex-col items-center gap-2">
           <span
-            className={`flex items-baseline justify-center text-5xl font-semibold tracking-tight tabular-nums ${
+            className={`flex items-baseline justify-center text-5xl font-medium tracking-tight tabular-nums ${
               custom ? "text-fg" : "text-fg/25"
             }`}
           >
@@ -71,7 +71,7 @@ export function TopUpAmountPicker({
           </span>
           <span className="text-sm mt-2 text-fg/50">Amount ($10 - 2k)</span>
           {amountError && (
-            <span className="text-sm text-red-600">{amountError}</span>
+            <span className="text-sm text-danger">{amountError}</span>
           )}
         </label>
       )}

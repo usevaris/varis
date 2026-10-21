@@ -34,7 +34,7 @@ export function CopyableText({ value }: { value: string }) {
     <span className="relative block max-w-full">
       <span
         aria-hidden={!copied}
-        className={`pointer-events-none absolute bottom-full left-0 mb-1 whitespace-nowrap rounded-md bg-fg px-1.5 py-0.5 text-[11px] font-medium text-bg transition-all duration-200 ${
+        className={`pointer-events-none absolute bottom-full left-0 mb-1 whitespace-nowrap bg-fg px-1.5 py-0.5 text-[11px] font-medium text-bg transition-all duration-200 ${
           copied ? "translate-y-0 opacity-100" : "translate-y-0.5 opacity-0"
         }`}
       >

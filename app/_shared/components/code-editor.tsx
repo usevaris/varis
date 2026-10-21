@@ -29,7 +29,7 @@ const editorTheme = EditorView.theme({
   },
   // On the scroller, so the line numbers share the code's face.
   ".cm-scroller": {
-    fontFamily: "var(--font-mono), monospace",
+    fontFamily: "var(--font-jetbrains-mono), monospace",
   },
   ".cm-content": {
     caretColor: "var(--fg)",
