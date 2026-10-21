@@ -8,23 +8,31 @@
 
 export const WAITLIST_FROM = "Guxtin from Varis <gxtn@m.usevaris.com>";
 
-/** The page's colour tokens, from app/globals.css (light theme). */
+/** The brand's light colours (.brand/03-tokens), as app/globals.css names them. */
 const C = {
-  bg: "#ffffff",
-  fg: "#171717",
-  muted: "#5c5c5c", // fg at about 65%
-  faint: "#8a8a8a", // fg at about 45%
-  line: "#eaeaea",
-  lineSoft: "#f3f3f3",
-  mark: "#dadada", // line-strong
-  accent: "#2563eb",
-  codeBg: "#fafafa",
+  bg: "#ffffff", // surface
+  fg: "#15140f", // graphite
+  muted: "#6a6862", // stone, text-muted
+  faint: "#86837c", // graphite-400
+  quiet: "#a8a59e", // graphite-300
+  line: "#e4e3df", // fog, border
+  lineSoft: "#f2f2f0", // off-white
+  mark: "#cbc9c3", // border-strong
+  accent: "#ff5b14", // signal orange, for graphics only
+  link: "#b23807", // orange-700, eyebrows and links on light
+  codeBg: "#f2f2f0",
 };
 
+// The horizontal lockup, as an image: email clients drop SVG, and the
+// wordmark is never retyped. 28px tall keeps it over the brand's 96px
+// minimum width. Served from public/brand.
+const LOCKUP_URL = "https://usevaris.com/brand/varis-lockup-colour.png";
+const MARK_URL = "https://usevaris.com/brand/email-mark.png";
+
 const SANS =
-  "'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif";
+  "'Geologica', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif";
 const MONO =
-  "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Courier New', monospace";
+  "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Courier New', monospace";
 
 /** Mirrors SELLABLE on the marketing page. */
 const SELLABLE = [
@@ -51,10 +59,10 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/** The small uppercase monospaced label that names a section. */
+/** The eyebrow that names a section: uppercase, orange 700. */
 function kicker(text: string, index?: string): string {
-  return `<p style="margin:0;font-family:${MONO};font-size:11px;line-height:16px;letter-spacing:0.18em;text-transform:uppercase;color:${C.faint};">${
-    index ? `<span style="color:#b3b3b3;">${index}</span>&nbsp;&nbsp;` : ""
+  return `<p style="margin:0;font-family:${SANS};font-size:12px;line-height:14px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;color:${C.link};">${
+    index ? `<span style="color:${C.quiet};">${index}</span>&nbsp;&nbsp;` : ""
   }${text}</p>`;
 }
 
@@ -82,8 +90,8 @@ function section(content: string, padding = "40px 36px"): string {
 /** Surveyor's marks on the frame's corners, as the page draws them. */
 function markRow(): string {
   return `<tr><td style="padding:0 0 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-    <td align="left" style="font-family:${MONO};font-size:12px;line-height:12px;color:${C.mark};padding:6px 8px 0;">+</td>
-    <td align="right" style="font-family:${MONO};font-size:12px;line-height:12px;color:${C.mark};padding:6px 8px 0;">+</td>
+    <td align="left" style="font-family:${SANS};font-size:12px;line-height:12px;color:${C.mark};padding:6px 8px 0;">+</td>
+    <td align="right" style="font-family:${SANS};font-size:12px;line-height:12px;color:${C.mark};padding:6px 8px 0;">+</td>
   </tr></table></td></tr>`;
 }
 
@@ -113,7 +121,7 @@ export function waitlistAcknowledgement(email: string): {
 <meta name="color-scheme" content="light">
 <meta name="supported-color-schemes" content="light">
 <title>You're on the Varis waitlist</title>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
 <body style="margin:0;padding:0;background:${C.bg};-webkit-text-size-adjust:100%;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">You're on the list. We'll write again when the doors open.</div>
@@ -124,8 +132,8 @@ export function waitlistAcknowledgement(email: string): {
 
   ${section(
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-      <td align="left" style="font-family:${SANS};font-size:18px;line-height:22px;font-weight:600;letter-spacing:-0.02em;color:${C.fg};">varis</td>
-      <td align="right"><span style="display:inline-block;border:1px solid ${C.line};padding:7px 12px;font-family:${MONO};font-size:10px;line-height:12px;letter-spacing:0.12em;text-transform:uppercase;color:${C.faint};">Waitlist</span></td>
+      <td align="left"><img src="${LOCKUP_URL}" width="102" height="28" alt="Varis" style="display:block;border:0;"></td>
+      <td align="right"><span style="display:inline-block;border:1px solid ${C.line};padding:7px 12px;font-family:${SANS};font-size:10px;line-height:12px;letter-spacing:0.06em;text-transform:uppercase;color:${C.faint};">Waitlist</span></td>
     </tr></table>`,
     "16px 24px",
   )}
@@ -133,7 +141,7 @@ export function waitlistAcknowledgement(email: string): {
   ${markRow()}
 
   ${section(
-    `<span style="display:inline-block;border:1px solid ${C.line};padding:6px 12px;font-family:${MONO};font-size:11px;line-height:14px;letter-spacing:0.12em;text-transform:uppercase;color:${C.faint};"><span style="color:${C.accent};">&#9679;</span>&nbsp;&nbsp;You&rsquo;re on the list</span>
+    `<span style="display:inline-block;border:1px solid ${C.line};padding:6px 12px;font-family:${SANS};font-size:11px;line-height:14px;letter-spacing:0.06em;text-transform:uppercase;color:${C.faint};"><span style="color:${C.accent};">&#9679;</span>&nbsp;&nbsp;You&rsquo;re on the list</span>
      <h1 style="margin:28px 0 0;font-family:${SANS};font-size:40px;line-height:40px;font-weight:500;letter-spacing:-0.035em;color:${C.fg};">Your next customer isn&rsquo;t a person.</h1>
      <p style="margin:24px 0 0;max-width:440px;font-family:${SANS};font-size:15px;line-height:24px;color:${C.muted};">Thanks for joining the Varis waitlist. Varis is a marketplace where autonomous agents find the services they need to get work done. When the doors open, you&rsquo;ll list something you already run, set a price, and get paid by the call.</p>
      <p style="margin:16px 0 0;max-width:440px;font-family:${SANS};font-size:15px;line-height:24px;color:${C.muted};">We&rsquo;ll write once more, on launch day. Nothing in between.</p>`,
@@ -146,8 +154,8 @@ export function waitlistAcknowledgement(email: string): {
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid ${C.line};background:${C.codeBg};">
       <tr><td style="padding:10px 16px;border-bottom:1px solid ${C.line};">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-          <td style="font-family:${MONO};font-size:11px;line-height:14px;letter-spacing:0.12em;text-transform:uppercase;color:${C.faint};">varis cli</td>
-          <td align="right" style="font-family:${MONO};font-size:11px;line-height:14px;letter-spacing:0.12em;text-transform:uppercase;color:#b3b3b3;">In progress</td>
+          <td style="font-family:${SANS};font-size:11px;line-height:14px;letter-spacing:0.06em;text-transform:uppercase;color:${C.faint};">varis cli</td>
+          <td align="right" style="font-family:${SANS};font-size:11px;line-height:14px;letter-spacing:0.06em;text-transform:uppercase;color:${C.quiet};">In progress</td>
         </tr></table>
       </td></tr>
       <tr><td style="padding:18px 16px;font-family:${MONO};font-size:13px;line-height:21px;color:${C.fg};white-space:pre;">${code}</td></tr>
@@ -170,8 +178,8 @@ export function waitlistAcknowledgement(email: string): {
 
   ${section(
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-      <td align="left" style="font-family:${MONO};font-size:11px;line-height:16px;letter-spacing:0.12em;text-transform:uppercase;color:${C.faint};"><span style="font-family:${SANS};font-size:14px;font-weight:600;letter-spacing:-0.02em;text-transform:none;color:${C.fg};">varis</span>&nbsp;&nbsp;Sell to agents, everywhere</td>
-      <td align="right" style="font-family:${MONO};font-size:11px;line-height:16px;letter-spacing:0.12em;text-transform:uppercase;color:${C.faint};">&copy; ${year} Varis</td>
+      <td align="left" style="font-family:${SANS};font-size:11px;line-height:16px;letter-spacing:0.06em;text-transform:uppercase;color:${C.faint};"><img src="${MARK_URL}" width="16" height="16" alt="Varis" style="display:inline-block;border:0;vertical-align:-3px;">&nbsp;&nbsp;Sell to agents, everywhere</td>
+      <td align="right" style="font-family:${SANS};font-size:11px;line-height:16px;letter-spacing:0.06em;text-transform:uppercase;color:${C.faint};">&copy; ${year} Varis</td>
     </tr></table>
     <p style="margin:20px 0 0;font-family:${SANS};font-size:12px;line-height:18px;color:${C.faint};">You&rsquo;re receiving this because ${safeEmail} joined the waitlist at <a href="https://usevaris.com" style="color:${C.faint};">usevaris.com</a>. If that wasn&rsquo;t you, ignore this email and you won&rsquo;t hear from us again.</p>`,
     "24px 36px",
