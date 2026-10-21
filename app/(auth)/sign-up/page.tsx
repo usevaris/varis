@@ -37,7 +37,7 @@ export default function SignUp() {
 
   return (
     <div className="w-full max-w-sm">
-      <h1 className="text-2xl font-semibold text-center text-fg">
+      <h1 className="text-2xl font-medium text-center text-fg">
         Create an account
       </h1>
       <div className="mt-8">
@@ -78,7 +78,7 @@ export default function SignUp() {
           error={error.password}
         />
         {error.form && (
-          <p className="text-xs text-red-500 text-center">{error.form}</p>
+          <p className="text-xs text-danger text-center">{error.form}</p>
         )}
 
         <Button className="mt-4" type="submit" disabled={loading}>

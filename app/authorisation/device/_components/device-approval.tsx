@@ -54,7 +54,7 @@ export function DeviceApproval(
           This lets the machine below publish services as you.
         </p>
 
-        <div className="mt-8 flex flex-col gap-4 rounded-3xl border border-fg/8 p-5">
+        <div className="mt-8 flex flex-col gap-4 border border-fg/8 p-5">
           <div className="flex items-center gap-3">
             <Terminal className="h-5 w-5 shrink-0 text-fg/60" />
             <div className="min-w-0">
@@ -66,7 +66,7 @@ export function DeviceApproval(
               </p>
             </div>
           </div>
-          <div className="flex items-center justify-between rounded-2xl bg-fg/5 px-4 py-3">
+          <div className="flex items-center justify-between bg-fg/5 px-4 py-3">
             <span className="text-xs text-fg/60">Code</span>
             <span className="font-mono text-sm tracking-widest text-fg">
               {formatUserCode(result.userCode)}
@@ -74,7 +74,7 @@ export function DeviceApproval(
           </div>
         </div>
 
-        <p className="mt-4 flex gap-2 px-2 text-xs text-amber-600">
+        <p className="mt-4 flex gap-2 px-2 text-xs text-warning">
           <TriangleAlert className="h-4 w-4 shrink-0" />
           Approve only if you just ran varis login and your terminal shows this
           code. Never approve a code someone sent you.
@@ -104,7 +104,7 @@ export function DeviceApproval(
   if (result?.state === "approved") {
     return (
       <Outcome
-        icon={<CircleCheck className="h-8 w-8 text-emerald-600" />}
+        icon={<CircleCheck className="h-8 w-8 text-success" />}
         title="CLI sign-in approved"
         body="Return to your terminal. It finishes signing in within a few seconds."
       />
@@ -114,7 +114,7 @@ export function DeviceApproval(
   if (result?.state === "denied") {
     return (
       <Outcome
-        icon={<CircleX className="h-8 w-8 text-red-600" />}
+        icon={<CircleX className="h-8 w-8 text-danger" />}
         title="CLI sign-in denied"
         body="The machine that asked is not signed in. If that was you, run varis login again."
       />
@@ -134,7 +134,7 @@ export function DeviceApproval(
   if (result?.state === "signed_out") {
     return (
       <Outcome
-        icon={<TriangleAlert className="h-8 w-8 text-amber-600" />}
+        icon={<TriangleAlert className="h-8 w-8 text-warning" />}
         title="Your session ended"
         body="Sign in again, then reopen the link from your terminal."
       />

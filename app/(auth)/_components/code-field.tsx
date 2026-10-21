@@ -97,8 +97,8 @@ export function CodeField(
           autoComplete={index === 0 ? "one-time-code" : "off"}
           disabled={disabled}
           aria-invalid={invalid}
-          className={`h-12 w-11 rounded-xl border bg-transparent text-center text-lg font-medium text-fg outline-none focus:ring-1 focus:ring-blue-500/50 disabled:cursor-not-allowed disabled:opacity-50 ${
-            invalid ? "border-red-500" : "border-fg/8"
+          className={`h-12 w-11 border bg-transparent text-center text-lg font-medium text-fg outline-none focus:border-brand disabled:cursor-not-allowed disabled:opacity-50 ${
+            invalid ? "border-danger" : "border-line-strong"
           }`}
         />
       ))}

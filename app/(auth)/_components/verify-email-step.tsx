@@ -24,7 +24,7 @@ export function VerifyEmailStep(
 
   return (
     <div className="w-full max-w-sm">
-      <h1 className="text-2xl font-semibold text-center text-fg">
+      <h1 className="text-2xl font-medium text-center text-fg">
         Check your email
       </h1>
       <p className="mt-3 text-sm text-center text-fg/60">
@@ -40,7 +40,7 @@ export function VerifyEmailStep(
           disabled={verifying}
           invalid={error !== null}
         />
-        {error && <p className="text-xs text-red-500 text-center">{error}</p>}
+        {error && <p className="text-xs text-danger text-center">{error}</p>}
         {notice && <p className="text-xs text-fg/60 text-center">{notice}</p>}
         <Button
           className="mt-4"

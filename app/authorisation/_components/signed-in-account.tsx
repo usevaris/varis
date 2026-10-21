@@ -40,13 +40,13 @@ export async function SignedInAccount() {
           <img
             src={profile.photo}
             alt=""
-            className="h-8 w-8 shrink-0 rounded-full object-cover"
+            className="h-8 w-8 shrink-0 object-cover"
           />
         )
         : (
           <div
             title={email}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-fg/5 text-xs font-semibold text-fg"
+            className="flex h-8 w-8 shrink-0 items-center justify-center bg-fg/5 text-xs font-medium text-fg"
           >
             {initial}
           </div>

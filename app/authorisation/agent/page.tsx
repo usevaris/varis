@@ -44,7 +44,7 @@ export default async function AgentAuthorisationPage(
   if (consent.state === "no_owner") {
     return (
       <Notice
-        icon={<TriangleAlert className="h-8 w-8 text-amber-600" />}
+        icon={<TriangleAlert className="h-8 w-8 text-warning" />}
         title="No workspace to connect"
         body="Your account isn't a member of any workspace."
       />
@@ -68,7 +68,7 @@ export default async function AgentAuthorisationPage(
 function StartAgain() {
   return (
     <Notice
-      icon={<TriangleAlert className="h-8 w-8 text-amber-600" />}
+      icon={<TriangleAlert className="h-8 w-8 text-warning" />}
       title="Start again from your client"
       body="This link is incomplete or has been changed. Connect Varis again from your AI client."
     />

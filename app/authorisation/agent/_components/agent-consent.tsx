@@ -1,9 +1,10 @@
 "use client";
 
+import { TriangleAlert } from "lucide-react";
 import { useState, useTransition } from "react";
-import { Loader2, TriangleAlert } from "lucide-react";
 import { Button } from "@/app/_shared/components/button";
 import { approveAgentAction, denyAgentAction } from "../actions";
+import { Loader } from "@/app/_shared/components/loader";
 
 /**
  * Limit presets, in the dollar strings the fields hold. Most people pick one
@@ -137,17 +138,17 @@ export function AgentConsent(
       )}
 
       {warnNoLimits && (
-        <p className="mt-6 flex gap-2 text-xs text-amber-600">
+        <p className="mt-6 flex gap-2 text-xs text-warning">
           <TriangleAlert className="h-4 w-4 shrink-0" />
           With no limits, {clientName} can spend the entire balance on one
           call.
         </p>
       )}
-      {error && <p className="mt-6 text-sm text-center text-red-600">{error}</p>}
+      {error && <p className="mt-6 text-sm text-center text-danger">{error}</p>}
 
       <div className="mt-10 flex flex-col gap-2">
         <Button disabled={isPending} onClick={approve}>
-          {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+          {isPending && <Loader className="size-4" />}
           {warnNoLimits ? "Approve with no limits" : "Approve"}
         </Button>
         <Button
@@ -166,7 +167,7 @@ export function AgentConsent(
         </p>
         {existing && <p>Approving replaces this client&apos;s last connection.</p>}
         {loopbackOnly && (
-          <p className="text-amber-600/80">
+          <p className="text-warning/80">
             This client runs on your computer. Approve only if you just started
             this connection.
           </p>
@@ -192,9 +193,9 @@ function Option(
       role="radio"
       aria-checked={selected}
       onClick={onSelect}
-      className={`flex items-center justify-between rounded-full px-5 py-3 text-left transition-colors cursor-pointer ${
+      className={`flex items-center justify-between px-5 py-3 text-left transition-colors cursor-pointer ${
         selected
-          ? "spectrum-border bg-blue-500/5"
+          ? "border border-brand bg-brand/8"
           : "border-fg/8 border hover:border-fg/20"
       }`}
     >
@@ -232,8 +233,8 @@ function DollarField(
   },
 ) {
   return (
-    <label className="flex flex-col items-center gap-1 rounded-3xl border border-fg/8 px-3 py-5 focus-within:border-blue-500/50">
-      <span className="flex items-baseline text-3xl font-semibold tracking-tight tabular-nums">
+    <label className="flex flex-col items-center gap-1 border border-fg/8 px-3 py-5 focus-within:border-brand">
+      <span className="flex items-baseline text-3xl font-medium tracking-tight tabular-nums">
         <span className="text-fg/25">$</span>
         <input
           value={value}

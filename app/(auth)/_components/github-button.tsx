@@ -47,7 +47,7 @@ export function GitHubButton() {
         {loading ? "Opening GitHub…" : "Continue with GitHub"}
       </Button>
       {error
-        ? <p className="text-xs text-red-500 text-center">{error}</p>
+        ? <p className="text-xs text-danger text-center">{error}</p>
         : (
           <Suspense fallback={null}>
             <CallbackError />
@@ -61,7 +61,7 @@ export function GitHubButton() {
 function CallbackError() {
   if (useSearchParams().get("error") !== "github") return null;
   return (
-    <p className="text-xs text-red-500 text-center">
+    <p className="text-xs text-danger text-center">
       GitHub sign-in didn&apos;t finish. Try again.
     </p>
   );
