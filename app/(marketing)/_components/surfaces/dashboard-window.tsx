@@ -36,7 +36,7 @@ export function DashboardWindow({ className = "" }: { className?: string }) {
       className={className}
     >
       <div className="h-full p-2 text-[14px]">
-        <div className="flex h-full rounded-2xl bg-bg/75 shadow-lg">
+        <div className="flex h-full bg-bg/75 shadow-lg">
           <Sidebar />
           <main className="min-w-0 flex-1 px-6">
             <h1 className="pt-3 pb-1 text-lg font-semibold">Dashboard</h1>
@@ -48,7 +48,7 @@ export function DashboardWindow({ className = "" }: { className?: string }) {
                   hint="Spendable now"
                   emphasis
                   action={
-                    <span className="-mt-1 -mr-1 inline-flex items-center gap-1.5 rounded-full border border-[hsl(var(--hue-violet)/0.45)] bg-fg/[0.02] py-1.5 pr-3 pl-2.5 text-xs font-medium">
+                    <span className="-mt-1 -mr-1 inline-flex items-center gap-1.5 border border-[hsl(var(--hue-violet)/0.45)] bg-fg/[0.02] py-1.5 pr-3 pl-2.5 text-xs font-medium">
                       <Plus className="size-3.5" />
                       Top up
                     </span>
@@ -60,7 +60,7 @@ export function DashboardWindow({ className = "" }: { className?: string }) {
                   hint="Paid out monthly"
                   emphasis
                   action={
-                    <span className="rounded-full bg-emerald-500/12 px-2 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                    <span className="bg-emerald-500/12 px-2 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                       Verified
                     </span>
                   }
@@ -79,10 +79,10 @@ export function DashboardWindow({ className = "" }: { className?: string }) {
 
               <section className="flex flex-col gap-3">
                 <h2 className="text-sm font-semibold">Recent activity</h2>
-                <div className="divide-y divide-fg/5 overflow-hidden rounded-2xl border border-fg/8">
+                <div className="divide-y divide-fg/5 overflow-hidden border border-fg/8">
                   {ACTIVITY.map((row) => (
                     <div key={row.time} className="flex items-center gap-2 px-4 py-3">
-                      <span className="size-2 rounded-full bg-emerald-500" />
+                      <span className="size-2 bg-emerald-500" />
                       <p className="min-w-0 flex-1 text-sm">
                         <span>{row.label}</span>
                         <span className="ml-3 text-fg/60">{row.time}</span>
@@ -103,9 +103,9 @@ export function DashboardWindow({ className = "" }: { className?: string }) {
 function Sidebar() {
   return (
     <div className="h-full p-1">
-      <aside className="window-sidebar flex h-full w-60 shrink-0 flex-col gap-3 rounded-xl border border-fg/8 p-0.5">
+      <aside className="window-sidebar flex h-full w-60 shrink-0 flex-col gap-3 border border-fg/8 p-0.5">
         <div className="flex items-center gap-2.5 px-2 py-2">
-          <span className="flex size-6 items-center justify-center rounded-lg bg-fg/10 text-sm font-semibold text-fg/60">
+          <span className="flex size-6 items-center justify-center bg-fg/10 text-sm font-semibold text-fg/60">
             S
           </span>
           <span className="text-sm font-medium">Sentinel Labs</span>
@@ -122,7 +122,7 @@ function Sidebar() {
           ))}
         </div>
         <p className="flex items-center gap-3 px-2 pb-2 text-sm font-medium">
-          <span className="flex size-8 items-center justify-center rounded-full bg-[hsl(var(--hue-violet))] text-[13px] text-white">
+          <span className="flex size-8 items-center justify-center bg-[hsl(var(--hue-violet))] text-[13px] text-white">
             S
           </span>
           Sam Porter
@@ -147,7 +147,7 @@ function StatCard({
   emphasis?: boolean;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 rounded-2xl border border-fg/8 bg-bg/40 p-4">
+    <div className="flex min-w-0 flex-col gap-1.5 border border-fg/8 bg-bg/40 p-4">
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs text-fg/60">{label}</p>
         {action}

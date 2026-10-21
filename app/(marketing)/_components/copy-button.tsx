@@ -22,7 +22,7 @@ export function CopyButton({ text }: { text: string }) {
       type="button"
       onClick={handleCopy}
       aria-label={copied ? "Copied" : "Copy code"}
-      className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-fg/45 transition-[color,background-color,transform] duration-100 hover:bg-fg/8 hover:text-fg active:scale-[0.92]"
+      className="inline-flex size-7 cursor-pointer items-center justify-center text-fg/45 transition-[color,background-color,transform] duration-100 hover:bg-fg/8 hover:text-fg active:scale-[0.92]"
     >
       {copied
         ? <Check size={14} className="text-accent" />

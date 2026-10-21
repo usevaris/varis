@@ -6,7 +6,7 @@
  */
 export function BudgetWidget({ className = "" }: { className?: string }) {
   return (
-    <div aria-hidden className={`glass w-[220px] rounded-[26px] p-4 ${className}`}>
+    <div aria-hidden className={`glass w-[220px] p-4 ${className}`}>
       <p className="flex items-center justify-between text-[12px] font-medium text-fg/60">
         <span>Release agent</span>
         <span className="text-fg/40">Today</span>
@@ -15,8 +15,8 @@ export function BudgetWidget({ className = "" }: { className?: string }) {
         $1.65
       </p>
       <p className="mt-1.5 text-[12px] text-fg/55">spent of its $50.00 limit</p>
-      <div className="mt-3.5 h-1.5 overflow-hidden rounded-full bg-fg/10">
-        <div className="h-full w-[3.3%] min-w-1.5 rounded-full bg-[hsl(var(--hue-green))]" />
+      <div className="mt-3.5 h-1.5 overflow-hidden bg-fg/10">
+        <div className="h-full w-[3.3%] min-w-1.5 bg-[hsl(var(--hue-green))]" />
       </div>
     </div>
   );

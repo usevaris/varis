@@ -102,7 +102,7 @@ function SectionIntro({
   return (
     <div className="mx-auto max-w-[50rem] text-center">
       <Reveal>
-        <p className="eyebrow text-[hsl(var(--hue-blue))]">{eyebrow}</p>
+        <p className="eyebrow text-(--link)">{eyebrow}</p>
         <h2 className="headline mt-3">{headline}</h2>
       </Reveal>
       {lead && (
@@ -153,7 +153,7 @@ function Tile({
         </p>
         <Stage
           wallpaper={wallpaper}
-          className="mt-auto flex min-h-[300px] items-center justify-center rounded-[22px] p-5 sm:p-8"
+          className="mt-auto flex min-h-[300px] items-center justify-center p-5 sm:p-8"
         >
           {children}
         </Stage>
@@ -168,7 +168,7 @@ function PrimaryButton(
   return (
     <Link
       href={href}
-      className="press inline-flex h-12 items-center rounded-full bg-fg px-7 text-[16px] font-medium text-bg hover:opacity-85"
+      className="press inline-flex h-12 items-center bg-fg px-7 text-[16px] font-medium text-bg hover:opacity-85"
     >
       {children}
     </Link>
@@ -240,7 +240,7 @@ function Hero() {
           }
           <Stage
             wallpaper="dawn"
-            className="relative h-[430px] rounded-[28px] sm:h-[560px] sm:rounded-[36px] lg:h-[700px]"
+            className="relative h-[430px] sm:h-[560px] lg:h-[700px]"
           >
             <AssistantWindow className="absolute top-[19%] left-[-64%] w-[215%] sm:top-[13%] sm:left-[-28%] sm:w-[150%] lg:top-[11%] lg:left-[6%] lg:w-[100%]" />
 
@@ -369,7 +369,7 @@ function ThreeLines() {
         <Reveal className="mt-14 sm:mt-20">
           <Stage
             wallpaper="dusk"
-            className="relative h-[420px] rounded-[28px] sm:h-[600px] sm:rounded-[36px] lg:h-[760px]"
+            className="relative h-[420px] sm:h-[600px] lg:h-[760px]"
           >
             <EditorWindow className="absolute top-[8%] left-[-50%] w-[220%] sm:left-[-14%] sm:w-[130%] lg:top-[7%] lg:left-[5%] lg:w-[100%]" />
           </Stage>
@@ -390,7 +390,7 @@ function ThreeLines() {
         </div>
 
         <Reveal className="mx-auto mt-14 max-w-[50rem]">
-          <aside className="info-callout flex gap-3.5 rounded-[20px] p-5 sm:p-6">
+          <aside className="info-callout flex gap-3.5 p-5 sm:p-6">
             <Info
               aria-hidden
               className="mt-0.5 size-5 shrink-0 text-[hsl(var(--hue-blue))]"
@@ -510,7 +510,7 @@ function AnyClient() {
         <Reveal>
           <div className="tile grid gap-3 p-3 lg:grid-cols-2">
             <div className="flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-12">
-              <p className="eyebrow text-[hsl(var(--hue-blue))]">
+              <p className="eyebrow text-(--link)">
                 For people running agents
               </p>
               {
@@ -526,7 +526,7 @@ function AnyClient() {
                 OAuth. Paste one URL, sign in, and give it a budget instead of
                 your card.
               </p>
-              <div className="mt-8 flex max-w-[26rem] items-center gap-2 rounded-[14px] bg-bg py-1.5 pr-1.5 pl-4">
+              <div className="mt-8 flex max-w-[26rem] items-center gap-2 bg-bg py-1.5 pr-1.5 pl-4">
                 <code className="min-w-0 flex-1 truncate font-mono text-[14px]">
                   {MCP_URL}
                 </code>
@@ -542,7 +542,7 @@ function AnyClient() {
 
             <Stage
               wallpaper="mint"
-              className="flex min-h-[460px] flex-col items-center justify-center gap-6 rounded-[22px] p-5 sm:p-10 lg:min-h-[600px]"
+              className="flex min-h-[460px] flex-col items-center justify-center gap-6 p-5 sm:p-10 lg:min-h-[600px]"
             >
               <ul
                 aria-label="Clients that connect to Varis"
@@ -551,14 +551,14 @@ function AnyClient() {
                 {CLIENTS.map((client, i) => (
                   <li
                     key={client}
-                    className="glass rounded-full text-[14px] font-medium"
+                    className="glass text-[14px] font-medium"
                   >
                     <Reveal delay={200 + i * 70} className="px-4 py-2">
                       {client}
                     </Reveal>
                   </li>
                 ))}
-                <li className="rounded-full px-2 py-2 text-[14px] font-medium text-fg/70">
+                <li className="px-2 py-2 text-[14px] font-medium text-fg/70">
                   and more
                 </li>
               </ul>
@@ -588,7 +588,7 @@ function GettingPaid() {
         <Reveal className="mt-20 hidden sm:block">
           <Stage
             wallpaper="ember"
-            className="relative h-[420px] rounded-[28px] sm:h-[560px] sm:rounded-[36px] lg:h-[700px]"
+            className="relative h-[420px] sm:h-[560px] lg:h-[700px]"
           >
             <DashboardWindow className="absolute top-[8%] left-[-60%] w-[230%] sm:left-[-16%] sm:w-[140%] lg:top-[12%] lg:left-[4%] lg:w-[96%]" />
           </Stage>
@@ -741,10 +741,10 @@ function Closing() {
         <Reveal>
           <Stage
             wallpaper="dawn"
-            className="rounded-[28px] px-4 py-16 sm:rounded-[36px] sm:px-12 sm:py-24 lg:px-20 lg:py-28"
+            className="px-4 py-16 sm:px-12 sm:py-24 lg:px-20 lg:py-28"
           >
             {/* The full width of the stage, inside a generous margin. */}
-            <div className="glass flex w-full flex-col items-center rounded-[32px] px-6 py-14 text-center sm:px-12 sm:py-20">
+            <div className="glass flex w-full flex-col items-center px-6 py-14 text-center sm:px-12 sm:py-20">
               <h2 className="headline">
                 Put your first service in front of agents today.
               </h2>

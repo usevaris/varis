@@ -20,7 +20,7 @@ export function EarlyAccessBanner() {
           Get $5 in free credits
           <span className="hidden sm:inline"> to try Varis</span>.
         </span>
-        <span className="launch-band-button press inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-[13px] font-semibold">
+        <span className="launch-band-button press inline-flex shrink-0 items-center gap-1 px-3 py-1 text-[13px] font-semibold">
           Get started
         </span>
       </span>

@@ -30,7 +30,7 @@ const FINDINGS = [
 
 export function ReviewFindings() {
   return (
-    <div aria-hidden className="glass w-full max-w-[560px] rounded-[26px] p-5">
+    <div aria-hidden className="glass w-full max-w-[560px] p-5">
       <div className="flex items-baseline justify-between gap-3">
         <p className="min-w-0 truncate">
           <span className="font-mono text-[13px] font-medium">security-review</span>
@@ -40,10 +40,10 @@ export function ReviewFindings() {
       </div>
       <ul className="mt-4 space-y-2.5">
         {FINDINGS.map((finding) => (
-          <li key={finding.title} className="rounded-[16px] bg-bg/70 p-3.5">
+          <li key={finding.title} className="bg-bg/70 p-3.5">
             <p className="flex items-start gap-2.5">
               <span
-                className={`mt-px shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${finding.severity === "High" ? "bg-[hsl(var(--hue-red)/0.14)] text-[hsl(var(--hue-red))]" : "bg-fg/[0.08] text-fg/60"}`}
+                className={`mt-px shrink-0 px-2 py-0.5 text-[11px] font-semibold ${finding.severity === "High" ? "bg-[hsl(var(--hue-red)/0.14)] text-[hsl(var(--hue-red))]" : "bg-fg/[0.08] text-fg/60"}`}
               >
                 {finding.severity}
               </span>
@@ -77,7 +77,7 @@ const PACKAGES = [
 
 export function DependencyCheck() {
   return (
-    <div aria-hidden className="glass w-full max-w-[420px] rounded-[26px] p-5">
+    <div aria-hidden className="glass w-full max-w-[420px] p-5">
       <div className="flex items-baseline justify-between gap-3">
         <p className="font-mono text-[13px] font-medium">cve-lookup</p>
         <p className="text-[12px] text-fg/55">412 packages</p>
@@ -90,7 +90,7 @@ export function DependencyCheck() {
               <span className="text-fg/45">@{pkg.version}</span>
             </span>
             <span
-              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium ${pkg.tone === "red" ? "bg-[hsl(var(--hue-red)/0.14)] text-[hsl(var(--hue-red))]" : "bg-[hsl(var(--hue-green)/0.14)] text-[hsl(var(--hue-green))]"}`}
+              className={`shrink-0 px-2.5 py-0.5 text-[11.5px] font-medium ${pkg.tone === "red" ? "bg-[hsl(var(--hue-red)/0.14)] text-[hsl(var(--hue-red))]" : "bg-[hsl(var(--hue-green)/0.14)] text-[hsl(var(--hue-green))]"}`}
             >
               {pkg.status}
             </span>
@@ -110,7 +110,7 @@ export function HandbookPage() {
   return (
     <div
       aria-hidden
-      className="w-full max-w-[400px] rounded-[18px] bg-white p-6 text-[#1d1d1f] shadow-[0_0_0_0.5px_rgb(0_0_0/0.08),0_24px_48px_-18px_rgb(0_0_0/0.4)]"
+      className="w-full max-w-[400px] bg-white p-6 text-[#1d1d1f] shadow-[0_0_0_0.5px_rgb(0_0_0/0.08),0_24px_48px_-18px_rgb(0_0_0/0.4)]"
     >
       <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] text-[hsl(var(--hue-violet))] uppercase">
         <BookOpen className="size-3.5" />
@@ -142,7 +142,7 @@ const UTILISATION = [
 
 export function GpuRun() {
   return (
-    <div aria-hidden className="w-full max-w-[600px] rounded-[20px] bg-[#16161a] p-5 font-mono text-[12px] text-[#e8e8ea] shadow-[0_0_0_0.5px_rgb(0_0_0/0.6),0_30px_60px_-20px_rgb(0_0_0/0.6)] sm:text-[12.5px]">
+    <div aria-hidden className="w-full max-w-[600px] bg-[#16161a] p-5 font-mono text-[12px] text-[#e8e8ea] shadow-[0_0_0_0.5px_rgb(0_0_0/0.6),0_30px_60px_-20px_rgb(0_0_0/0.6)] sm:text-[12.5px]">
       <div className="flex items-center justify-between gap-3 text-[11.5px]">
         <span className="flex items-center gap-2 text-white/80">
           <Cpu className="size-3.5" />
@@ -155,7 +155,7 @@ export function GpuRun() {
           <span
             key={i}
             style={{ height: `${value}%` }}
-            className="flex-1 rounded-t-[2px] bg-[#32d74b]/80"
+            className="flex-1 bg-[#32d74b]/80"
           />
         ))}
       </div>

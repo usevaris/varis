@@ -87,13 +87,13 @@ export function EditorWindow({ className = "" }: { className?: string }) {
         <Explorer />
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="window-rule flex h-[38px] shrink-0 items-end px-2">
-            <span className="flex h-[34px] items-center gap-2 rounded-t-lg bg-fg/[0.05] px-3.5 text-[13px]">
+            <span className="flex h-[34px] items-center gap-2 bg-fg/[0.05] px-3.5 text-[13px]">
               <FileCode2
                 className="size-4 text-[hsl(var(--hue-blue))]"
                 strokeWidth={1.75}
               />
               route.ts
-              <span className="ml-1 size-2 rounded-full bg-fg/40" />
+              <span className="ml-1 size-2 bg-fg/40" />
             </span>
           </div>
           <pre className="min-h-0 flex-1 overflow-hidden py-2 font-mono text-[13.5px] leading-[20px]">

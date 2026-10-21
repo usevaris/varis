@@ -7,7 +7,9 @@
    root, so nothing leaks into the dashboard after a client-side navigation.
 
    .site redefines --bg, --fg, and --line, so Tailwind's bg-bg, text-fg, and
-   border-line utilities take the website's palette inside it.
+   border-line utilities take the website's palette inside it. Links and eyebrows
+   keep the brand's --link from globals.css: orange 700 on light, orange 400
+   on dark. Corners are square, as everywhere in the brand.
    --------------------------------------------------------------------------- */
 
 /* In the components layer, under Tailwind's utilities, so a utility on the
@@ -23,7 +25,6 @@
   --tile: #ffffff;
   --ink-2: #6e6e73;
   --ink-3: #86868b;
-  --link: #0066cc;
 
   --hue-blue: 217 91% 58%;
   --hue-violet: 262 83% 64%;
@@ -87,7 +88,6 @@
     --tile: #141416;
     --ink-2: #a1a1a6;
     --ink-3: #8e8e93;
-    --link: #2997ff;
 
     --hue-teal: 172 70% 48%;
     --hue-green: 142 65% 52%;
@@ -154,7 +154,7 @@
 
 .site .tile-text strong {
   color: var(--fg);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .site .lead {
@@ -167,7 +167,7 @@
 .site .eyebrow {
   font-size: 1.0625rem;
   line-height: 1.3;
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: -0.01em;
 }
 
@@ -336,7 +336,6 @@
 .site .tile {
   position: relative;
   overflow: hidden;
-  border-radius: 28px;
   background: var(--tile);
   box-shadow: var(--shadow-tile);
 }
@@ -415,7 +414,7 @@
 
 .site .legal-prose :is(strong, b) {
   color: var(--fg);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .site .legal-prose a {
@@ -445,7 +444,6 @@
   font-family: var(--font-mono);
   font-size: 0.9em;
   padding: 0.1em 0.35em;
-  border-radius: 6px;
   background: color-mix(in srgb, var(--fg) 6%, transparent);
 }
 
@@ -466,7 +464,7 @@
 
 .site .legal-prose th {
   color: var(--fg);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 /* ---------------------------------------------------------------------------
@@ -478,7 +476,6 @@
 .site .window {
   position: relative;
   overflow: hidden;
-  border-radius: 18px;
   background: var(--window-fill);
   -webkit-backdrop-filter: blur(40px) saturate(180%);
   backdrop-filter: blur(40px) saturate(180%);
@@ -730,5 +727,43 @@
 .site .fade-out-right {
   -webkit-mask-image: linear-gradient(to right, #000 75%, transparent);
   mask-image: linear-gradient(to right, #000 75%, transparent);
+}
+
+/* A still, multi-coloured hairline, drawn as a masked ring so it follows the
+   element's radius. Marks the chosen preset on the consent sheet picture.
+   Width via --spectrum-width. */
+.site .spectrum-border {
+  position: relative;
+}
+
+.site .spectrum-border::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  padding: var(--spectrum-width, 1px);
+  pointer-events: none;
+  background: conic-gradient(
+    from 200deg,
+    hsl(217 91% 60%),
+    hsl(268 85% 66%),
+    hsl(328 85% 64%),
+    hsl(38 92% 58%),
+    hsl(174 78% 48%),
+    hsl(217 91% 60%)
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.55;
+}
+
+@media (prefers-color-scheme: dark) {
+  .site .spectrum-border::before {
+    opacity: 0.7;
+  }
 }
 } /* @layer components */

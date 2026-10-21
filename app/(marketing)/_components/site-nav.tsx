@@ -28,7 +28,7 @@ export function SiteNav() {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Varis on GitHub (opens in a new tab)"
-            className="press inline-flex size-9 items-center justify-center rounded-full text-fg/60 hover:bg-fg/5 hover:text-fg"
+            className="press inline-flex size-9 items-center justify-center text-fg/60 hover:bg-fg/5 hover:text-fg"
           >
             <GitHubMark />
           </a>
@@ -36,7 +36,7 @@ export function SiteNav() {
           <NavLink href="/sign-in">Sign in</NavLink>
           <Link
             href="/sign-up"
-            className="press ml-1 inline-flex h-9 items-center rounded-full bg-fg px-4 font-medium whitespace-nowrap text-bg hover:opacity-85"
+            className="press ml-1 inline-flex h-9 items-center bg-fg px-4 font-medium whitespace-nowrap text-bg hover:opacity-85"
           >
             Get started
           </Link>
@@ -63,7 +63,7 @@ function NavLink({
     <Link
       href={href}
       {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-      className={`press h-9 items-center rounded-full px-3.5 whitespace-nowrap text-fg/65 hover:bg-fg/5 hover:text-fg ${display}`}
+      className={`press h-9 items-center px-3.5 whitespace-nowrap text-fg/65 hover:bg-fg/5 hover:text-fg ${display}`}
     >
       {children}
     </Link>

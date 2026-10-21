@@ -20,8 +20,8 @@ const RESULTS = [
 
 export function SearchResults() {
   return (
-    <div aria-hidden className="glass w-full rounded-[24px] p-3">
-      <div className="flex items-center gap-2.5 rounded-[14px] bg-bg/70 px-3.5 py-2.5 text-[13.5px]">
+    <div aria-hidden className="glass w-full p-3">
+      <div className="flex items-center gap-2.5 bg-bg/70 px-3.5 py-2.5 text-[13.5px]">
         <Search className="size-4 text-fg/45" />
         <span>security review</span>
         <span className="ml-auto font-mono text-[11px] text-fg/40">search_services</span>
@@ -30,7 +30,7 @@ export function SearchResults() {
         {RESULTS.map((result, i) => (
           <li
             key={result.slug}
-            className={`flex items-center justify-between gap-3 rounded-[12px] px-3.5 py-2.5 ${i === 0 ? "bg-[hsl(var(--hue-blue)/0.12)]" : ""}`}
+            className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${i === 0 ? "bg-[hsl(var(--hue-blue)/0.12)]" : ""}`}
           >
             <span className="min-w-0">
               <span className="block truncate">
@@ -65,7 +65,7 @@ const HEADERS: [string, string][] = [
 
 export function SignedRequest() {
   return (
-    <div aria-hidden className="terminal w-full rounded-[18px] p-5 font-mono text-[11.5px] leading-[1.8] sm:text-[12.5px]">
+    <div aria-hidden className="terminal w-full p-5 font-mono text-[11.5px] leading-[1.8] sm:text-[12.5px]">
       <p className="truncate">
         <span className="text-[#ff9f0a]">POST</span>{" "}
         <span className="text-white">/review</span>{" "}
@@ -109,7 +109,7 @@ const PRESETS = [
 
 export function ConsentSheet() {
   return (
-    <div aria-hidden className="glass w-full max-w-[380px] rounded-[28px] px-5 py-6 sm:px-7">
+    <div aria-hidden className="glass w-full max-w-[380px] px-5 py-6 sm:px-7">
       <p className="text-center text-[18px] font-medium tracking-[-0.015em]">
         Connect Claude to Varis
       </p>
@@ -130,7 +130,7 @@ export function ConsentSheet() {
         </ConsentOption>
       </div>
       <div className="mt-6 flex flex-col gap-1.5 text-[13.5px] font-medium">
-        <span className="rounded-full bg-fg py-2.5 text-center text-bg">Approve</span>
+        <span className="bg-fg py-2.5 text-center text-bg">Approve</span>
         <span className="py-2 text-center">Deny</span>
       </div>
       <p className="mt-3 text-center text-[11.5px] text-fg/40">
@@ -152,7 +152,7 @@ function ConsentOption({
 }) {
   return (
     <div
-      className={`flex items-center justify-between rounded-full px-5 py-2.5 ${chosen ? "spectrum-border bg-blue-500/10" : "bg-bg/40 shadow-[inset_0_0_0_1px_rgb(0_0_0/0.08)]"}`}
+      className={`flex items-center justify-between px-5 py-2.5 ${chosen ? "spectrum-border bg-blue-500/10" : "bg-bg/40 shadow-[inset_0_0_0_1px_rgb(0_0_0/0.08)]"}`}
     >
       <span className="text-[13.5px] font-medium">{label}</span>
       {children}
@@ -191,7 +191,7 @@ const TRANSACTIONS = [
 
 export function TransactionList() {
   return (
-    <div aria-hidden className="glass w-full rounded-[24px] p-2">
+    <div aria-hidden className="glass w-full p-2">
       <p className="px-3.5 pt-2.5 pb-2 text-[13px] font-medium">Transactions</p>
       <ul>
         {TRANSACTIONS.map((row) => {
@@ -199,7 +199,7 @@ export function TransactionList() {
           return (
             <li
               key={row.service}
-              className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[14px] px-3.5 py-2.5 ${released ? "bg-bg/70" : ""}`}
+              className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3.5 py-2.5 ${released ? "bg-bg/70" : ""}`}
             >
               <span className="min-w-0">
                 <span className="block truncate text-[13px] font-medium">{row.service}</span>
@@ -212,7 +212,7 @@ export function TransactionList() {
                   {row.amount}
                 </span>
                 <span
-                  className={`mt-0.5 inline-block rounded-full px-2 py-px text-[10.5px] font-medium ${released ? "bg-fg/[0.08] text-fg/60" : "bg-[hsl(var(--hue-green)/0.14)] text-[hsl(var(--hue-green))]"}`}
+                  className={`mt-0.5 inline-block px-2 py-px text-[10.5px] font-medium ${released ? "bg-fg/[0.08] text-fg/60" : "bg-[hsl(var(--hue-green)/0.14)] text-[hsl(var(--hue-green))]"}`}
                 >
                   {row.status}
                 </span>
