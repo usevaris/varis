@@ -1,0 +1,20 @@
+{
+  "brand": {
+    "truecolor": "#FF5B14",
+    "xterm256": 202
+  },
+  "success": {
+    "truecolor": "#3DD68C",
+    "xterm256": 42
+  },
+  "error": {
+    "truecolor": "#FF5C76",
+    "xterm256": 204
+  },
+  "rules": [
+    "The brand colour marks the varis prefix and success ticks only.",
+    "Body text uses the terminal default foreground and background.",
+    "Respect NO_COLOR and non-TTY output: print plain text.",
+    "Never paint backgrounds."
+  ]
+}
