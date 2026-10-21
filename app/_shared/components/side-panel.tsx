@@ -161,7 +161,7 @@ export function SidePanel({
         aria-hidden="true"
         onClick={onClose}
         style={{ transitionDuration: `${duration}ms` }}
-        className={`absolute inset-0 bg-graphite-950/40 transition-opacity ease-lane ${
+        className={`absolute inset-0 bg-graphite-950/40 transition-opacity ease-lock ${
           visible ? "opacity-100" : "opacity-0"
         }`}
       />
@@ -174,7 +174,7 @@ export function SidePanel({
         style={{ transitionDuration: `${duration}ms` }}
         // Inset by the layout's p-2 gutter and bordered like its frame, so the
         // panel reads as a second surface rather than covering the frame.
-        className={`absolute inset-y-2 right-2 flex w-[calc(100%-1rem)] sm:w-[520px] flex-col overflow-hidden border border-line bg-bg outline-none will-change-[translate] transition-[translate,opacity] ease-lane ${
+        className={`absolute inset-y-2 right-2 flex w-[calc(100%-1rem)] sm:w-[520px] flex-col overflow-hidden border border-line bg-bg outline-none will-change-[translate] transition-[translate,opacity] ease-lock ${
           visible
             ? "translate-x-0 opacity-100"
             // Past its own width plus the gutter, so nothing

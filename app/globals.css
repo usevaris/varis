@@ -134,8 +134,9 @@
   --font-weight-medium: 400;
   --font-weight-semibold: 500;
 
-  /* Fast start, long settle, no overshoot. Utilities: ease-lane, ease-exit. */
-  --ease-lane: cubic-bezier(0.2, 0, 0, 1);
+  /* Fast start, long settle, no overshoot, like a clasp closing.
+     Utilities: ease-lock, ease-exit. */
+  --ease-lock: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 }
 
@@ -169,30 +170,43 @@ body {
   }
 }
 
-/* The brand loader: three lanes pulsing top to bottom, 1.2s a loop
+/* The brand loader: the chevrons ease apart and lock, 1.2s a loop
    (.brand/08-motion/loader.svg). Drawn in currentColor; see Loader. */
-@keyframes lane-pulse {
-  0% {
-    opacity: 0.22;
+@keyframes clasp-part-left {
+  40% {
+    transform: translateX(-2.4px);
   }
-  25% {
-    opacity: 1;
-  }
-  50%,
+  80%,
   100% {
-    opacity: 0.22;
+    transform: translateX(0);
   }
 }
 
-.lane-loader path {
-  opacity: 0.22;
-  animation: lane-pulse 1.2s cubic-bezier(0.2, 0, 0, 1) infinite;
+@keyframes clasp-part-right {
+  40% {
+    transform: translateX(2.4px);
+  }
+  80%,
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.clasp-loader path {
+  animation: 1.2s cubic-bezier(0.2, 0, 0, 1) infinite;
+}
+
+.clasp-loader path:first-child {
+  animation-name: clasp-part-left;
+}
+
+.clasp-loader path:last-child {
+  animation-name: clasp-part-right;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lane-loader path {
+  .clasp-loader path {
     animation: none;
-    opacity: 1;
   }
 }
 

@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-// The brand's base duration for dialogs, on its lane curve: a decided
+// The brand's base duration for dialogs, on its lock curve: a decided
 // start and a long settle, with no overshoot.
 const TRANSITION_MS = 240;
 
@@ -80,14 +80,14 @@ export function Modal({ open, onClose, children, size = "sm" }: ModalProps) {
       <div
         aria-hidden="true"
         onClick={onClose}
-        className={`absolute inset-0 bg-graphite-950/60 h-full w-full transition-opacity duration-240 ease-lane ${
+        className={`absolute inset-0 bg-graphite-950/60 h-full w-full transition-opacity duration-240 ease-lock ${
           visible ? "opacity-100" : "opacity-0"
         }`}
       />
       <div
         role="dialog"
         aria-modal="true"
-        className={`relative transition-[translate,opacity] duration-240 ease-lane ${SIZE_STYLES[size]} ${
+        className={`relative transition-[translate,opacity] duration-240 ease-lock ${SIZE_STYLES[size]} ${
           visible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
         }`}
       >

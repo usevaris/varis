@@ -53,7 +53,7 @@ export function SegmentedControl<T extends string>({
       <div className="relative inline-grid auto-cols-fr grid-flow-col">
         <div
           aria-hidden
-          className="absolute inset-y-0 bg-bg transition-transform duration-200 ease-lane"
+          className="absolute inset-y-0 bg-bg transition-transform duration-200 ease-lock"
           style={{
             width: `${100 / options.length}%`,
             transform: `translateX(${selectedIndex * 100}%)`,

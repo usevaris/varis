@@ -1,30 +1,27 @@
-// The brand loader (.brand/08-motion/loader.svg): the mark's three lanes
-// pulsing top to bottom on a 1.2s loop, a static mark under reduced motion.
-// The brand file is orange; this one takes currentColor, so it stays
-// visible on an orange button. The pulse lives in globals.css
-// (.lane-loader).
+// The brand loader (.brand/08-motion/loader.svg): the mark's two chevrons
+// ease apart and lock again on a 1.2s loop, a still mark under reduced
+// motion. The brand file is orange; this one takes currentColor, so it
+// stays visible on an orange button. The motion lives in globals.css
+// (.clasp-loader).
 
-const LANES = [
-  "M17.325 12.8L24 12.8L24 9.6L18.651 9.6L10.651 1.6L0 1.6L0 4.8L9.325 4.8Z",
-  "M24 17.6L24 14.4L16.663 14.4L8.663 6.4L0 6.4L0 9.6L7.337 9.6L15.337 17.6Z",
-  "M24 22.4L24 19.2L14.675 19.2L6.675 11.2L0 11.2L0 14.4L5.349 14.4L13.349 22.4Z",
+// The forward chevron, then its twin turned 180°.
+const CHEVRONS = [
+  "M5.947 9.616L0 15.563L3.668 19.231L13.284 9.616L3.668 0L0 3.668Z",
+  "M18.053 14.384L24 8.437L20.332 4.769L10.716 14.384L20.332 24L24 20.332Z",
 ];
-
-// Each lane starts a beat after the one above it.
-const STAGGER_MS = 130;
 
 export function Loader({ className = "size-4" }: { className?: string }) {
   return (
+    // Padded past the mark's 24 units, so the chevrons stay in view as
+    // they part.
     <svg
-      viewBox="0 0 24 24"
+      viewBox="-3 -3 30 30"
       fill="currentColor"
       role="img"
       aria-label="Loading"
-      className={`lane-loader shrink-0 ${className}`}
+      className={`clasp-loader shrink-0 ${className}`}
     >
-      {LANES.map((d, i) => (
-        <path key={d} d={d} style={{ animationDelay: `${i * STAGGER_MS}ms` }} />
-      ))}
+      {CHEVRONS.map((d) => <path key={d} d={d} />)}
     </svg>
   );
 }
