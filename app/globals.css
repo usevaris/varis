@@ -1,271 +1,198 @@
 @import "tailwindcss";
 
+/* ---------------------------------------------------------------------------
+   Varis brand tokens (.brand/03-tokens/tokens.css, guidelines v1.0)
+
+   The app keeps its short names. How they map to the brand's tokens:
+     --page         color-bg        off-white page behind everything
+     --bg           color-surface   cards, panels, dialogs, inputs
+     --fg           color-text      graphite text; fg/60 reads as text-muted
+     --muted        color-text-muted
+     --line         color-border
+     --line-strong  color-border-strong, for inputs
+     --accent       color-brand     kept for the website's one use
+
+   One loud colour: orange fills the primary button and marks the active
+   state. Text on orange is always graphite (--on-brand), never white. Orange
+   text on a light surface uses --link (orange-700), never orange-500.
+   --------------------------------------------------------------------------- */
 :root {
-  --bg: #ffffff;
-  --fg: #171717;
-  /* Hairlines, opaque on purpose: two translucent 1px lines that meet read
-     as one dark line. The values are 9% and 16% of --fg over --bg. */
-  --line: #eaeaea;
-  --line-strong: #dadada;
+  --orange-50: #fff2eb;
+  --orange-100: #ffdfcc;
+  --orange-200: #ffbe99;
+  --orange-300: #ff9a63;
+  --orange-400: #ff7838;
+  --orange-500: #ff5b14;
+  --orange-600: #e2480a;
+  --orange-700: #b23807;
+  --orange-800: #842a06;
+  --orange-900: #561c04;
+  --graphite-0: #ffffff;
+  --graphite-50: #f2f2f0;
+  --graphite-100: #e4e3df;
+  --graphite-200: #cbc9c3;
+  --graphite-300: #a8a59e;
+  --graphite-400: #86837c;
+  --graphite-500: #6a6862;
+  --graphite-600: #4f4d48;
+  --graphite-700: #37352f;
+  --graphite-800: #24231e;
+  --graphite-900: #15140f;
+  --graphite-950: #0d0c09;
 
-  /* The one chromatic colour in the system. Used on a status dot, a check,
-     and nothing else. */
-  --accent: #2563eb;
-}
+  --page: var(--graphite-50);
+  --bg: var(--graphite-0);
+  --raised: var(--graphite-0);
+  --fg: var(--graphite-900);
+  --muted: var(--graphite-500);
+  --line: var(--graphite-100);
+  --line-strong: var(--graphite-200);
+  --brand: var(--orange-500);
+  --brand-hover: var(--orange-600);
+  --on-brand: var(--graphite-900);
+  --link: var(--orange-700);
+  --focus: var(--orange-500);
+  --accent: var(--brand);
+  --success: #16834a;
+  --warning: #946100;
+  --danger: #c81e3a;
+  --info: #2563eb;
 
-@theme inline {
-  --color-bg: var(--bg);
-  --color-fg: var(--fg);
-  --color-line: var(--line);
-  --color-line-strong: var(--line-strong);
-  --color-accent: var(--accent);
-  --font-sans: var(--font-ubuntu-sans);
-  --font-mono: var(--font-ubuntu-mono);
-  --font-heading: var(--font-ubuntu);
-  /* iOS-like drawer curve: fast departure, long settle. Utility: ease-drawer. */
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --chamfer: 8px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0a0a0a;
-    --fg: #ededed;
-    /* Dark needs a touch more contrast to read as a line rather than noise. */
-    --line: #232323;
-    --line-strong: #373737;
-    --accent: #60a5fa;
+    --page: var(--graphite-950);
+    --bg: var(--graphite-900);
+    --raised: var(--graphite-800);
+    --fg: var(--graphite-50);
+    --muted: var(--graphite-300);
+    --line: var(--graphite-700);
+    --line-strong: var(--graphite-600);
+    --brand-hover: var(--orange-400);
+    --link: var(--orange-400);
+    --focus: var(--orange-400);
+    --success: #3dd68c;
+    --warning: #f5b83d;
+    --danger: #ff5c76;
+    --info: #6b9bff;
+    color-scheme: dark;
   }
 }
 
+@theme inline {
+  --color-page: var(--page);
+  --color-bg: var(--bg);
+  --color-raised: var(--raised);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-on-brand: var(--on-brand);
+  --color-link: var(--link);
+  --color-focus: var(--focus);
+  --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+  --color-orange-50: var(--orange-50);
+  --color-orange-100: var(--orange-100);
+  --color-orange-200: var(--orange-200);
+  --color-orange-300: var(--orange-300);
+  --color-orange-400: var(--orange-400);
+  --color-orange-500: var(--orange-500);
+  --color-orange-600: var(--orange-600);
+  --color-orange-700: var(--orange-700);
+  --color-orange-800: var(--orange-800);
+  --color-orange-900: var(--orange-900);
+  --color-graphite-0: var(--graphite-0);
+  --color-graphite-50: var(--graphite-50);
+  --color-graphite-100: var(--graphite-100);
+  --color-graphite-200: var(--graphite-200);
+  --color-graphite-300: var(--graphite-300);
+  --color-graphite-400: var(--graphite-400);
+  --color-graphite-500: var(--graphite-500);
+  --color-graphite-600: var(--graphite-600);
+  --color-graphite-700: var(--graphite-700);
+  --color-graphite-800: var(--graphite-800);
+  --color-graphite-900: var(--graphite-900);
+  --color-graphite-950: var(--graphite-950);
+
+  /* Geologica for everything people read, numbers and amounts included.
+     JetBrains Mono for code only. */
+  --font-sans: var(--font-geologica);
+  --font-mono: var(--font-jetbrains-mono);
+
+  /* Geologica runs a step heavier than its numbers: its 400 reads like most
+     faces' 500. Each weight is set one step lighter, so body text sits at
+     300 and stays quieter than the headings, as Ubuntu Sans did. */
+  --font-weight-normal: 300;
+  --font-weight-medium: 400;
+  --font-weight-semibold: 500;
+
+  /* Fast start, long settle, no overshoot. Utilities: ease-lane, ease-exit. */
+  --ease-lane: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* All text at sharpness 100, the brand's Display setting. At sharpness 0
+   the terminals round off and small text reads soft; the sharp cut keeps
+   every stroke distinct, the way Ubuntu's did. */
 body {
-  background: var(--bg);
+  background: var(--page);
   color: var(--fg);
-  font-family:
-    var(--font-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-geologica), system-ui, sans-serif;
+  font-weight: 300;
+  font-variation-settings: "SHRP" 100;
 }
 
-/* Headings in Ubuntu everywhere. In the base layer, so a font-* utility on a
-   heading still wins. */
-@layer base {
-  h1,
-  h2,
-  h3,
-  h4 {
-    font-family: var(--font-heading), var(--font-sans), sans-serif;
-  }
-}
-
-@property --arc-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@property --arc-hue {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@keyframes arc-spin {
-  to {
-    --arc-angle: 360deg;
-  }
-}
-
-@keyframes arc-hue-cycle {
-  to {
-    --arc-hue: 360;
-  }
-}
-
-/* A colored comet travels around the element's border, using the border
-   itself as its track (via mask-composite ring), and pauses on focus.
-
-   .arc-border is the same comet without the pause or the glow, for a
-   selected option that is focused because it was just clicked. */
-.waitlist-arc,
-.arc-border {
-  position: relative;
-}
-
-.waitlist-arc::before,
-.arc-border::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: inherit;
-  padding: 1.5px;
-  pointer-events: none;
-  transition: padding 0.2s ease;
-  background:
-    conic-gradient(
-      from var(--arc-angle),
-      transparent 0deg,
-      transparent 300deg,
-      hsl(var(--arc-hue) 85% 60% / 0) 300deg,
-      hsl(var(--arc-hue) 85% 60%) 345deg,
-      hsl(var(--arc-hue) 85% 60% / 0) 360deg
-    ),
-    color-mix(in srgb, var(--fg) 10%, transparent);
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation:
-    arc-spin 4s linear infinite,
-    arc-hue-cycle 24s steps(6, jump-none) infinite;
-}
-
-.waitlist-arc:focus-within::before {
-  animation-play-state: paused;
-  padding: 1px;
-  background: color-mix(in srgb, var(--fg) 20%, transparent);
-}
-
-/* Soft, blurred echo of the same comet, sitting behind the form so its
-   color seems to diffuse outward slightly. */
-.waitlist-arc::after {
-  content: "";
-  position: absolute;
-  inset: -16px;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  filter: blur(16px);
-  opacity: 0.15;
-  background: conic-gradient(
-    from var(--arc-angle),
-    transparent 0deg,
-    transparent 300deg,
-    hsl(var(--arc-hue) 85% 60% / 0) 300deg,
-    hsl(var(--arc-hue) 85% 60%) 345deg,
-    hsl(var(--arc-hue) 85% 60% / 0) 360deg
+/* A 45° cut on one corner, for tags, status chips, and image frames only. */
+@utility chamfer {
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--chamfer)) 0,
+    100% var(--chamfer),
+    100% 100%,
+    0 100%
   );
-  animation:
-    arc-spin 4s linear infinite,
-    arc-hue-cycle 24s steps(6, jump-none) infinite;
-  transition: opacity 0.2s ease;
 }
 
-.waitlist-arc:focus-within::after {
-  opacity: 0;
-}
-
-/* ---------------------------------------------------------------------------
-   Spectrum border
-
-   A still, multi-coloured hairline in the aurora's hues, drawn as a masked
-   ring so it follows the element's radius. Replaces a grey border on modal
-   cards and marks a selected option. Width via --spectrum-width.
-   --------------------------------------------------------------------------- */
-/* In the components layer so a utility on the same element wins: a
-   popover's `absolute` must beat this `relative`. Unlayered CSS beats every
-   layer, whatever its specificity. */
-@layer components {
-  .spectrum-border {
-    position: relative;
-  }
-
-  .spectrum-border::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    border-radius: inherit;
-    padding: var(--spectrum-width, 1px);
-    pointer-events: none;
-    background: conic-gradient(
-      from 200deg,
-      hsl(217 91% 60%),
-      hsl(268 85% 66%),
-      hsl(328 85% 64%),
-      hsl(38 92% 58%),
-      hsl(174 78% 48%),
-      hsl(217 91% 60%)
-    );
-    -webkit-mask:
-      linear-gradient(#fff 0 0) content-box,
-      linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    opacity: 0.55;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .spectrum-border::before {
-      opacity: 0.7;
-    }
+@layer base {
+  /* A 2px orange ring, offset 2px, on every focusable element. */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Modal aurora
-
-   A soft, slowly drifting wash of colour behind every modal, so a dialog
-   lifts off the scrim instead of sitting flat on it. It lives inside the
-   dialog's own stacking context (the scale transition creates one), so
-   z-index -1 paints it behind the modal's content and above the scrim.
-   --------------------------------------------------------------------------- */
-.modal-aurora,
-.card-aurora {
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(42% 52% at 18% 28%, hsl(217 91% 60% / 0.7), transparent 70%),
-    radial-gradient(46% 56% at 82% 22%, hsl(268 85% 66% / 0.6), transparent 70%),
-    radial-gradient(52% 50% at 64% 86%, hsl(174 78% 48% / 0.5), transparent 70%),
-    radial-gradient(38% 46% at 14% 84%, hsl(328 85% 64% / 0.45), transparent 70%);
-  animation: aurora-drift 16s ease-in-out infinite alternate;
-}
-
-.modal-aurora {
-  inset: -56px;
-  border-radius: 64px;
-  filter: blur(56px);
-  opacity: 0.28;
-}
-
-/* The same light, smaller and quieter, behind a card on a page. Its parent
-   must isolate (AuroraCard does), so the glow sits behind the card and not
-   behind the page. */
-.card-aurora {
-  inset: -20px;
-  border-radius: 32px;
-  filter: blur(28px);
-  opacity: 0.18;
-}
-
-@media (prefers-color-scheme: dark) {
-  .modal-aurora {
-    opacity: 0.5;
-  }
-
-  .card-aurora {
-    opacity: 0.32;
-  }
-}
-
-@keyframes aurora-drift {
+/* The brand loader: three lanes pulsing top to bottom, 1.2s a loop
+   (.brand/08-motion/loader.svg). Drawn in currentColor; see Loader. */
+@keyframes lane-pulse {
   0% {
-    transform: translate(-2%, -1%) rotate(0deg) scale(1);
+    opacity: 0.22;
   }
-  50% {
-    transform: translate(2%, 1.5%) rotate(7deg) scale(1.05);
+  25% {
+    opacity: 1;
   }
+  50%,
   100% {
-    transform: translate(-1%, 2%) rotate(-5deg) scale(0.98);
+    opacity: 0.22;
   }
+}
+
+.lane-loader path {
+  opacity: 0.22;
+  animation: lane-pulse 1.2s cubic-bezier(0.2, 0, 0, 1) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .modal-aurora,
-  .card-aurora,
-  .arc-border::before {
+  .lane-loader path {
     animation: none;
+    opacity: 1;
   }
 }
 
