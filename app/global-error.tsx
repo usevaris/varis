@@ -2,7 +2,8 @@
 
 // The last-resort error boundary: it replaces the root layout when a render
 // fails anywhere in the app. It renders its own document, without
-// globals.css, so it styles itself inline.
+// globals.css, so it styles itself inline, in the brand's light colours:
+// graphite on off-white, and an orange button with graphite text.
 
 import { useEffect } from "react";
 import { reportError } from "@/lib/error-reporting";
@@ -25,7 +26,9 @@ export default function GlobalError({
     <html lang="en">
       <body
         style={{
-          fontFamily: "system-ui, sans-serif",
+          fontFamily: "Geologica, system-ui, sans-serif",
+          background: "#F2F2F0",
+          color: "#15140F",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
@@ -42,7 +45,17 @@ export default function GlobalError({
         <button
           type="button"
           onClick={() => retry()}
-          style={{ padding: "8px 16px", cursor: "pointer" }}
+          style={{
+            padding: "10px 20px",
+            cursor: "pointer",
+            border: 0,
+            borderRadius: 0,
+            background: "#FF5B14",
+            color: "#15140F",
+            font: "inherit",
+            fontSize: "14px",
+            fontWeight: 500,
+          }}
         >
           Try again
         </button>
