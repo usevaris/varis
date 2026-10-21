@@ -1,6 +1,6 @@
 "use client";
 
-import { AuroraCard } from "@/app/_shared/components/aurora-card";
+import { NoteCard } from "@/app/_shared/components/note-card";
 import { useState } from "react";
 import type { DataTableColumn } from "@/app/_shared/components/data-table";
 import { InvocationStatusCell } from "@/app/_shared/components/invocation-status";
@@ -73,8 +73,8 @@ export function AgentInvocations({
         <div className="flex flex-col gap-2 justify-between min-h-[60vh]">
           <p className="text-sm text-fg/60">No requests made by this agent.</p>
 
-          <AuroraCard className="max-w-md w-full my-6 self-end">
-            <p className="text-sm font-semibold">About Requests</p>
+          <NoteCard className="max-w-md w-full my-6 self-end">
+            <p className="text-sm font-medium">About Requests</p>
             <p className="text-xs text-fg/70">
               Your agents find services on Varis and interact with these
               services to complete tasks for you. These interactions are called
@@ -84,7 +84,7 @@ export function AgentInvocations({
               You can track all the requests made by {agentName}{" "}
               here. For now, this agent has made no request.
             </p>
-          </AuroraCard>
+          </NoteCard>
         </div>
       }
     />

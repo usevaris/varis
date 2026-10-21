@@ -106,7 +106,7 @@ function EarningsContent({ enabled }: { enabled: boolean }) {
 
   return (
     <div className="flex flex-col pt-6 gap-4">
-      <h1 className="text-lg font-semibold">Earnings</h1>
+      <h1 className="text-lg font-medium">Earnings</h1>
 
       {balance.isError
         ? <SectionError>Could not load earnings.</SectionError>
@@ -132,7 +132,7 @@ function EarningsContent({ enabled }: { enabled: boolean }) {
 
       <div className="h-3" />
       {payouts.isPending
-        ? <Skeleton className="h-40 w-full rounded-2xl" />
+        ? <Skeleton className="h-40 w-full" />
         : payouts.isSuccess && <PayoutsSetup status={payouts.data.status} />}
     </div>
   );
@@ -153,7 +153,7 @@ function LastPayout({
   payout: NonNullable<PayoutsSummary["lastPayout"]>;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-fg/8 p-4">
+    <div className="flex items-center justify-between gap-3 border border-fg/8 p-4">
       <div>
         <p className="text-xs text-fg/60">Last payout</p>
         <p className="tabular-nums font-medium">
@@ -226,8 +226,8 @@ function PayoutsSetup({ status }: { status: PayoutsStatus }) {
     case "restricted":
       return (
         <Block title="Payouts are paused">
-          <div className="flex items-start gap-3 rounded-2xl border border-red-500/20 bg-red-500/5 p-4">
-            <AlertTriangle size={16} className="mt-0.5 shrink-0 text-red-600" />
+          <div className="flex items-start gap-3 border border-danger/20 bg-danger/5 p-4">
+            <AlertTriangle size={16} className="mt-0.5 shrink-0 text-danger" />
             <p className="text-sm text-fg/80">
               Stripe has paused payouts to your account. Open your account
               details to see what Stripe needs. Your earnings keep accruing and
@@ -275,7 +275,7 @@ function StartPayouts() {
 
       {unsupported
         ? (
-          <div className="flex items-start gap-3 rounded-2xl border border-fg/8 bg-fg/2 p-4">
+          <div className="flex items-start gap-3 border border-fg/8 bg-fg/2 p-4">
             <Globe size={16} className="mt-0.5 shrink-0 text-fg/60" />
             <p className="text-sm text-fg/80">
               Payouts aren&rsquo;t available in your country yet. You can still
@@ -289,7 +289,6 @@ function StartPayouts() {
             label="Set up payouts"
             action={() => startPayoutOnboardingAction(country)}
             disabled={!isPayoutCountry(country)}
-            variant="accent"
           />
         )}
     </Block>
@@ -308,7 +307,7 @@ function Block({
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h3 className="text-md font-semibold">{title}</h3>
+        <h3 className="text-md font-medium">{title}</h3>
         {body && <p className="mt-2 text-sm text-fg/60">{body}</p>}
       </div>
       {children}
@@ -364,7 +363,7 @@ function RedirectButton({
   label: string;
   action: () => Promise<PayoutsActionResult<{ url: string }>>;
   disabled?: boolean;
-  variant?: "primary" | "secondary" | "accent";
+  variant?: "primary" | "secondary";
 }) {
   const { busy, go } = useStripeRedirect(action, false);
 

@@ -15,9 +15,9 @@ export function LinkCard({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="group flex flex-col gap-1.5 rounded-2xl border border-fg/8 p-4 transition-colors hover:bg-fg/5"
+      className="group flex flex-col gap-1.5 border border-fg/8 p-4 transition-colors hover:bg-fg/5"
     >
-      <span className="flex items-center justify-between gap-3 text-sm font-semibold">
+      <span className="flex items-center justify-between gap-3 text-sm font-medium">
         {title}
         <ArrowUpRight
           aria-hidden

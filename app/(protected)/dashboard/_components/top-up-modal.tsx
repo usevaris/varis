@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Loader2, Trash2, X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Modal } from "@/app/_shared/components/modal";
 import { Button } from "@/app/_shared/components/button";
@@ -18,6 +18,7 @@ import {
   startTopUpCheckoutAction,
 } from "../actions";
 import { cardExpiry, CardPicker } from "./card-picker";
+import { Loader } from "@/app/_shared/components/loader";
 
 // Adds credits to the owner's balance. Two ways to pay:
 //
@@ -156,18 +157,18 @@ export function TopUpModal({
 
   return (
     <Modal open={open} onClose={busy ? () => {} : onClose} size="sm">
-      <div className="spectrum-border w-full rounded-3xl bg-bg px-8 pt-8 pb-8 shadow-xl sm:px-10">
+      <div className="w-full border border-line bg-bg px-8 pt-8 pb-8 sm:px-10">
         <button
           type="button"
           onClick={onClose}
           disabled={busy}
           aria-label="Close"
-          className="absolute top-5 right-5 z-2 rounded-full p-1.5 text-fg/50 transition-colors hover:bg-fg/5 hover:text-fg cursor-pointer disabled:opacity-50"
+          className="absolute top-5 right-5 z-2 p-1.5 text-fg/50 transition-colors hover:bg-fg/5 hover:text-fg cursor-pointer disabled:opacity-50"
         >
           <X size={18} />
         </button>
 
-        <h2 className="text-xl font-semibold">Top up</h2>
+        <h2 className="text-xl font-medium">Top up</h2>
         <p className="mt-1.5 text-sm text-fg/60">
           Add funds your agents can spend on services.
         </p>
@@ -189,7 +190,7 @@ export function TopUpModal({
 
           <div className="mt-8 px-4">
             {cards.isPending
-              ? <Skeleton className="h-6 w-full rounded-lg" />
+              ? <Skeleton className="h-6 w-full" />
               : selectedCard && (
                 <div className="flex items-start justify-between gap-6">
                   <span className="text-sm text-fg/60">Card</span>
@@ -198,7 +199,7 @@ export function TopUpModal({
                       <button
                         type="button"
                         title="Remove this card"
-                        className="text-fg/50 hover:text-red-500 cursor-pointer disabled:opacity-50"
+                        className="text-fg/50 hover:text-danger cursor-pointer disabled:opacity-50"
                         onClick={() => setConfirmingRemove(true)}
                         disabled={busy}
                       >
@@ -225,11 +226,11 @@ export function TopUpModal({
             )}
           </div>
 
-          {error && <p className="mt-6 text-sm text-red-600">{error}</p>}
+          {error && <p className="mt-6 text-sm text-danger">{error}</p>}
 
           {confirmingRemove && selectedCard
             ? (
-              <div className="mt-2 rounded-2xl border border-red-500/25 bg-red-500/5 p-5">
+              <div className="mt-2 border border-danger/25 bg-danger/5 p-5">
                 <p className="text-sm font-medium">
                   Remove {cardLabel(selectedCard)}?
                 </p>
@@ -252,7 +253,7 @@ export function TopUpModal({
                     disabled={busy}
                   >
                     {pending === "remove" && (
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <Loader className="size-4" />
                     )}
                     Remove
                   </Button>
@@ -265,13 +266,12 @@ export function TopUpModal({
                   ? (
                     <>
                       <Button
-                        variant="accent"
                         className="py-3"
                         onClick={() => payWithSavedCard(selectedCard)}
                         disabled={!amountValid || busy}
                       >
                         {pending === "pay" && (
-                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <Loader className="size-4" />
                         )}
                         Pay {amountLabel} with {cardShortLabel(selectedCard)}
                       </Button>
@@ -282,7 +282,7 @@ export function TopUpModal({
                         className="inline-flex items-center justify-center gap-2 text-sm text-fg/60 hover:text-fg cursor-pointer disabled:opacity-50"
                       >
                         {pending === "new-card" && (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <Loader className="size-3.5" />
                         )}
                         Pay with a new card
                       </button>
@@ -290,13 +290,12 @@ export function TopUpModal({
                   )
                   : (
                     <Button
-                      variant="accent"
                       className="py-3"
                       onClick={payWithNewCard}
                       disabled={!amountValid || busy || cards.isPending}
                     >
                       {pending === "new-card" && (
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <Loader className="size-4" />
                       )}
                       Pay {amountLabel}
                     </Button>

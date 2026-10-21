@@ -103,8 +103,8 @@ export function AgentMetadata({
       </MetadataItem>
 
       <Modal open={credentialsOpen} onClose={() => setCredentialsOpen(false)}>
-        <div className="max-w-2xl w-full shrink-0 rounded-3xl spectrum-border bg-bg p-4 shadow-xl">
-          <h2 className="text-md font-semibold">Issued credentials</h2>
+        <div className="max-w-2xl w-full shrink-0 border border-line bg-bg p-4">
+          <h2 className="text-md font-medium">Issued credentials</h2>
           <div className="mt-4 max-h-96 overflow-y-auto divide-y divide-fg/5">
             {credentials.map((credential) => (
               <div
@@ -116,12 +116,12 @@ export function AgentMetadata({
                 </div>
                 {credential.revoked_at
                   ? (
-                    <span className="shrink-0 rounded bg-fg/8 px-2 py-1 text-xs">
+                    <span className="shrink-0 bg-fg/8 px-2 py-1 text-xs">
                       Revoked
                     </span>
                   )
                   : (
-                    <span className="shrink-0 rounded text-xs text-emerald-600">
+                    <span className="shrink-0 text-xs text-success">
                       Active
                     </span>
                   )}

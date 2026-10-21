@@ -17,8 +17,8 @@ const columns: DataTableColumn<AgentRow>[] = [
     render: (agent) => (
       <div className="flex items-center gap-2">
         <span
-          className={`w-2 h-2 rounded-full ${
-            agent.revoked_at ? "bg-red-500" : "bg-emerald-500"
+          className={`w-2 h-2 ${
+            agent.revoked_at ? "bg-danger" : "bg-success"
           }`}
         />
         <p className="text-sm">{agent.name}</p>

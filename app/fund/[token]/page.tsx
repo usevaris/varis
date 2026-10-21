@@ -38,7 +38,7 @@ export default async function FundPage({
   if (!limit.allowed) {
     return (
       <Notice icon={<Clock className="h-6 w-6 text-fg/50" />}>
-        <h1 className="text-xl font-semibold">Too many requests</h1>
+        <h1 className="text-xl font-medium">Too many requests</h1>
         <p className="mt-2 text-sm text-fg/60">
           Wait {limit.retryAfterSeconds} seconds, then reload this page.
         </p>
@@ -54,8 +54,8 @@ export default async function FundPage({
   // since: they started in time, and the money is on its way.
   if (paid === "1" && page.status !== "invalid") {
     return (
-      <Notice icon={<CheckCircle2 className="h-6 w-6 text-blue-500" />}>
-        <h1 className="text-xl font-semibold">Payment received</h1>
+      <Notice icon={<CheckCircle2 className="h-6 w-6 text-success" />}>
+        <h1 className="text-xl font-medium">Payment received</h1>
         <p className="mt-2 text-sm text-fg/60">
           {page.ownerName}&apos;s balance updates within a few seconds, and the
           agent can try its task again. You can close this page.
@@ -67,7 +67,7 @@ export default async function FundPage({
   if (page.status === "invalid") {
     return (
       <Notice icon={<Link2Off className="h-6 w-6 text-fg/50" />}>
-        <h1 className="text-xl font-semibold">This link isn&apos;t valid</h1>
+        <h1 className="text-xl font-medium">This link isn&apos;t valid</h1>
         <p className="mt-2 text-sm text-fg/60">
           Check that you copied all of it, or ask the agent for a new one.
         </p>
@@ -78,7 +78,7 @@ export default async function FundPage({
   if (page.status === "expired") {
     return (
       <Notice icon={<Clock className="h-6 w-6 text-fg/50" />}>
-        <h1 className="text-xl font-semibold">This link has expired</h1>
+        <h1 className="text-xl font-medium">This link has expired</h1>
         <p className="mt-2 text-sm text-fg/60">
           Funding links work for 30 minutes. Ask the agent to try its task
           again, and it will get a fresh link for {page.ownerName}.
@@ -91,7 +91,7 @@ export default async function FundPage({
 
   return (
     <Shell>
-      <h1 className="text-xl font-semibold">Add funds to {page.ownerName}</h1>
+      <h1 className="text-xl font-medium">Add funds to {page.ownerName}</h1>
       <p className="mt-1.5 text-sm text-fg/60">
         {page.shortfallCredits > 0
           ? `An agent working for ${page.ownerName} needs ${
@@ -111,16 +111,13 @@ export default async function FundPage({
   );
 }
 
-/** The page frame: Varis above a card with the modal's aurora behind it. */
+/** The page frame: Varis above a bordered card on the page. */
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-bg px-4 py-16">
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-page px-4 py-16">
       <div className="mb-10">{getLogo("lg")}</div>
-      <div className="relative isolate w-full max-w-md">
-        <div aria-hidden="true" className="modal-aurora" />
-        <div className="spectrum-border w-full rounded-3xl bg-bg px-8 pt-8 pb-8 shadow-xl sm:px-10">
-          {children}
-        </div>
+      <div className="w-full max-w-md border border-line bg-bg px-8 pt-8 pb-8 sm:px-10">
+        {children}
       </div>
     </main>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge, type BadgeTone } from "@/app/_shared/components/badge";
 import { serviceCategoriesQuery } from "@/lib/queries/agent";
 import { serviceDetailQuery } from "@/lib/queries/services";
 import { ServiceActionsBar } from "./service-actions-bar";
@@ -8,9 +9,9 @@ import { ServiceContract } from "./service-contract";
 import { ServiceRequests } from "./service-requests";
 import { ServiceDetailSkeleton } from "./service-detail-skeleton";
 
-const STATUS_BADGE: Record<string, string> = {
-  draft: "bg-amber-500/10 text-amber-600",
-  disabled: "bg-red-500/10 text-red-600",
+const STATUS_BADGE: Record<string, { tone: BadgeTone; label: string }> = {
+  draft: { tone: "warning", label: "Draft" },
+  disabled: { tone: "critical", label: "Disabled" },
 };
 
 export function ServiceDetailView({ serviceId }: { serviceId: string }) {
@@ -22,22 +23,18 @@ export function ServiceDetailView({ serviceId }: { serviceId: string }) {
   }
 
   if (isError || !service) {
-    return <p className="p-6 text-sm text-red-600">Could not load service.</p>;
+    return <p className="p-6 text-sm text-danger">Could not load service.</p>;
   }
 
   return (
     <div className="px-6 h-full flex flex-col overflow-y-auto">
       <div className="sticky top-0 bg-bg z-50 py-3 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <h1 className="text-lg font-semibold truncate">{service.name}</h1>
+          <h1 className="text-lg font-medium truncate">{service.name}</h1>
           {service.status !== "published" && (
-            <span
-              className={`shrink-0 rounded-full px-2 py-1 text-xs capitalize ${
-                STATUS_BADGE[service.status]
-              }`}
-            >
-              {service.status}
-            </span>
+            <Badge tone={STATUS_BADGE[service.status].tone}>
+              {STATUS_BADGE[service.status].label}
+            </Badge>
           )}
         </div>
 

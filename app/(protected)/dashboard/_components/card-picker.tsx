@@ -153,7 +153,7 @@ export function CardPicker({
           aria-label="Saved cards"
           onKeyDown={handleKeyDown}
           style={position}
-          className="border border-fg/12 fixed z-60 min-w-64 overflow-y-auto rounded-2xl bg-bg p-1 space-y-1 shadow-xl"
+          className="border border-fg/12 fixed z-60 min-w-64 overflow-y-auto bg-bg p-1 space-y-1"
         >
           {cards.map((card, index) => {
             const isSelected = card.id === selected.id;
@@ -167,10 +167,10 @@ export function CardPicker({
                 role="option"
                 aria-selected={isSelected}
                 onClick={() => choose(card.id)}
-                className="flex w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-sm outline-none transition-colors hover:bg-fg/5 focus:bg-fg/5 cursor-pointer"
+                className="flex w-full items-center justify-between gap-4 px-3 py-2 text-sm outline-none transition-colors hover:bg-fg/5 focus:bg-fg/5 cursor-pointer"
               >
                 <CardSummary card={card} />
-                {isSelected && <Check size={16} className="text-blue-500" />}
+                {isSelected && <Check size={16} className="text-brand" />}
               </button>
             );
           })}

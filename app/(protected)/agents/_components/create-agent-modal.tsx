@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Loader2, TriangleAlert } from "lucide-react";
+import { Check, Copy, TriangleAlert } from "lucide-react";
 import { createAgentAction } from "../actions";
 import { workspaceQuery } from "@/lib/queries/identity";
 import { agentsListQueryKey } from "@/lib/queries/agent";
 import { Button } from "@/app/_shared/components/button";
 import { NumberConstraint, TextField } from "@/app/_shared/components/inputs";
+import { Loader } from "@/app/_shared/components/loader";
 
 type Step = "form" | "confirm" | "secret";
 
@@ -72,7 +73,6 @@ export function CreateAgentDialog({ isEmpty }: { isEmpty: boolean }) {
       <Button
         onClick={() => setOpen(true)}
         variant={isEmpty ? "primary" : "secondary"}
-        className={isEmpty ? "" : "waitlist-arc border-none"}
       >
         Create agent
       </Button>
@@ -80,11 +80,11 @@ export function CreateAgentDialog({ isEmpty }: { isEmpty: boolean }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-      <div className="w-full max-w-md rounded-3xl spectrum-border bg-bg p-6 shadow-lg">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-graphite-950/60">
+      <div className="w-full max-w-md border border-line bg-bg p-6">
         {step === "form" && (
           <>
-            <h2 className="mb-4 text-lg font-semibold">Create agent</h2>
+            <h2 className="mb-4 text-lg font-medium">Create agent</h2>
             <div className="flex flex-col gap-4">
               <TextField
                 label="Name"
@@ -93,7 +93,7 @@ export function CreateAgentDialog({ isEmpty }: { isEmpty: boolean }) {
                 placeholder="Research agent"
               />
 
-              <div className="w-full flex flex-col p-3 rounded-2xl border border-blue-500/40">
+              <div className="w-full flex flex-col p-3 border border-line">
                 <p className="font-medium text-sm">Limits</p>
                 <p className="text-xs text-fg/60 mt-1">
                   How much is this agent allowed to spend? Leave blank for carte
@@ -121,7 +121,7 @@ export function CreateAgentDialog({ isEmpty }: { isEmpty: boolean }) {
                     placeholder="2000"
                   />
                 </div>
-                <div className="text-xs p-2 w-full bg-blue-500/20 mt-4">
+                <div className="text-xs p-2 w-full bg-info/10 mt-4">
                   Enter credit equivalent.{" "}
                   <span className="font-medium">
                     100 credits = 1 cent (0.01 USD).
@@ -129,7 +129,7 @@ export function CreateAgentDialog({ isEmpty }: { isEmpty: boolean }) {
                 </div>
               </div>
 
-              {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
+              {error && <p className="mb-3 text-sm text-danger">{error}</p>}
 
               <div className="flex justify-end gap-2">
                 <Button onClick={reset} variant="secondary">
@@ -139,7 +139,7 @@ export function CreateAgentDialog({ isEmpty }: { isEmpty: boolean }) {
                   onClick={() => (unlimited ? setStep("confirm") : submit())}
                   disabled={pending || name.trim() === ""}
                 >
-                  {pending && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {pending && <Loader className="size-4" />}
                   Create
                 </Button>
               </div>
@@ -151,7 +151,7 @@ export function CreateAgentDialog({ isEmpty }: { isEmpty: boolean }) {
           <>
             <div className="mb-4 flex items-start gap-3">
               <div>
-                <h2 className="text-lg font-semibold">Going Carte Blanche?</h2>
+                <h2 className="text-lg font-medium">Going Carte Blanche?</h2>
                 <p className="mt-2 text-sm text-neutral-600">
                   You're creating an agent with no spending limit. It's a ballsy
                   move, are you sure you want to proceed?
@@ -171,7 +171,7 @@ export function CreateAgentDialog({ isEmpty }: { isEmpty: boolean }) {
                 disabled={pending}
               >
                 <div className="flex gap-2 items-center">
-                  {pending && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {pending && <Loader className="size-4" />}
                   Go Carte Blanche
                 </div>
               </Button>
@@ -181,13 +181,13 @@ export function CreateAgentDialog({ isEmpty }: { isEmpty: boolean }) {
 
         {step === "secret" && (
           <>
-            <h2 className="mb-1 text-lg font-semibold">Copy your Agent Key</h2>
+            <h2 className="mb-1 text-lg font-medium">Copy your Agent Key</h2>
             <p className="text-sm text-fg/60">
               For security reasons, you can only see this key once. Copy it and
               if you intend to reuse it, store it somewhere secure.
             </p>
 
-            <div className="flex items-center gap-3 my-8 rounded-xl bg-fg/10 p-3">
+            <div className="flex items-center gap-3 my-8 bg-fg/10 p-3">
               <code className="flex-1 break-all font-medium text-sm">
                 {secret}
               </code>
@@ -196,10 +196,10 @@ export function CreateAgentDialog({ isEmpty }: { isEmpty: boolean }) {
                   await navigator.clipboard.writeText(secret);
                   setCopied(true);
                 }}
-                className="shrink-0 rounded p-1.5 rounded hover:bg-fg/10"
+                className="shrink-0 p-1.5 hover:bg-fg/10"
               >
                 {copied
-                  ? <Check className="h-4 w-4 text-green-600" />
+                  ? <Check className="h-4 w-4 text-success" />
                   : <Copy className="h-4 w-4" />}
               </button>
             </div>

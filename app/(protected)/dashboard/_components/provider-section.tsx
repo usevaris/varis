@@ -109,7 +109,7 @@ function FailureBreakdown({
   ) return null;
 
   return (
-    <div className="rounded-2xl mt-6 border border-amber-500/20 bg-amber-500/3 p-4">
+    <div className="mt-6 border border-warning/20 bg-warning/3 p-4">
       <p className="text-sm font-medium text-fg/80">
         Why invocations failed, last {ACTIVITY_WINDOW_DAYS} days
       </p>
@@ -124,7 +124,7 @@ function FailureBreakdown({
         ? (
           <div className="mt-3 flex flex-col gap-2">
             {FAILURE_REASONS.map((reason) => (
-              <Skeleton key={reason} className="h-8 w-full rounded-lg" />
+              <Skeleton key={reason} className="h-8 w-full" />
             ))}
           </div>
         )
@@ -138,7 +138,7 @@ function FailureBreakdown({
               (reason) => (
                 <div
                   key={reason}
-                  className="flex flex-col items-start gap-2 rounded-xl border border-fg/10 p-3"
+                  className="flex flex-col items-start gap-2 border border-fg/10 p-3"
                 >
                   <span
                     className={`shrink-0 text-base font-medium tabular-nums ${

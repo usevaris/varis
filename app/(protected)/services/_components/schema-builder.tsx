@@ -118,7 +118,7 @@ export function SchemaBuilder({
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h3 className="text-sm font-medium">{title}</h3>
         {description && (
           <p className="text-xs text-fg/60 mt-0.5">{description}</p>
         )}
@@ -126,7 +126,7 @@ export function SchemaBuilder({
 
       {lossy
         ? (
-          <p className="text-xs text-fg/60 rounded-xl border border-fg/8 p-3">
+          <p className="text-xs text-fg/60 border border-fg/8 p-3">
             This schema uses structure the builder can&apos;t display (nested
             objects, unions, etc). Edit it in the code panel on the right — your
             changes there are still saved.
@@ -141,7 +141,7 @@ export function SchemaBuilder({
               {fields.map((field) => (
                 <div
                   key={field.key}
-                  className="flex items-center gap-2 text-sm rounded-full border border-fg/8 px-3 py-2"
+                  className="flex items-center gap-2 text-sm border border-fg/8 px-3 py-2"
                 >
                   <p className="flex-1 ml-2 truncate">
                     {field.key}{" "}
@@ -165,7 +165,7 @@ export function SchemaBuilder({
                     type="button"
                     title="Remove"
                     onClick={() => removeField(field.key)}
-                    className="shrink-0 rounded-full cursor-pointer p-1 text-fg/50 hover:text-red-500/60"
+                    className="shrink-0 cursor-pointer p-1 text-fg/50 hover:text-danger/60"
                     aria-label={`Remove ${field.key}`}
                   >
                     <Trash2 size={16} className="" />
@@ -174,7 +174,7 @@ export function SchemaBuilder({
               ))}
             </div>
 
-            <div className="flex flex-col gap-2 rounded-3xl bg-fg/2 border border-fg/8 p-3 pt-4">
+            <div className="flex flex-col gap-2 bg-fg/2 border border-fg/8 p-3 pt-4">
               <div className="flex items-start gap-2">
                 <TextField
                   placeholder="field_key"
@@ -221,7 +221,7 @@ export function SchemaBuilder({
                 <button
                   type="button"
                   onClick={addField}
-                  className="text-xs font-medium rounded-full px-3 py-1.5 bg-fg/5 hover:bg-fg/10"
+                  className="text-xs font-medium px-3 py-1.5 bg-fg/5 hover:bg-fg/10"
                 >
                   Add field
                 </button>

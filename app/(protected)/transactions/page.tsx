@@ -18,12 +18,12 @@ function TransactionsSkeleton() {
   return (
     <div className="px-6 h-full flex flex-col gap-3">
       <div className="pt-3 pb-1 sticky top-0 bg-bg flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Transactions</h1>
+        <h1 className="text-xl font-medium">Transactions</h1>
       </div>
-      <Skeleton className="h-6 w-64 rounded-full" />
+      <Skeleton className="h-6 w-64" />
       {Array.from(
         { length: 8 },
-        (_, i) => <Skeleton key={i} className="h-10 w-full rounded-lg" />,
+        (_, i) => <Skeleton key={i} className="h-10 w-full" />,
       )}
     </div>
   );

@@ -6,8 +6,8 @@ export function ServiceDetailSkeleton() {
       <div className="py-3 flex items-center justify-between gap-4">
         <Skeleton className="h-7 w-48" />
         <div className="flex gap-2">
-          <Skeleton className="h-10 w-20 rounded-full" />
-          <Skeleton className="h-10 w-20 rounded-full" />
+          <Skeleton className="h-10 w-20" />
+          <Skeleton className="h-10 w-20" />
         </div>
       </div>
 
@@ -23,20 +23,20 @@ export function ServiceDetailSkeleton() {
       <div className="py-4 border-b border-fg/8">
         <Skeleton className="h-4 w-24 mb-3" />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Skeleton className="h-40 rounded-2xl" />
-          <Skeleton className="h-40 rounded-2xl" />
+          <Skeleton className="h-40" />
+          <Skeleton className="h-40" />
         </div>
       </div>
 
       <div className="flex-1 flex flex-col py-4 min-h-0">
         <Skeleton className="h-4 w-20 mb-3" />
-        <div className="flex-1  space-y-2 w-full rounded-2xl p-3 border border-fg/8">
+        <div className="flex-1 space-y-2 w-full p-3 border border-fg/8">
           {Array.from({ length: 8 }).map((_, index) => (
             <div key={index} className="flex h-fit justify-between py-2 mr-24">
-              <Skeleton className="w-36 h-3 rounded-sm" />
-              <Skeleton className="w-36 h-3 rounded-sm" />
-              <Skeleton className="w-36 h-3 rounded-sm" />
-              <Skeleton className="w-36 h-3 rounded-sm" />
+              <Skeleton className="w-36 h-3" />
+              <Skeleton className="w-36 h-3" />
+              <Skeleton className="w-36 h-3" />
+              <Skeleton className="w-36 h-3" />
             </div>
           ))}
         </div>

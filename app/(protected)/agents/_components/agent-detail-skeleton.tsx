@@ -5,7 +5,7 @@ export function AgentDetailSkeleton() {
     <div className="px-6 h-full flex flex-col">
       <div className="py-3 flex items-center justify-between gap-4">
         <Skeleton className="h-7 w-48" />
-        <Skeleton className="h-9 w-9 rounded-full" />
+        <Skeleton className="h-9 w-9" />
       </div>
 
       <div className="flex flex-wrap gap-x-8 gap-y-4 py-4 border-y border-fg/8">
@@ -19,13 +19,13 @@ export function AgentDetailSkeleton() {
 
       <div className="flex-1 flex flex-col py-4 min-h-0">
         <Skeleton className="h-4 w-20 mb-3" />
-        <div className="flex-1  space-y-2 w-full rounded-2xl p-3 border border-fg/8">
+        <div className="flex-1 space-y-2 w-full p-3 border border-fg/8">
           {Array.from({ length: 8 }).map((_, index) => (
             <div key={index} className="flex h-fit justify-between py-2 mr-24">
-              <Skeleton className="w-36 h-3 rounded-sm" />
-              <Skeleton className="w-36 h-3 rounded-sm" />
-              <Skeleton className="w-36 h-3 rounded-sm" />
-              <Skeleton className="w-36 h-3 rounded-sm" />
+              <Skeleton className="w-36 h-3" />
+              <Skeleton className="w-36 h-3" />
+              <Skeleton className="w-36 h-3" />
+              <Skeleton className="w-36 h-3" />
             </div>
           ))}
         </div>

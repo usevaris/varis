@@ -54,7 +54,7 @@ export function ServiceContract({ service }: { service: ServiceDetail }) {
   return (
     <div className="flex flex-col gap-3 py-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-fg">Contract</h2>
+        <h2 className="text-sm font-medium text-fg">Contract</h2>
         <SegmentedControl
           size="md"
           options={VIEW_OPTIONS}
@@ -67,7 +67,7 @@ export function ServiceContract({ service }: { service: ServiceDetail }) {
         ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {service.instructions && (
-              <div className="flex flex-col gap-2 rounded-3xl border border-fg/8 px-6 py-5 md:col-span-2">
+              <div className="flex flex-col gap-2 border border-fg/8 px-6 py-5 md:col-span-2">
                 <h3 className="text-xs font-medium uppercase tracking-wide text-fg/60">
                   Instructions for agents
                 </h3>
@@ -89,7 +89,7 @@ export function ServiceContract({ service }: { service: ServiceDetail }) {
           </div>
         )
         : (
-          <div className="h-96 rounded-2xl border border-fg/8 bg-fg/2 p-1">
+          <div className="h-96 border border-fg/8 bg-fg/2 p-1">
             <CodeEditor
               value={codeText}
               onChange={() => {}}
@@ -113,7 +113,7 @@ function SchemaFieldList({
   lossy: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-2 rounded-3xl border border-fg/8 px-6 py-5">
+    <div className="flex flex-col gap-2 border border-fg/8 px-6 py-5">
       <h3 className="text-xs font-medium uppercase tracking-wide text-fg/60">
         {title}
       </h3>
@@ -137,7 +137,7 @@ function SchemaFieldList({
                       {field.key}
                     </span>
                     {!field.required && (
-                      <span className="rounded-full ml-2 bg-fg/8 px-1.5 py-0.5 text-[10px] text-fg/60">
+                      <span className="ml-2 bg-fg/8 px-1.5 py-0.5 text-[10px] text-fg/60">
                         optional
                       </span>
                     )}
@@ -164,7 +164,7 @@ function SchemaFieldList({
                         {field.itemFields.map((item) => (
                           <span
                             key={item.key}
-                            className="flex items-center gap-1.5 rounded-full border border-fg/8 px-2 py-0.5 text-[11px] text-fg/70"
+                            className="flex items-center gap-1.5 border border-fg/8 px-2 py-0.5 text-[11px] text-fg/70"
                           >
                             {item.key}
                             <span className="italic text-fg/45">

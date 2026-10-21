@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
 import { Button } from "@/app/_shared/components/button";
 import { TopUpAmountPicker } from "@/app/_shared/components/top-up-amount-picker";
 import { useTopUpAmount } from "@/lib/payments/top-up-amount";
 import { startFundingCheckoutAction } from "../actions";
+import { Loader } from "@/app/_shared/components/loader";
 
 /** Amount, then Stripe Checkout. No saved cards: this page has no account. */
 export function FundForm({
@@ -50,15 +50,14 @@ export function FundForm({
         disabled={pending}
       />
 
-      {error && <p className="mt-6 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-6 text-sm text-danger">{error}</p>}
 
       <Button
-        variant="accent"
         className="mt-10 w-full py-3"
         onClick={pay}
         disabled={amount.amountCents === null || pending}
       >
-        {pending && <Loader2 className="h-4 w-4 animate-spin" />}
+        {pending && <Loader className="size-4" />}
         Pay {amount.amountLabel}
       </Button>
     </>

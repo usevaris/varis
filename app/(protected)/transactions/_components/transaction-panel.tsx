@@ -89,7 +89,7 @@ function TransactionDetails({
         </MetadataItem>
         <MetadataItem label="Amount">
           <span
-            className={row.credits > 0 ? "text-emerald-600 dark:text-emerald-400" : undefined}
+            className={row.credits > 0 ? "text-success" : undefined}
           >
             {formatSignedCredits(row.credits)}
           </span>
@@ -188,7 +188,7 @@ export function TransactionPanel({
   let body: ReactNode;
   if (isError) {
     body = (
-      <p className="text-sm text-red-600">Could not load this transaction.</p>
+      <p className="text-sm text-danger">Could not load this transaction.</p>
     );
   } else if (isPending || !data) {
     body = <DetailsSkeleton />;

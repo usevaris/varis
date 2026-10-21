@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
 import { Check, Copy } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
 import { SegmentedControl } from "@/app/_shared/components/segmented-control";
 import { type DesktopOs, neverChanges, visitorOs } from "@/lib/visitor-os";
 import { DocLink } from "./doc-link";
@@ -41,11 +41,11 @@ export function InstallCard({
     installs[0];
 
   return (
-    <div className="grid gap-5 rounded-2xl border border-fg/8 p-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:items-center md:gap-8">
+    <div className="grid gap-5 border border-fg/8 p-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:items-center md:gap-8">
       <div className="flex flex-col gap-2">
-        <p className="flex items-center gap-2 text-sm font-semibold">
+        <p className="flex items-center gap-2 text-sm font-medium">
           {badge && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded bg-blue-600 px-1 text-[10px] font-bold text-white">
+            <span className="chamfer flex h-5 min-w-5 items-center justify-center bg-brand pl-1.5 pr-2 text-[10px] font-medium text-on-brand">
               {badge}
             </span>
           )}
@@ -84,7 +84,7 @@ function CommandBlock({ commands }: { commands: string[] }) {
   }
 
   return (
-    <div className="flex items-start gap-2 rounded-xl bg-fg/5 py-2.5 pr-2 pl-4">
+    <div className="flex items-start gap-2 bg-fg/5 py-2.5 pr-2 pl-4">
       <pre className="min-w-0 flex-1 overflow-x-auto py-0.5 font-mono text-[13px] leading-relaxed">
         {commands.map((command) => (
           <div key={command} className="whitespace-pre">
@@ -97,9 +97,9 @@ function CommandBlock({ commands }: { commands: string[] }) {
         type="button"
         onClick={copy}
         aria-label={copied ? "Copied" : "Copy command"}
-        className="shrink-0 cursor-pointer rounded-md p-1.5 text-fg/50 hover:bg-fg/10 hover:text-fg"
+        className="shrink-0 cursor-pointer p-1.5 text-fg/50 hover:bg-fg/10 hover:text-fg"
       >
-        {copied ? <Check className="size-4 text-green-600" /> : <Copy className="size-4" />}
+        {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}
       </button>
     </div>
   );

@@ -72,13 +72,13 @@ export function AgentActionsMenu({
           type="button"
           onClick={() => setMenuOpen((v) => !v)}
           aria-label="Agent actions"
-          className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-fg/5"
+          className="flex h-9 w-9 items-center justify-center hover:bg-fg/5"
         >
           <EllipsisVertical className="h-4 w-4" />
         </button>
 
         {menuOpen && (
-          <div className="absolute right-0 top-full z-10 mt-1 w-48 rounded-xl border border-fg/8 bg-bg overflow-hidden shadow-lg">
+          <div className="absolute right-0 top-full z-10 mt-1 w-48 border border-fg/8 bg-bg overflow-hidden">
             <button
               type="button"
               onClick={() => {
@@ -103,7 +103,7 @@ export function AgentActionsMenu({
               type="button"
               onClick={handleRevoke}
               disabled={revoked || revokeMutation.isPending}
-              className="w-full px-3 py-2 text-left cursor-pointer text-sm hover:text-red-500 hover:bg-red-500/5 disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full px-3 py-2 text-left cursor-pointer text-sm hover:text-danger hover:bg-danger/5 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {"Revoke"}
             </button>

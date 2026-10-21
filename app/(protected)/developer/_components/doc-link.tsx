@@ -18,7 +18,7 @@ export function DocLink({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={`inline-flex items-center gap-1 self-start text-sm font-medium text-blue-600 hover:underline hover:underline-offset-4 dark:text-blue-400 ${className}`}
+      className={`inline-flex items-center gap-1 self-start text-sm font-medium text-link hover:underline hover:underline-offset-4 ${className}`}
     >
       {children}
       <ArrowUpRight aria-hidden className="size-3.5" />

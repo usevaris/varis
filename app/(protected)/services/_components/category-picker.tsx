@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { X } from "lucide-react";
+import { useState } from "react";
 import type { ServiceCategory } from "@/lib/queries/agent";
 
 export interface CategoryPickerProps {
@@ -51,18 +51,18 @@ export function CategoryPicker({
 
   return (
     <div className="relative">
-      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-fg/8 p-2">
+      <div className="flex flex-wrap items-center gap-1.5 border border-fg/8 p-2">
         {selectedCategories.map((category) => (
           <span
             key={category.slug}
-            className="flex items-center gap-1 rounded-full bg-fg/10 py-1 pl-2.5 pr-1.5 text-xs font-medium text-fg/80"
+            className="chamfer flex items-center gap-1 bg-fg/10 py-1 pl-2.5 pr-2.5 text-xs font-medium text-fg/80"
           >
             {category.label}
             <button
               type="button"
               onClick={() => onToggle(category.slug)}
               aria-label={`Remove ${category.label}`}
-              className="rounded-full p-0.5 hover:bg-fg/15"
+              className="p-0.5 hover:bg-fg/15"
             >
               <X size={11} />
             </button>
@@ -82,7 +82,7 @@ export function CategoryPicker({
       </div>
 
       {open && matches.length > 0 && (
-        <div className="absolute z-10 mt-1 w-full max-h-56 overflow-y-auto rounded-xl border border-fg/8 bg-bg shadow-lg">
+        <div className="absolute z-10 mt-1 w-full max-h-56 overflow-y-auto border border-fg/8 bg-bg">
           {matches.map((category) => (
             <button
               key={category.slug}

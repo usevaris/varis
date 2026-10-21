@@ -58,7 +58,7 @@ export function BalancePanel() {
             <Button
               variant="secondary"
               onClick={() => setTopUpOpen(true)}
-              className="-mt-1 -mr-1 pr-3! pl-2.5! bg-fg/2 py-2! text-xs spectrum-border"
+              className="-mt-1 -mr-1 pr-3! pl-2.5! py-2! text-xs"
             >
               <Plus size={14} />
               Top up
@@ -87,10 +87,10 @@ export function BalancePanel() {
 
 function LowBalanceWarning({ available }: { available: number }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/8 p-4">
+    <div className="flex items-center gap-3 border border-warning/30 bg-warning/8 p-4">
       <AlertTriangle
         size={16}
-        className="shrink-0 text-amber-600 dark:text-amber-500"
+        className="shrink-0 text-warning"
       />
 
       <p>

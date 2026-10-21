@@ -1,5 +1,6 @@
 "use client";
 
+import { Bot, BoxIcon, KeyRound } from "lucide-react";
 import Link from "next/link";
 import { Skeleton } from "@/app/_shared/components/skeleton";
 import { workspaceQuery } from "@/lib/queries/identity";
@@ -10,7 +11,6 @@ import { ProviderSection } from "./_components/provider-section";
 import { RecentTransactions } from "./_components/recent-transactions";
 import { Section, SectionError } from "./_components/stat-card";
 import React, { Suspense } from "react";
-import { Bot, BoxIcon, KeyRound } from "lucide-react";
 import { TopUpReturnNotice } from "./_components/top-up-return-notice";
 import { EarningsPanel } from "./_components/earnings-panel";
 
@@ -26,7 +26,7 @@ export default function DashboardPage() {
   return (
     <div className="px-6 h-full overflow-y-auto flex flex-col">
       <div className="sticky top-0 bg-bg pt-3 pb-1 flex items-center justify-between">
-        <h1 className="text-lg font-semibold">Dashboard</h1>
+        <h1 className="text-lg font-medium">Dashboard</h1>
       </div>
 
       <Suspense>
@@ -78,7 +78,7 @@ function RolesSkeleton() {
       <div className="grid gap-3 sm:grid-cols-3">
         {Array.from(
           { length: 3 },
-          (_, i) => <Skeleton key={i} className="h-24 w-full rounded-2xl" />,
+          (_, i) => <Skeleton key={i} className="h-24 w-full" />,
         )}
       </div>
     </div>
@@ -131,10 +131,10 @@ function StartCard({
   return (
     <Link
       href={href}
-      className="flex flex-col gap-3 rounded-2xl border border-fg/8 p-4 transition-colors hover:bg-fg/5"
+      className="flex flex-col gap-3 border border-fg/8 p-4 transition-colors hover:bg-fg/5"
     >
       {icon}
-      <p className="text-sm font-semibold">{title}</p>
+      <p className="text-sm font-medium">{title}</p>
       <p className="text-xs text-fg/70">{body}</p>
     </Link>
   );

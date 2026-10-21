@@ -23,7 +23,7 @@ export function RecentTransactions() {
 
   return (
     <Section title="Recent activity">
-      <div className="rounded-2xl overflow-hidden border border-fg/8">
+      <div className="overflow-hidden border border-fg/8">
         {isError
           ? (
             <div className="p-4">
@@ -38,7 +38,7 @@ export function RecentTransactions() {
                 (_, i) => (
                   <Skeleton
                     key={i}
-                    className="h-8 w-full rounded-lg"
+                    className="h-8 w-full"
                   />
                 ),
               )}
@@ -76,12 +76,12 @@ function RecentRow({ row }: { row: TransactionRow }) {
       className="flex items-center gap-2 px-4 py-3 transition-colors hover:bg-fg/5"
     >
       <span
-        className={`w-2 h-2 rounded-full ${
+        className={`w-2 h-2 ${
           row.status === "hold"
-            ? "bg-amber-500"
+            ? "bg-warning"
             : row.status === "settled"
-            ? "bg-emerald-500"
-            : "bg-red-500"
+            ? "bg-success"
+            : "bg-danger"
         }`}
       />
       <p className="min-w-0 flex-1">

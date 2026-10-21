@@ -25,7 +25,7 @@ export default function DeveloperPage() {
   return (
     <div className="px-6 h-full overflow-y-auto flex flex-col">
       <div className="py-3 sticky top-0 bg-bg z-50 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Developer resources</h1>
+        <h1 className="text-xl font-medium">Developer resources</h1>
       </div>
 
       <div className="flex max-w-5xl flex-col gap-10 pt-4 pb-24">

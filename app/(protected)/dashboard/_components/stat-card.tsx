@@ -40,7 +40,7 @@ export function StatCard({
       </div>
       <p
         className={`tabular-nums ${
-          emphasis ? "text-3xl font-semibold" : "text-xl font-medium"
+          emphasis ? "text-3xl font-medium" : "text-xl font-medium"
         }`}
       >
         {value}
@@ -50,7 +50,7 @@ export function StatCard({
   );
 
   const className =
-    "flex flex-col gap-1.5 rounded-2xl border border-fg/8 p-4 min-w-0";
+    "flex flex-col gap-1.5 border border-fg/8 p-4 min-w-0";
 
   if (onClick) {
     return (
@@ -84,7 +84,7 @@ export function StatCardSkeleton({ count = 3 }: { count?: number }) {
       {Array.from({ length: count }, (_, i) => (
         <div
           key={i}
-          className="flex flex-col gap-2 rounded-2xl border border-fg/8 p-4"
+          className="flex flex-col gap-2 border border-fg/8 p-4"
         >
           <Skeleton className="h-3 w-20" />
           <Skeleton className="h-7 w-24" />
@@ -106,7 +106,7 @@ export function Section({
   return (
     <section className="flex flex-col gap-3">
       <div>
-        {title && <h2 className="text-sm font-semibold text-fg">{title}</h2>}
+        {title && <h2 className="text-sm font-medium text-fg">{title}</h2>}
         {description && <p className="text-xs text-fg/60">{description}</p>}
       </div>
       {children}
@@ -115,5 +115,5 @@ export function Section({
 }
 
 export function SectionError({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-red-600">{children}</p>;
+  return <p className="text-sm text-danger">{children}</p>;
 }

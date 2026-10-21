@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@/app/_shared/components/badge";
 import { agentDetailQuery, serviceCategoriesQuery } from "@/lib/queries/agent";
 import { AgentActionsMenu } from "./agent-actions-menu";
 import { AgentMetadata } from "./agent-metadata";
@@ -15,18 +16,16 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
   }
 
   if (isError || !agent) {
-    return <p className="p-6 text-sm text-red-600">Could not load agent.</p>;
+    return <p className="p-6 text-sm text-danger">Could not load agent.</p>;
   }
 
   return (
     <div className="px-6 h-full overflow-y-auto flex flex-col">
       <div className="sticky top-0 z-50 bg-bg pt-3 pb-1 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <h1 className="text-lg font-semibold truncate">{agent.name}</h1>
+          <h1 className="text-lg font-medium truncate">{agent.name}</h1>
           {agent.revoked_at && (
-            <span className="shrink-0 rounded-full bg-fg/8 px-2 py-1 text-fg/80 text-xs">
-              Revoked
-            </span>
+            <Badge tone="critical">Revoked</Badge>
           )}
         </div>
 

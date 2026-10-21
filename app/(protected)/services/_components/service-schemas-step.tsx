@@ -41,7 +41,7 @@ export function ServiceSchemasStep({
           onChange={onInputChange}
         />
         {inputError && (
-          <p role="alert" className="px-3 text-xs text-red-500">
+          <p role="alert" className="px-3 text-xs text-danger">
             {inputError}
           </p>
         )}

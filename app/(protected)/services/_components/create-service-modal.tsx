@@ -1,7 +1,7 @@
 "use client";
 
+import { TriangleAlert, X } from "lucide-react";
 import { SetStateAction, useEffect, useRef, useState } from "react";
-import { Loader2, TriangleAlert, X } from "lucide-react";
 import { Modal } from "@/app/_shared/components/modal";
 import { Button } from "@/app/_shared/components/button";
 import { CodeEditor } from "@/app/_shared/components/code-editor";
@@ -42,6 +42,7 @@ import {
 } from "./draft-payload";
 import { ServiceSchemasStep } from "./service-schemas-step";
 import { CategoryPicker } from "./category-picker";
+import { Loader } from "@/app/_shared/components/loader";
 
 export function toTitleCase(value: string): string {
   return value
@@ -495,7 +496,6 @@ export function CreateServiceModal({
       <Button
         onClick={() => setInternalOpen(true)}
         variant={isEmpty ? "primary" : "secondary"}
-        className={isEmpty ? "" : "waitlist-arc border-none"}
       >
         Add service
       </Button>
@@ -513,7 +513,7 @@ export function CreateServiceModal({
   return (
     <>
       <Modal open={open} onClose={reset} size="full">
-        <div className="h-full w-full flex overflow-hidden rounded-4xl spectrum-border bg-bg shadow-xl">
+        <div className="h-full w-full flex overflow-hidden border border-line bg-bg">
           {/* Left Pane */}
           <FormPanel
             title={title}
@@ -628,7 +628,7 @@ function FormPanel(
   return (
     <div className="grid min-h-0 flex-1 overflow-hidden">
       <div className="px-8 pt-6">
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <h2 className="text-lg font-medium">{title}</h2>
       </div>
       <div className="flex flex-col gap-6 overflow-y-auto p-6">
         <div className="flex flex-col gap-6 w-full max-w-sm mx-auto">
@@ -671,7 +671,7 @@ function FormPanel(
           <TextareaField
             label="Description"
             value={description}
-            className="rounded-3xl!"
+            className=""
             onChange={(e) =>
               setState((prev) => ({
                 ...prev,
@@ -684,7 +684,7 @@ function FormPanel(
           <TextareaField
             label="Instructions (optional)"
             value={instructions}
-            className="rounded-3xl!"
+            className=""
             onChange={(e) =>
               setState((prev) => ({
                 ...prev,
@@ -753,7 +753,7 @@ function FormPanel(
 
           <div className="flex flex-col gap-1.5 md:col-span-2">
             <p className="ml-2 text-sm font-medium text-fg/70">
-              Categories<span className="text-red-500">*</span>
+              Categories<span className="text-danger">*</span>
             </p>
             <CategoryPicker
               allCategories={categories ?? []}
@@ -793,8 +793,8 @@ function FormPanel(
         <div className="shrink-0 w-full max-w-sm mx-auto py-4">
           {confirmDelete && canDelete
             ? (
-              <div className="flex flex-col gap-4 rounded-3xl border border-red-500/30 bg-red-500/5 p-3 pt-4">
-                <p className="flex items-center gap-2 pl-2 text-sm text-red-600">
+              <div className="flex flex-col gap-4 border border-danger/30 bg-danger/5 p-3 pt-4">
+                <p className="flex items-center gap-2 pl-2 text-sm text-danger">
                   <TriangleAlert size={16} />
                   Delete this draft? This can&apos;t be undone.
                 </p>
@@ -813,9 +813,10 @@ function FormPanel(
                   <Button
                     onClick={handleDeleteDraft}
                     disabled={isDeleting}
-                    className="!bg-red-600 !py-2 text-white"
+                    variant="danger"
+                    className="!py-2"
                   >
-                    {isDeleting && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {isDeleting && <Loader className="size-4" />}
                     Delete draft
                   </Button>
                 </div>
@@ -836,7 +837,7 @@ function FormPanel(
                         confirmDelete: true,
                       }))}
                     disabled={!serviceId}
-                    className="text-red-600 hover:bg-red-500/10"
+                    className="text-danger hover:bg-danger/10"
                   >
                     Delete draft
                   </Button>
@@ -847,7 +848,7 @@ function FormPanel(
                     inputFlatError !== undefined ||
                     instructions.trim().length > 2000 || isSubmitting}
                 >
-                  {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {isSubmitting && <Loader className="size-4" />}
                   {submitLabel}
                 </Button>
               </div>
@@ -877,7 +878,7 @@ function CodePanel(
           type="button"
           onClick={reset}
           aria-label="Close"
-          className="rounded-full p-2 hover:bg-fg/5"
+          className="p-2 hover:bg-fg/5"
         >
           <X className="h-5 w-5" />
         </button>
@@ -892,8 +893,8 @@ function CodePanel(
         />
       </div>
       {codeError && (
-        <div className="py-2 px-3 w-full rounded-full mb-2 bg-red-500/10">
-          <p className="shrink-0 text-xs text-red-500">
+        <div className="py-2 px-3 w-full mb-2 bg-danger/10">
+          <p className="shrink-0 text-xs text-danger">
             {codeError} It&apos;s typically safer to use the form instead.
           </p>
         </div>

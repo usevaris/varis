@@ -56,7 +56,7 @@ export function ServiceActionsBar({ service }: { service: ServiceDetail }) {
         <Button
           variant="ghost"
           onClick={() => setConfirmation("delete")}
-          className="text-red-600 hover:bg-red-500/10"
+          className="text-danger hover:bg-danger/10"
         >
           Delete
         </Button>
@@ -65,7 +65,7 @@ export function ServiceActionsBar({ service }: { service: ServiceDetail }) {
         <Button
           variant="ghost"
           onClick={() => setConfirmation("disable")}
-          className="text-red-600 hover:bg-red-500/10"
+          className="text-danger hover:bg-danger/10"
         >
           Disable
         </Button>

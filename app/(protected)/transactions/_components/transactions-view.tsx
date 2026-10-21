@@ -1,6 +1,6 @@
 "use client";
 
-import { AuroraCard } from "@/app/_shared/components/aurora-card";
+import { NoteCard } from "@/app/_shared/components/note-card";
 import { type ReactNode, useCallback, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -38,12 +38,12 @@ const columns: DataTableColumn<TransactionRow>[] = [
     render: (row) => (
       <p className="text-sm flex items-center text-fg">
         <span
-          className={`mr-2 h-2 w-2 rounded-full ${
+          className={`mr-2 h-2 w-2 ${
             row.status === "hold"
-              ? "bg-amber-500"
+              ? "bg-warning"
               : row.status === "settled"
-              ? "bg-emerald-500"
-              : "bg-red-500"
+              ? "bg-success"
+              : "bg-danger"
           }`}
         />{" "}
         {formatDateTime(row.created_at)}
@@ -147,7 +147,7 @@ export function TransactionsView() {
   let body: ReactNode;
   if (isError) {
     body = (
-      <p className="text-sm text-red-600">
+      <p className="text-sm text-danger">
         Could not load transactions: {error.message}
       </p>
     );
@@ -156,7 +156,7 @@ export function TransactionsView() {
       <div className="mt-4 flex flex-col gap-2">
         {Array.from(
           { length: 8 },
-          (_, i) => <Skeleton key={i} className="h-10 w-full rounded-lg" />,
+          (_, i) => <Skeleton key={i} className="h-10 w-full" />,
         )}
       </div>
     );
@@ -182,7 +182,7 @@ export function TransactionsView() {
             aria-label="Previous page"
             disabled={cursors.length === 0 || isPlaceholderData}
             onClick={() => setCursors((prev) => prev.slice(0, -1))}
-            className="rounded-full p-1.5 hover:bg-fg/5 cursor-pointer disabled:pointer-events-none disabled:opacity-40"
+            className="p-1.5 hover:bg-fg/5 cursor-pointer disabled:pointer-events-none disabled:opacity-40"
           >
             <ChevronLeft size={16} />
           </button>
@@ -194,7 +194,7 @@ export function TransactionsView() {
               setCursors((prev) =>
                 data.nextCursor ? [...prev, data.nextCursor] : prev
               )}
-            className="rounded-full p-1.5 hover:bg-fg/5 cursor-pointer disabled:pointer-events-none disabled:opacity-40"
+            className="p-1.5 hover:bg-fg/5 cursor-pointer disabled:pointer-events-none disabled:opacity-40"
           >
             <ChevronRight size={16} />
           </button>
@@ -206,7 +206,7 @@ export function TransactionsView() {
   return (
     <div className="px-6 h-full overflow-y-auto flex flex-col">
       <div className="pt-3 pb-1 sticky top-0 bg-bg flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Transactions</h1>
+        <h1 className="text-xl font-medium">Transactions</h1>
         <TransactionFiltersBar
           filters={filters}
           onChange={handleFiltersChange}
@@ -227,8 +227,8 @@ function EmptyState() {
   return (
     <div className="h-full w-full mt-8 flex flex-col gap-2 justify-between">
       <p className="text-sm text-fg/70">No transactions yet.</p>
-      <AuroraCard className="max-w-md w-full mb-6 self-end">
-        <p className="text-sm font-semibold">About Transactions</p>
+      <NoteCard className="max-w-md w-full mb-6 self-end">
+        <p className="text-sm font-medium">About Transactions</p>
         <p className="text-xs text-fg/70">
           A transactions is recorded every time your agents invoke paid
           services, you earn from published services, and you receive a grant.
@@ -237,7 +237,7 @@ function EmptyState() {
           Let your agents invoke services, or publish a service of your own, to
           start completing transactions.
         </p>
-      </AuroraCard>
+      </NoteCard>
     </div>
   );
 }

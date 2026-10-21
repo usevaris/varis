@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
 import { Modal } from "@/app/_shared/components/modal";
 import { Button } from "@/app/_shared/components/button";
 import { TextField } from "@/app/_shared/components/inputs";
 import { showToast } from "@/app/_shared/components/toast";
 import { useUpdateAgentLimits } from "@/lib/queries/agent";
+import { Loader } from "@/app/_shared/components/loader";
 
 export function UpdateLimitsModal({
   open,
@@ -52,8 +52,8 @@ export function UpdateLimitsModal({
 
   return (
     <Modal open={open} onClose={onClose}>
-      <div className="max-w-md w-full shrink-0 rounded-3xl spectrum-border bg-bg p-6 shadow-xl">
-        <h2 className="text-lg font-semibold">Update limits</h2>
+      <div className="max-w-md w-full shrink-0 border border-line bg-bg p-6">
+        <h2 className="text-lg font-medium">Update limits</h2>
         <p className="mt-1 text-sm text-fg/60">
           Leave a field blank for no limit.
         </p>
@@ -82,7 +82,7 @@ export function UpdateLimitsModal({
         </div>
 
         {mutation.isError && (
-          <p className="mt-3 text-sm text-red-600">
+          <p className="mt-3 text-sm text-danger">
             Could not update limits. Try again.
           </p>
         )}
@@ -96,7 +96,7 @@ export function UpdateLimitsModal({
             Cancel
           </Button>
           <Button onClick={submit} disabled={mutation.isPending}>
-            {mutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+            {mutation.isPending && <Loader className="size-4" />}
             Save
           </Button>
         </div>
