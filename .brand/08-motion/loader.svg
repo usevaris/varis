@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img" aria-label="Loading">
-<style>path{fill:#FF5B14;opacity:.22;animation:lane 1.2s cubic-bezier(.2,0,0,1) infinite}
-@keyframes lane{0%{opacity:.22}25%{opacity:1}50%,100%{opacity:.22}}
-@media (prefers-reduced-motion:reduce){path{animation:none;opacity:1}}</style><path d="M17.325 12.800L24.000 12.800L24.000 9.600L18.651 9.600L10.651 1.600L0.000 1.600L0.000 4.800L9.325 4.800ZM24.000 17.600L24.000 14.400L16.663 14.400L8.663 6.400L0.000 6.400L0.000 9.600L7.337 9.600L15.337 17.600ZM24.000 22.400L24.000 19.200L14.675 19.200L6.675 11.200L0.000 11.200L0.000 14.400L5.349 14.400L13.349 22.400Z" style="animation-delay:0ms"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 30 30" width="24" height="24" role="img" aria-label="Loading">
+<style>path{fill:#FF5B14;animation:1.2s cubic-bezier(.2,0,0,1) infinite}.a{animation-name:a}.b{animation-name:b}
+@keyframes a{0%{transform:translateX(0)}40%{transform:translateX(-2.4px)}80%,100%{transform:translateX(0)}}
+@keyframes b{0%{transform:translateX(0)}40%{transform:translateX(2.4px)}80%,100%{transform:translateX(0)}}
+@media (prefers-reduced-motion:reduce){path{animation:none}}</style>
+<path class="a" d="M5.947 9.616L0.000 15.563L3.668 19.231L13.284 9.616L3.668 0.000L0.000 3.668Z"/><path class="b" d="M18.053 14.384L24.000 8.437L20.332 4.769L10.716 14.384L20.332 24.000L24.000 20.332Z"/></svg>

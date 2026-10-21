@@ -4,11 +4,11 @@ Start with `Varis-Brand-Guidelines.pdf`. It explains every file here.
 
 | Folder | Contents |
 |---|---|
-| `01-logo` | Mark (three lanes, plus a two-lane cut for 32px and below), wordmark, horizontal and stacked lockups. SVG and PNG. |
+| `01-logo` | Mark (two chevrons; one file for every size), wordmark, horizontal and stacked lockups. SVG and PNG. |
 | `02-app-icons` | `favicon.svg`, `favicon.ico`, Apple touch icon, 192, 512, and maskable icons, `site.webmanifest`. |
 | `03-tokens` | `tokens.css` (light and dark), `tailwind-theme.css` for Tailwind v4, `tokens.json`. |
 | `04-fonts` | Static Geologica and JetBrains Mono instances with their Open Font Licenses. |
-| `05-graphics` | Lane bands and construction grids. |
+| `05-graphics` | Crops of the mark (the supergraphic) and construction grids. |
 | `06-iconography` | Sixteen SVG icons using `currentColor`. |
 | `08-motion` | Logo reveal (MP4, GIF, HTML), loader (SVG, GIF, MP4), storyboard frames. |
 | `09-marketing` | Social templates, Product Hunt gallery and thumbnails, Open Graph image, slides, email signature. |

@@ -42,7 +42,7 @@
   --font-sans: var(--font-text);
   --font-mono: var(--font-mono);
   --radius-DEFAULT: 0px;
-  --ease-lane: var(--ease-lane);
+  --ease-lock: var(--ease-lock);
   --ease-exit: var(--ease-exit);
   --ease-linear: var(--ease-linear);
 }

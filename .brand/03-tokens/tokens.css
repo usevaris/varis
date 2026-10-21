@@ -95,7 +95,7 @@
   --chamfer: 8px;         /* 45° corner cut for tags, chips, and image frames */
   --border-width: 1px;
   --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-focus);
-  --ease-lane: cubic-bezier(0.2, 0, 0, 1);
+  --ease-lock: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --ease-linear: linear;
   --duration-instant: 80ms;
