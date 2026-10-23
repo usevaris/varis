@@ -10,7 +10,7 @@
 
 begin;
 
-select plan (39);
+select plan (40);
 
 -- Privileges -----------------------------------------------------------------
 
@@ -311,6 +311,12 @@ select is (
   pg_temp.overview_change ('topups_by_others_credits'),
   100000::bigint,
   'an admin''s own top-up does not'
+);
+
+select is (
+  pg_temp.overview_change ('topups_total_credits'),
+  200000::bigint,
+  'the total counts every top-up, the admin''s included'
 );
 
 -- Top services ---------------------------------------------------------------

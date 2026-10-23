@@ -27,8 +27,8 @@
 -- an ambiguity error at runtime rather than at creation (see
 -- publish_service.sql).
 --
--- plpgsql throughout, because private.platform_admins and private.waitlist
--- load after this file and a plpgsql body isn't resolved until it runs.
+-- plpgsql throughout, because private.platform_admins loads after this file
+-- and a plpgsql body isn't resolved until it runs.
 
 -- True when the user is a platform admin. False, never an error, for anyone
 -- else, including a null user. The layout calls this to decide whether to
@@ -118,15 +118,17 @@ $$;
 --                          from another owner.
 --   self_serve_publishes   Proof point 3. Published services whose publisher
 --                          isn't a platform admin.
+--   topups_total           Settled top-ups by anyone, and their credits.
 --   topups_by_others       Settled top-ups on owners that aren't admin
 --                          owners, and their credits. The first one makes the
 --                          open decision on booking unspent credits blocking.
+--
+-- No waitlist figures: sign-up is open, so the waitlist no longer measures
+-- demand.
 create or replace function public.admin_overview (arg_user_id uuid)
 returns table (
   users_total bigint,
   signups_7d bigint,
-  waitlist_total bigint,
-  waitlist_7d bigint,
   agents_active bigint,
   services_published bigint,
   invocations_30d bigint,
@@ -136,6 +138,8 @@ returns table (
   outside_spenders bigint,
   independent_services bigint,
   self_serve_publishes bigint,
+  topups_total bigint,
+  topups_total_credits bigint,
   topups_by_others bigint,
   topups_by_others_credits bigint
 )
@@ -171,9 +175,6 @@ begin
     (select count(*) from public.users as u),
     (select count(*) from public.users as u
       where u.created_at >= now() - interval '7 days'),
-    (select count(*) from private.waitlist as w),
-    (select count(*) from private.waitlist as w
-      where w.created_at >= now() - interval '7 days'),
     (select count(*) from public.agents as ag where ag.revoked_at is null),
     (select count(*) from public.services as s where s.status = 'published'),
     (select count(*) from public.invocations as i
@@ -205,6 +206,12 @@ begin
         )),
     (select count(*) from public.transactions as t
       where t.transaction_type = 'topup'
+        and t.status = 'settled'),
+    (select coalesce(sum(t.credits), 0)::bigint from public.transactions as t
+      where t.transaction_type = 'topup'
+        and t.status = 'settled'),
+    (select count(*) from public.transactions as t
+      where t.transaction_type = 'topup'
         and t.status = 'settled'
         and not (t.owner_id = any (let_admin_owner_ids))),
     (select coalesce(sum(t.credits), 0)::bigint from public.transactions as t
@@ -214,13 +221,13 @@ begin
 end;
 $$;
 
--- Sign-ups and waitlist joins per UTC week, newest first, one row per week
--- including empty ones. arg_weeks is clamped to 1 to 104.
+-- Sign-ups per UTC week, newest first, one row per week including empty
+-- ones. arg_weeks is clamped to 1 to 104.
 create or replace function public.admin_signups_by_week (
   arg_user_id uuid,
   arg_weeks integer
 )
-returns table (week_start date, signups bigint, waitlist_joins bigint)
+returns table (week_start date, signups bigint)
 language plpgsql
 stable
 security definer
@@ -247,21 +254,12 @@ begin
     from public.users as u
     where u.created_at at time zone 'utc' >= let_this_week - make_interval(weeks => let_weeks - 1)
     group by 1
-  ),
-  waitlist_weeks as (
-    select date_trunc('week', w.created_at at time zone 'utc')::date as bucket,
-      count(*) as joined
-    from private.waitlist as w
-    where w.created_at at time zone 'utc' >= let_this_week - make_interval(weeks => let_weeks - 1)
-    group by 1
   )
   select
     b.bucket,
-    coalesce(uw.joined, 0)::bigint,
-    coalesce(ww.joined, 0)::bigint
+    coalesce(uw.joined, 0)::bigint
   from buckets as b
   left join user_weeks as uw on uw.bucket = b.bucket
-  left join waitlist_weeks as ww on ww.bucket = b.bucket
   order by b.bucket desc;
 end;
 $$;
