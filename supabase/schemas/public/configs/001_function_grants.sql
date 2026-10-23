@@ -108,3 +108,25 @@ revoke all on function public.record_signup_utm(uuid, text, text, text) from pub
 
 grant execute on function public.record_signup_utm(uuid, text, text, text)
   to service_role;
+
+-- The admin portal (helpers/platform_admin.sql). service_role only: each
+-- function checks the acting user against private.platform_admins itself.
+revoke all on function public.is_platform_admin(uuid) from public;
+revoke all on function public.admin_overview(uuid) from public;
+revoke all on function public.admin_signups_by_week(uuid, integer) from public;
+revoke all on function public.admin_recent_signups(uuid, integer) from public;
+revoke all on function public.admin_invocations_by_day(uuid, integer) from public;
+revoke all on function public.admin_top_services(uuid, integer, integer) from public;
+revoke all on function public.admin_platform_position(uuid, bigint) from public;
+
+grant execute on function public.is_platform_admin(uuid) to service_role;
+grant execute on function public.admin_overview(uuid) to service_role;
+grant execute on function public.admin_signups_by_week(uuid, integer) to service_role;
+grant execute on function public.admin_recent_signups(uuid, integer) to service_role;
+grant execute on function public.admin_invocations_by_day(uuid, integer) to service_role;
+grant execute on function public.admin_top_services(uuid, integer, integer) to service_role;
+grant execute on function public.admin_platform_position(uuid, bigint) to service_role;
+
+revoke all on function private.require_platform_admin(uuid) from public;
+revoke all on function private.platform_admin_owner_ids() from public;
+revoke all on function private.settled_unreversed_spend() from public;
