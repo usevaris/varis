@@ -89,30 +89,30 @@ select * from public.platform_position ((select cents from let_plenty));
 select is (
   (select fees_earned_cents from let_spent) - (select fees_earned_cents from let_topped_up),
   10::bigint,
-  'spending $1 earns the 20% fee'
+  'spending $1 earns the 10% fee'
 );
 
 select is (
   (select provider_earnings_cents from let_spent) - (select provider_earnings_cents from let_topped_up),
-  80::bigint,
-  'and owes the provider the other 80 cents'
+  90::bigint,
+  'and owes the provider the other 90 cents'
 );
 
 select is (
   (select withdrawable_cents from let_spent) - (select withdrawable_cents from let_topped_up),
-  20::bigint,
+  10::bigint,
   'the fee becomes withdrawable'
 );
 
--- Varis withdraws 15 cents.
+-- Varis withdraws 5 cents.
 select is (
-  public.record_platform_payout ('po_TestPosition01', 'paid', 15, now()),
+  public.record_platform_payout ('po_TestPosition01', 'paid', 5, now()),
   true,
   'a payout is recorded'
 );
 
 select is (
-  public.record_platform_payout ('po_TestPosition01', 'paid', 15, now()),
+  public.record_platform_payout ('po_TestPosition01', 'paid', 5, now()),
   false,
   'the same payout again records nothing'
 );
@@ -120,12 +120,12 @@ select is (
 select is (
   (select withdrawable_cents from public.platform_position ((select cents from let_plenty)))
     - (select withdrawable_cents from let_spent),
-  -15::bigint,
+  -5::bigint,
   'a withdrawal lowers withdrawable, once'
 );
 
 -- The bank sends it back.
-select public.record_platform_payout ('po_TestPosition01', 'failed', 15, now());
+select public.record_platform_payout ('po_TestPosition01', 'failed', 5, now());
 
 select is (
   (select withdrawable_cents from public.platform_position ((select cents from let_plenty))),
