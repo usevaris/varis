@@ -40,12 +40,12 @@ export async function SignupsPanel({
       <BucketTable
         labelHeader="Week of (UTC)"
         barHeader="Sign-ups"
-        headers={["Sign-ups", "Waitlist joins"]}
+        headers={["Sign-ups"]}
         rows={rows.map((row) => ({
           key: row.week_start,
           label: row.week_start,
           barPercent: barWidthPercent(row.signups, max),
-          cells: [row.signups, row.waitlist_joins],
+          cells: [row.signups],
         }))}
       />
     </Section>

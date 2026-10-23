@@ -14,8 +14,6 @@ import { paymentAdapter } from "@/lib/payments/stripe";
 export interface AdminOverview {
   users_total: number;
   signups_7d: number;
-  waitlist_total: number;
-  waitlist_7d: number;
   agents_active: number;
   services_published: number;
   invocations_30d: number;
@@ -25,6 +23,8 @@ export interface AdminOverview {
   outside_spenders: number;
   independent_services: number;
   self_serve_publishes: number;
+  topups_total: number;
+  topups_total_credits: number;
   topups_by_others: number;
   topups_by_others_credits: number;
 }
@@ -33,7 +33,6 @@ export interface SignupsWeek {
   /** The Monday the UTC week starts on, as YYYY-MM-DD. */
   week_start: string;
   signups: number;
-  waitlist_joins: number;
 }
 
 export interface RecentSignup {
@@ -90,8 +89,8 @@ export interface PlatformPosition {
 }
 
 /**
- * Cached per request: the proof points and the overview both read it, and
- * one query serves both.
+ * Cached per request: several panels on one tab read it, and one query
+ * serves them all.
  */
 export const readAdminOverview = cache(
   async (userId: string): Promise<AdminOverview> => {
