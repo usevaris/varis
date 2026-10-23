@@ -19,7 +19,7 @@ as $$
     0,
     least(
       arg_gross_credits,
-      (arg_gross_credits::bigint * 20 / 100)::integer
+      (arg_gross_credits::bigint * 10 / 100)::integer
     )
   );
 $$;

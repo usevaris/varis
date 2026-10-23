@@ -88,7 +88,7 @@ select * from public.platform_position ((select cents from let_plenty));
 
 select is (
   (select fees_earned_cents from let_spent) - (select fees_earned_cents from let_topped_up),
-  20::bigint,
+  10::bigint,
   'spending $1 earns the 20% fee'
 );
 

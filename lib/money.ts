@@ -4,7 +4,7 @@
 // quotes and what the ledger stores goes through here.
 //
 // Prices are coarse: whole US cents, like every financial API. The ledger is
-// fine: credits at $0.0001 each. The 100:1 gap is what lets a 20% platform fee
+// fine: credits at $0.0001 each. The 100:1 gap is what lets a 10% platform fee
 // on a one cent call come out as an exact integer instead of rounding.
 
 import {
@@ -39,7 +39,7 @@ export function creditToUsd(credits: number): number {
 /**
  * Credits as US dollars, for anything a user reads.
  *
- * INTEGER ARITHMETIC ONLY. Ledger amounts land between cents — a 20% fee on a
+ * INTEGER ARITHMETIC ONLY. Ledger amounts land between cents — a 10% fee on a
  * five cent call is 100 credits, a tenth of a cent — so dividing into a float
  * and calling toFixed would round real money away. Both halves here stay
  * exact: `abs % CREDITS_PER_USD` is exact, and the numerator of the division
