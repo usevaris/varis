@@ -18,6 +18,23 @@ export const PAYOUT_MINIMUM_CENTS = 2_500;
 
 export const PAYOUT_MINIMUM_CREDITS = centsToCredits(PAYOUT_MINIMUM_CENTS);
 
+// The payout fee: PAYOUT_FEE_FLAT_CENTS plus PAYOUT_FEE_PERCENT of the
+// payout, that part rounded down to the cent, taken from the transfer. A $50
+// payout is a $3.50 fee and a $46.50 transfer. record_payout does the
+// arithmetic, so a held payout's fee is fixed when it is recorded.
+//
+// For comparison, Stripe charges the platform $2 per active account per
+// month, plus 0.25% + 25¢ per payout, plus at least 0.25% more for a
+// cross-border payout.
+
+/** The fixed part of the payout fee, in US cents. */
+export const PAYOUT_FEE_FLAT_CENTS = 300;
+
+export const PAYOUT_FEE_FLAT_CREDITS = centsToCredits(PAYOUT_FEE_FLAT_CENTS);
+
+/** The percentage part of the payout fee: 1 is 1%. */
+export const PAYOUT_FEE_PERCENT = 1;
+
 /** Day of the month the transfer job runs, in UTC. */
 export const PAYOUT_RUN_DAY = 1;
 

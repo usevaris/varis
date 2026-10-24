@@ -24,6 +24,8 @@ import type { PaymentAdapter } from "@/lib/payments/adapter";
 import { CREDITS_PER_CENT } from "@/lib/money";
 import { isPayoutCountry } from "@/lib/payments/payout-countries";
 import {
+  PAYOUT_FEE_FLAT_CREDITS,
+  PAYOUT_FEE_PERCENT,
   PAYOUT_MINIMUM_CREDITS,
   payoutCutoff,
   payoutPeriod,
@@ -143,6 +145,10 @@ export async function runProviderTransfers(
   }
 
   // 3. Can the platform cover it? ------------------------------------------
+  //
+  // A held payout counts its transfer; a new one counts its gross, because
+  // record_payout hasn't sized its fee yet. That overstates by the fees,
+  // which errs towards moving nothing rather than running short.
 
   const requiredCents = work.reduce(
     (sum, w) =>
@@ -177,6 +183,8 @@ export async function runProviderTransfers(
         arg_period: period,
         arg_cutoff: cutoff.toISOString(),
         arg_minimum_credits: PAYOUT_MINIMUM_CREDITS,
+        arg_fee_flat_credits: PAYOUT_FEE_FLAT_CREDITS,
+        arg_fee_percent: PAYOUT_FEE_PERCENT,
       });
       if (error) throw error;
       const recorded = (data as RecordedPayout[] | null)?.[0];

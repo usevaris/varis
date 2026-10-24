@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PaymentAdapter, TransferResult } from "@/lib/payments/adapter";
 
 // The job against an in-memory ledger that keeps the SQL functions'
-// contracts: record_payout is idempotent per owner and month and refuses
-// below the minimum, a held or settled payout covers its owner's earnings,
-// and a failed one returns them.
+// contracts: record_payout is idempotent per owner and month, refuses below
+// the minimum, and returns the transfer with the payout fee taken; a held or
+// settled payout covers its owner's earnings, and a failed one returns them.
 
 type Payout = {
   payout_id: string;
@@ -50,10 +50,17 @@ vi.mock("@/lib/supabase/admin", () => ({
           if (candidate.transferable_credits < (args.arg_minimum_credits as number)) {
             return { data: [], error: null };
           }
+          // record_payout's fee: flat, plus the percentage in whole cents,
+          // rounded down.
+          const gross = candidate.transferable_credits;
+          const feeCents = Math.floor(
+            (gross / 100) * (args.arg_fee_percent as number) / 100,
+          );
+          const fee = (args.arg_fee_flat_credits as number) + feeCents * 100;
           const payout: Payout = {
             payout_id: `var_trxn_${owner}`,
             owner_id: owner,
-            payout_credits: candidate.transferable_credits,
+            payout_credits: gross - fee,
             payout_key: key,
             payout_period: args.arg_period as string,
             stripe_account_id: candidate.stripe_account_id,
@@ -145,9 +152,9 @@ describe("runProviderTransfers", () => {
     const report = await runProviderTransfers(stripe, RUN);
 
     expect(report.paid).toEqual([
-      expect.objectContaining({ ownerId: "paid", amountCents: 3_000 }),
+      expect.objectContaining({ ownerId: "paid", amountCents: 2_670 }),
     ]);
-    expect(report.paidTotalCents).toBe(3_000);
+    expect(report.paidTotalCents).toBe(2_670);
     expect(report.skipped.map((s) => [s.ownerId, s.reason])).toEqual([
       ["small", "below_minimum"],
       ["pending", "not_verified"],
@@ -158,10 +165,25 @@ describe("runProviderTransfers", () => {
     ]);
     expect(stripe.createTransfer).toHaveBeenCalledWith({
       accountId: "acct_paid",
-      amountCents: 3_000,
+      amountCents: 2_670,
       idempotencyKey: "payout:paid:2026-11",
       ownerId: "paid",
     });
+  });
+
+  it("transfers a $50 payout as $46.50, with the fee from payout-rules.ts", async () => {
+    db.candidates = [candidate("paid", 500_000)];
+    const stripe = adapter();
+
+    await runProviderTransfers(stripe, RUN);
+
+    expect(db.calls.find((c) => c.name === "record_payout")?.args).toMatchObject({
+      arg_fee_flat_credits: 30_000,
+      arg_fee_percent: 1,
+    });
+    expect(stripe.createTransfer).toHaveBeenCalledWith(
+      expect.objectContaining({ amountCents: 4_650 }),
+    );
   });
 
   it("records the payout on hold before calling Stripe", async () => {
@@ -220,7 +242,7 @@ describe("runProviderTransfers", () => {
 
     expect(healthy.createTransfer).toHaveBeenCalledTimes(1);
     expect(healthy.createTransfer).toHaveBeenCalledWith(
-      expect.objectContaining({ idempotencyKey: "payout:paid:2026-11", amountCents: 3_000 }),
+      expect.objectContaining({ idempotencyKey: "payout:paid:2026-11", amountCents: 2_670 }),
     );
     expect(second.paid).toHaveLength(1);
     expect(db.payouts[0].payout_status).toBe("settled");
