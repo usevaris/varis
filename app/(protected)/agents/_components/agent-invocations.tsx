@@ -29,12 +29,16 @@ const columns: DataTableColumn<AgentRequestRow>[] = [
     ),
   },
   {
-    key: "price",
-    header: "Price (USD)",
+    key: "charged",
+    header: "Charged (USD)",
     width: "0.7fr",
+    // What the owner paid, fee included. A failed call's hold was released,
+    // so it charged nothing.
     render: (row) => (
       <p className="text-sm text-fg/90">
-        {creditToUsd(row.price_credits)}
+        {creditToUsd(
+          row.charge && row.charge.status !== "failed" ? -row.charge.credits : 0,
+        )}
       </p>
     ),
   },

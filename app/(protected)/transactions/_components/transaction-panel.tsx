@@ -14,6 +14,7 @@ import { formatCredits, formatSignedCredits } from "@/lib/money";
 import {
   TRANSACTION_TYPE_LABELS,
   type TransactionRow,
+  type TransactionType,
   transactionDescription,
   transactionDetailQuery,
 } from "@/lib/queries/transactions";
@@ -48,21 +49,34 @@ function Copyable({ value }: { value: string | null | undefined }) {
   return value ? <CopyableText value={value} /> : <>—</>;
 }
 
-function EarningBreakdown({ row }: { row: TransactionRow }) {
+// What each amount means depends on the row the money moved on: a reversal
+// reads like the row it reverses. Net is never stored; it is gross less fee.
+const BREAKDOWN_LABELS: Partial<
+  Record<TransactionType, { gross: string; fee: string; net: string }>
+> = {
+  invocation: { gross: "You paid", fee: "Varis fee", net: "Provider received" },
+  earning: { gross: "Service price", fee: "Platform fee", net: "You received" },
+  payout: { gross: "Earnings paid out", fee: "Payout fee", net: "Transferred" },
+};
+
+function AmountBreakdown({ row }: { row: TransactionRow }) {
   if (row.gross_credits === null || row.fee_credits === null) return null;
 
   const reversed = row.transaction_type === "reversal";
+  const labels =
+    BREAKDOWN_LABELS[row.parent?.transaction_type ?? row.transaction_type];
+  if (!labels) return null;
 
   return (
     <Section title={reversed ? "Reversed breakdown" : "Breakdown"}>
-      <MetadataItem label="Consumer paid">
+      <MetadataItem label={labels.gross}>
         {formatCredits(row.gross_credits)}
       </MetadataItem>
-      <MetadataItem label="Platform fee">
+      <MetadataItem label={labels.fee}>
         {formatCredits(row.fee_credits)}
       </MetadataItem>
-      <MetadataItem label={reversed ? "Taken back" : "You received"}>
-        {formatCredits(row.credits)}
+      <MetadataItem label={labels.net}>
+        {formatCredits(row.gross_credits - row.fee_credits)}
       </MetadataItem>
     </Section>
   );
@@ -106,7 +120,7 @@ function TransactionDetails({
         </MetadataItem>
       </Section>
 
-      <EarningBreakdown row={row} />
+      <AmountBreakdown row={row} />
 
       {row.transaction_type === "reversal" && (
         <Section title="Reversal">

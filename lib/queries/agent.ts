@@ -69,11 +69,14 @@ export interface ServiceCategory {
  * One invocation made by the agent. service and provider come from rows owned
  * by the provider, so RLS returns null for them unless the caller is also a
  * member of the provider's owner.
+ *
+ * charge is the invocation's own transaction row, what the owner paid with
+ * the fee included. Null for a free call, which writes no row.
  */
 export interface AgentRequestRow {
   id: string;
-  price_credits: number;
   status: InvocationStatus;
+  charge: { credits: number; status: "hold" | "settled" | "failed" } | null;
   created_at: string;
   service: { name: string } | null;
   provider: { name: string } | null;
@@ -167,17 +170,23 @@ async function fetchAgentRequests(
   const { data, error } = await supabase
     .from("invocations")
     .select(
-      `id, price_credits, status, created_at,
+      `id, status, created_at,
+       charges:transactions ( credits, status ),
        service:services ( name ),
        provider:owners!invocations_provider_owner_id_fkey ( name )`,
     )
     .eq("agent_id", agentId)
+    .eq("charges.transaction_type", "invocation")
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .range(from, to);
 
   if (error) throw error;
-  return toRequestsPage(data as unknown as AgentRequestRow[]);
+  // One invocation row per call at most, by transactions_one_per_invocation_idx.
+  const rows = (data as unknown as (
+    Omit<AgentRequestRow, "charge"> & { charges: AgentRequestRow["charge"][] }
+  )[]).map(({ charges, ...row }) => ({ ...row, charge: charges[0] ?? null }));
+  return toRequestsPage(rows);
 }
 
 // --- Queries -------------------------------------------------------------

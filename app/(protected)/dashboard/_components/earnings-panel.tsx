@@ -18,7 +18,11 @@ import {
   PAYOUT_COUNTRY_OPTIONS,
 } from "@/lib/payments/payout-countries";
 import type { PayoutsStatus, PayoutsSummary } from "@/lib/payments/payouts";
-import { PAYOUT_MINIMUM_CREDITS } from "@/lib/payments/payout-rules";
+import {
+  PAYOUT_FEE_FLAT_CREDITS,
+  PAYOUT_FEE_PERCENT,
+  PAYOUT_MINIMUM_CREDITS,
+} from "@/lib/payments/payout-rules";
 import {
   continuePayoutOnboardingAction,
   openPayoutDashboardAction,
@@ -246,7 +250,9 @@ function PayoutsSetup({ status }: { status: PayoutsStatus }) {
           title="Payouts are set up"
           body={`Earnings are paid monthly into the bank account you gave Stripe, once they reach ${
             formatCredits(PAYOUT_MINIMUM_CREDITS)
-          }. Smaller amounts carry over to the next month.`}
+          }. Smaller amounts carry over to the next month. Each payout carries a ${
+            formatCredits(PAYOUT_FEE_FLAT_CREDITS)
+          } + ${PAYOUT_FEE_PERCENT}% fee, taken from the transfer.`}
         />
       );
   }

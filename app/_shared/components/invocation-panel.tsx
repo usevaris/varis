@@ -86,7 +86,9 @@ function InvocationDetails({ invocation }: { invocation: InvocationDetail }) {
         <MetadataItem label="Idempotency key">
           <Copyable value={invocation.idempotency_key} />
         </MetadataItem>
-        <MetadataItem label="Price (USD)">
+        {/* The provider's price. The buyer paid this plus the fee, which the
+            transaction row records. */}
+        <MetadataItem label="Service price (USD)">
           {creditToUsd(invocation.price_credits)}
         </MetadataItem>
         <MetadataItem label="Created">
