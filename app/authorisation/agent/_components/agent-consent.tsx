@@ -11,7 +11,7 @@ import { Loader } from "@/app/_shared/components/loader";
  * and move on; Custom opens the two fields, and blank fields mean no limit.
  */
 const PRESETS = [
-  { id: "light", label: "Light", perCall: "0.10", daily: "2.00" },
+  { id: "light", label: "Light", perCall: "0.15", daily: "3.00" },
   { id: "standard", label: "Standard", perCall: "0.50", daily: "10.00" },
   { id: "heavy", label: "Heavy", perCall: "2.00", daily: "50.00" },
 ] as const;
