@@ -8,8 +8,9 @@ import { Screen } from "./screen";
  * v2.3, their assistant buys four things through Varis: a security review of
  * the pull request from Sentinel Labs' model, a check of the dependencies, a
  * run of the GPU kernel tests on a rented H100, and a chapter of a CUDA
- * handbook. $0.40 + $0.05 + $0.90 + $0.30 is $1.65, the figure on the budget
- * widget and in the "what agents buy" tiles.
+ * handbook. Each figure is what the agent paid, the provider's price plus the
+ * 5% Varis fee: $0.42 + $0.21 + $1.05 + $0.63 is $2.31, the figure on the
+ * budget widget and in the "what agents buy" tiles.
  *
  * The tool calls are the Varis MCP server's real tool names. The app itself
  * is a generic chat client, not any one product, and like one it uses its
@@ -102,10 +103,10 @@ function UserMessage() {
 
 const TOOLS = [
   { tool: "search_services", arg: `"security review"`, result: "4 results" },
-  { tool: "invoke_service", arg: "security-review", result: "$0.40 · 6.8 s", paid: true },
-  { tool: "invoke_service", arg: "cve-lookup", result: "$0.05 · 310 ms", paid: true },
-  { tool: "invoke_service", arg: "h100-run", result: "$0.90 · 21.4 s", paid: true },
-  { tool: "invoke_service", arg: "cuda-handbook", result: "$0.30 · 95 ms", paid: true },
+  { tool: "invoke_service", arg: "security-review", result: "$0.42 · 6.8 s", paid: true },
+  { tool: "invoke_service", arg: "cve-lookup", result: "$0.21 · 310 ms", paid: true },
+  { tool: "invoke_service", arg: "h100-run", result: "$1.05 · 21.4 s", paid: true },
+  { tool: "invoke_service", arg: "cuda-handbook", result: "$0.63 · 95 ms", paid: true },
 ];
 
 function ToolCalls() {

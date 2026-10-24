@@ -10,9 +10,9 @@ import { Screen } from "./screen";
  *
  * Times are 24-hour, as formatDateTime writes them for a reader whose locale
  * uses the 24-hour clock; the first row is Jordan's review settling.
- * Amounts are formatted the way formatCredits writes them: an earning from a
- * 40-cent call is +$0.32, after the fee. 27,013 reviews at $0.32 is the
- * $8,644.16 accrued.
+ * Amounts are formatted the way formatCredits writes them. A provider earns
+ * the whole price, so a 40-cent review is +$0.40: the agent paid $0.42, and
+ * the 5% fee is Varis's. 21,610 reviews at $0.40 is the $8,644.00 accrued.
  */
 const NAV = [
   { label: "Dashboard", icon: LayoutDashboard, active: true },
@@ -23,16 +23,16 @@ const NAV = [
 ];
 
 const ACTIVITY = [
-  { label: "Earned from Security review", time: "Oct 17, 14:40:19", amount: "+$0.32" },
-  { label: "Earned from Security review", time: "Oct 17, 14:40:03", amount: "+$0.32" },
-  { label: "Earned from Secrets scan", time: "Oct 17, 14:39:51", amount: "+$0.08" },
-  { label: "Earned from Security review", time: "Oct 17, 14:39:38", amount: "+$0.32" },
+  { label: "Earned from Security review", time: "Oct 17, 14:40:19", amount: "+$0.40" },
+  { label: "Earned from Security review", time: "Oct 17, 14:40:03", amount: "+$0.40" },
+  { label: "Earned from Secrets scan", time: "Oct 17, 14:39:51", amount: "+$0.20" },
+  { label: "Earned from Security review", time: "Oct 17, 14:39:38", amount: "+$0.40" },
 ];
 
 export function DashboardWindow({ className = "" }: { className?: string }) {
   return (
     <Screen
-      label="The Varis dashboard for Sentinel Labs: $8,644.16 in earnings, paid out monthly, from 6,318 calls in the last seven days."
+      label="The Varis dashboard for Sentinel Labs: $8,644.00 in earnings, paid out monthly, from 6,318 calls in the last seven days."
       className={className}
     >
       <div className="h-full p-2 text-[14px]">
@@ -56,7 +56,7 @@ export function DashboardWindow({ className = "" }: { className?: string }) {
                 />
                 <StatCard
                   label="Earnings"
-                  value="$8,644.16"
+                  value="$8,644.00"
                   hint="Paid out monthly"
                   emphasis
                   action={
@@ -70,7 +70,7 @@ export function DashboardWindow({ className = "" }: { className?: string }) {
               <section className="flex flex-col gap-3">
                 <h2 className="text-sm font-semibold">Your services (last 7 days)</h2>
                 <div className="grid grid-cols-4 gap-4">
-                  <StatCard label="Accrued earnings" value="$8,644.16" hint="Paid out monthly." />
+                  <StatCard label="Accrued earnings" value="$8,644.00" hint="Paid out monthly." />
                   <StatCard label="Published services" value="2" />
                   <StatCard label="Invocations" value="6,318" />
                   <StatCard label="Success rate" value="99.8%" hint="6,305 succeeded, 13 failed." />

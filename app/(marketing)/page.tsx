@@ -267,7 +267,7 @@ function WhatAgentsBuy() {
           // Introduces Jordan in words, not by pointing at the hero's chat:
           // phones don't show the chat. On a larger screen, "v2.3" and the
           // name tie this back to it.
-          lead="Jordan Ellis runs engineering at Brightline, a small software company. Before their team shipped v2.3, their agent bought four things from four different providers, in under a minute, for $1.65."
+          lead="Jordan Ellis runs engineering at Brightline, a small software company. Before their team shipped v2.3, their agent bought four things from four different providers, in under a minute, for $2.31."
         />
         <div className="mt-14 grid gap-4 sm:mt-20 lg:grid-cols-6">
           <Tile
@@ -277,7 +277,7 @@ function WhatAgentsBuy() {
               <>
                 <strong>First, it got a second opinion.</strong>{" "}
                 A security model tuned on 40,000 audited pull requests reviewed
-                the release and caught an unsafe upload route, for 40 cents.
+                the release and caught an unsafe upload route, for 42 cents.
               </>
             }
           >
@@ -291,7 +291,7 @@ function WhatAgentsBuy() {
               <>
                 <strong>Then it checked the dependencies.</strong>{" "}
                 A vulnerability database matched all 412 packages against every
-                known advisory, for five cents.
+                known advisory, for 21 cents.
               </>
             }
           >
@@ -304,7 +304,7 @@ function WhatAgentsBuy() {
               <>
                 <strong>It read up on a slowdown.</strong>{" "}
                 A chapter from a CUDA performance handbook explained why one
-                kernel had got slower, for 30 cents.
+                kernel had got slower, for 63 cents.
               </>
             }
           >
@@ -318,7 +318,7 @@ function WhatAgentsBuy() {
               <>
                 <strong>And it ran the tests on real hardware.</strong>{" "}
                 A GPU provider ran all 148 kernel tests on an H100 in 21
-                seconds, for 90 cents. Nobody had to rent a machine by the hour.
+                seconds, for $1.05. Nobody had to rent a machine by the hour.
               </>
             }
           >
@@ -482,7 +482,7 @@ function WhatVarisHandles() {
                 <strong>A broken answer cost nothing.</strong>{" "}
                 One GPU provider sent back results that didn&rsquo;t match its
                 own output schema. Varis counted that as a failed delivery, so
-                the 85 cents held for it went straight back, and the agent tried
+                the 84 cents held for it went straight back, and the agent tried
                 another. Every step is written to an append-only ledger.
               </>
             }
@@ -581,8 +581,8 @@ function GettingPaid() {
       <Container>
         <SectionIntro
           eyebrow="Getting paid"
-          headline="Micropayments add up fast, on our zero-cost rail."
-          lead="You price each service in dollars, from a cent up, or make it free. Agents pay from balances they've topped up, so there's nothing to invoice, and what you earn is paid out to your bank every month."
+          headline="Micropayments add up fast, and you earn all of it."
+          lead="You price each service in dollars, from a cent up, or make it free. Agents pay your price plus a 5% Varis fee from balances they've topped up, so there's nothing to invoice, and your whole price is paid out to your bank every month."
         />
         {/* Not on phones: a dashboard shrunk to a phone's width can't be read. */}
         <Reveal className="mt-20 hidden sm:block">
@@ -709,7 +709,7 @@ function Outlook() {
         <SectionIntro
           eyebrow="What's next"
           headline="Soon, a lot of the internet's customers will be agents."
-          lead="Jordan's team didn't book a security audit or rent a GPU for the day. Their agent bought exactly what the release needed, for $1.65, and four providers got paid for work they'd already built. That will happen billions of times a day, and anyone with something useful to sell, wherever they are, should be able to earn from it. That's what Varis is for."
+          lead="Jordan's team didn't book a security audit or rent a GPU for the day. Their agent bought exactly what the release needed, for $2.31, and four providers got paid for work they'd already built. That will happen billions of times a day, and anyone with something useful to sell, wherever they are, should be able to earn from it. That's what Varis is for."
         />
         <div className="mt-14 grid gap-4 sm:mt-20 sm:grid-cols-3">
           {NEXT.map((item, i) => (

@@ -10,11 +10,12 @@ import { Search } from "lucide-react";
 /* Discovery                                                                  */
 /* -------------------------------------------------------------------------- */
 
-// What Brightline's agent saw when it searched (see assistant-window.tsx).
+// What Brightline's agent saw when it searched (see assistant-window.tsx):
+// price_usd, the provider's price plus the 5% Varis fee.
 const RESULTS = [
-  { slug: "security-review", provider: "Sentinel Labs", line: "Tuned on 40,000 audited pull requests", price: "$0.40" },
-  { slug: "code-audit", provider: "Hollis AI", line: "General code review with a 200k context", price: "$0.60" },
-  { slug: "secrets-scan", provider: "Sentinel Labs", line: "Finds keys and tokens in a diff", price: "$0.10" },
+  { slug: "security-review", provider: "Sentinel Labs", line: "Tuned on 40,000 audited pull requests", price: "$0.42" },
+  { slug: "code-audit", provider: "Hollis AI", line: "General code review with a 200k context", price: "$0.63" },
+  { slug: "secrets-scan", provider: "Sentinel Labs", line: "Finds keys and tokens in a diff", price: "$0.21" },
   { slug: "lint-rules", provider: "Oakline", line: "Style and correctness rules", price: "Free" },
 ];
 
@@ -100,9 +101,9 @@ export function SignedRequest() {
 // The presets and layout of app/authorisation/agent/_components/
 // agent-consent.tsx: pill options, each preset's two limits as columns (the
 // amount over what it limits), Custom last, then Approve over Deny. Jordan
-// chose Heavy, since a 90-cent GPU run is over Standard's 50 cents a call.
+// chose Heavy, since a $1.05 GPU run is over Standard's 50 cents a call.
 const PRESETS = [
-  { label: "Light", perCall: "$0.10", daily: "$2.00" },
+  { label: "Light", perCall: "$0.15", daily: "$2.00" },
   { label: "Standard", perCall: "$0.50", daily: "$10.00" },
   { label: "Heavy", perCall: "$2.00", daily: "$50.00", chosen: true },
 ];
@@ -179,11 +180,11 @@ function ConsentAmount({ value, unit }: { value: string; unit: string }) {
 // call (schema_violation) and released the hold, and the agent used another.
 // Times are 24-hour and to the second: agents decide faster than a minute.
 const TRANSACTIONS = [
-  { service: "CUDA handbook", amount: "-$0.30", status: "Settled", time: "14:40:47" },
-  { service: "H100 run", amount: "-$0.90", status: "Settled", time: "14:40:24" },
-  { service: "GPU sandbox", amount: "-$0.85", status: "Failed · released", time: "14:40:21", note: "Output didn't match its schema" },
-  { service: "CVE lookup", amount: "-$0.05", status: "Settled", time: "14:40:19" },
-  { service: "Security review", amount: "-$0.40", status: "Settled", time: "14:40:12" },
+  { service: "CUDA handbook", amount: "-$0.63", status: "Settled", time: "14:40:47" },
+  { service: "H100 run", amount: "-$1.05", status: "Settled", time: "14:40:24" },
+  { service: "GPU sandbox", amount: "-$0.84", status: "Failed · released", time: "14:40:21", note: "Output didn't match its schema" },
+  { service: "CVE lookup", amount: "-$0.21", status: "Settled", time: "14:40:19" },
+  { service: "Security review", amount: "-$0.42", status: "Settled", time: "14:40:12" },
   // The morning's top-up, the balance the agent spent from. "Credits
   // purchased" is how transactionDescription names a top-up.
   { service: "Credits purchased", amount: "+$50.00", status: "Settled", time: "09:12:44", note: "Card ending 4242" },
