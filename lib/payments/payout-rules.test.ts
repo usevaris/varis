@@ -21,8 +21,8 @@ describe("payout rules", () => {
     expect(job?.schedule).toBe(PAYOUT_RUN_SCHEDULE);
   });
 
-  it("the $25 minimum is 250,000 credits", () => {
-    expect(PAYOUT_MINIMUM_CREDITS).toBe(250_000);
+  it("the $50 minimum is 500,000 credits", () => {
+    expect(PAYOUT_MINIMUM_CREDITS).toBe(500_000);
   });
 
   it("the payout fee is $3 plus 1%, and never swallows a minimum payout", () => {

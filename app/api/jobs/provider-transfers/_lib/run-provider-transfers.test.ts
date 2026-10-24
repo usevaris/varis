@@ -138,8 +138,8 @@ describe("runProviderTransfers", () => {
 
   it("pays every eligible owner and states why each other owner is skipped", async () => {
     db.candidates = [
-      candidate("paid", 300_000),
-      candidate("small", 249_900),
+      candidate("paid", 600_000),
+      candidate("small", 499_900),
       candidate("pending", 500_000, { payouts_status: "pending" }),
       candidate("restricted", 500_000, { payouts_status: "restricted" }),
       candidate("nowhere", 500_000, { stripe_account_id: null, payouts_status: "not_started" }),
@@ -151,9 +151,9 @@ describe("runProviderTransfers", () => {
     const report = await runProviderTransfers(stripe, RUN);
 
     expect(report.paid).toEqual([
-      expect.objectContaining({ ownerId: "paid", amountCents: 2_670 }),
+      expect.objectContaining({ ownerId: "paid", amountCents: 5_640 }),
     ]);
-    expect(report.paidTotalCents).toBe(2_670);
+    expect(report.paidTotalCents).toBe(5_640);
     expect(report.skipped.map((s) => [s.ownerId, s.reason])).toEqual([
       ["small", "below_minimum"],
       ["pending", "not_verified"],
@@ -164,7 +164,7 @@ describe("runProviderTransfers", () => {
     ]);
     expect(stripe.createTransfer).toHaveBeenCalledWith({
       accountId: "acct_paid",
-      amountCents: 2_670,
+      amountCents: 5_640,
       idempotencyKey: "payout:paid:2026-11",
       ownerId: "paid",
     });
@@ -186,7 +186,7 @@ describe("runProviderTransfers", () => {
   });
 
   it("records the payout on hold before calling Stripe", async () => {
-    db.candidates = [candidate("paid", 300_000)];
+    db.candidates = [candidate("paid", 600_000)];
     let statusDuringTransfer: string | undefined;
 
     await runProviderTransfers(
@@ -202,18 +202,18 @@ describe("runProviderTransfers", () => {
   });
 
   it("moves nothing when the available balance can't cover the run", async () => {
-    db.candidates = [candidate("one", 300_000), candidate("two", 300_000)];
-    const stripe = adapter(undefined, 5_999);
+    db.candidates = [candidate("one", 600_000), candidate("two", 600_000)];
+    const stripe = adapter(undefined, 11_999);
 
     const report = await runProviderTransfers(stripe, RUN);
 
-    expect(report.insufficientBalance).toEqual({ availableCents: 5_999, requiredCents: 6_000 });
+    expect(report.insufficientBalance).toEqual({ availableCents: 11_999, requiredCents: 12_000 });
     expect(stripe.createTransfer).not.toHaveBeenCalled();
     expect(db.calls.some((c) => c.name === "record_payout")).toBe(false);
   });
 
   it("pays nothing new when rerun the same day", async () => {
-    db.candidates = [candidate("paid", 300_000)];
+    db.candidates = [candidate("paid", 600_000)];
     const stripe = adapter();
 
     await runProviderTransfers(stripe, RUN);
@@ -225,7 +225,7 @@ describe("runProviderTransfers", () => {
   });
 
   it("retries a payout left held by a crash, with the same key", async () => {
-    db.candidates = [candidate("paid", 300_000)];
+    db.candidates = [candidate("paid", 600_000)];
     const crashing = adapter(async () => {
       throw new Error("socket hang up");
     });
@@ -241,14 +241,14 @@ describe("runProviderTransfers", () => {
 
     expect(healthy.createTransfer).toHaveBeenCalledTimes(1);
     expect(healthy.createTransfer).toHaveBeenCalledWith(
-      expect.objectContaining({ idempotencyKey: "payout:paid:2026-11", amountCents: 2_670 }),
+      expect.objectContaining({ idempotencyKey: "payout:paid:2026-11", amountCents: 5_640 }),
     );
     expect(second.paid).toHaveLength(1);
     expect(db.payouts[0].payout_status).toBe("settled");
   });
 
   it("fails a refused transfer and leaves it for next month", async () => {
-    db.candidates = [candidate("paid", 300_000)];
+    db.candidates = [candidate("paid", 600_000)];
     const refusing = adapter(async () => ({ status: "failed", reason: "balance_insufficient" }));
 
     const first = await runProviderTransfers(refusing, RUN);
@@ -264,7 +264,7 @@ describe("runProviderTransfers", () => {
   });
 
   it("keeps paying other owners after one owner's error", async () => {
-    db.candidates = [candidate("broken", 300_000), candidate("fine", 300_000)];
+    db.candidates = [candidate("broken", 600_000), candidate("fine", 600_000)];
 
     const report = await runProviderTransfers(
       adapter(async ({ idempotencyKey }) => {

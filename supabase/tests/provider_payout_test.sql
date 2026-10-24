@@ -4,9 +4,10 @@
 -- held payout written before Stripe is called, and its settle or fail.
 --
 -- The hold period, the minimum, and the payout fee are the caller's
--- constants, so the test passes them as the job does: a cutoff 14 days back,
--- 250,000 credits ($25), and a fee of 30,000 credits ($3) plus 1%. A $25
--- payout is a $3.25 fee and a $21.75 transfer: 217,500. Earnings are written
+-- constants, passed as arguments: a cutoff 14 days back, a fee of 30,000
+-- credits ($3) plus 1%, and a minimum of 250,000 credits ($25). The job
+-- passes $50 today; the function only needs some minimum to test against.
+-- A $25 payout is a $3.25 fee and a $21.75 transfer: 217,500. Earnings are written
 -- directly, with chosen settle times, because settle_invocation always stamps
 -- now().
 --

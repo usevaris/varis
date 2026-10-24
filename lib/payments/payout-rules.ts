@@ -13,8 +13,11 @@ import { centsToCredits } from "@/lib/money";
 /** Days an earning waits after it settles: the buffer against chargebacks. */
 export const PAYOUT_HOLD_DAYS = 14;
 
-/** The least one transfer moves, in US cents. Less rolls over a month. */
-export const PAYOUT_MINIMUM_CENTS = 2_500;
+/**
+ * The least one payout takes from earnings, in US cents, before the payout
+ * fee. Less rolls over a month.
+ */
+export const PAYOUT_MINIMUM_CENTS = 5_000;
 
 export const PAYOUT_MINIMUM_CREDITS = centsToCredits(PAYOUT_MINIMUM_CENTS);
 
