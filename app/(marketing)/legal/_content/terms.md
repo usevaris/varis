@@ -228,11 +228,12 @@ invocation settles. The holding period protects against card disputes and fraud.
 7.10 **Transfers and payouts.** Once you complete payout onboarding with Stripe,
 we transfer your transferable earnings to your connected account once a month,
 on or around the 1st, once they total at least $25. Smaller amounts carry over
-to the next month. We deduct a payout fee of US$3 plus 1% of each transfer,
-with the 1% rounded down to the cent, unless you agree a different fee with us
-in writing. We give you at least 30 days' notice before we raise the payout
-fee. Stripe then pays the rest to your bank, usually within a few business
-days. Stripe's
+to the next month. We deduct a payout fee of US$3 plus 1% of each payout,
+unless you agree a different fee with us in writing. We give you at least 30
+days' notice before we raise the payout fee. Transfers are in whole cents, so
+any fraction of a cent left after the fee stays in your earnings for your
+next payout. Stripe then pays the transfer to your bank, usually within a few
+business days. Stripe's
 [Connected Account Agreement](https://stripe.com/legal/connect-account) also
 applies to you.
 
