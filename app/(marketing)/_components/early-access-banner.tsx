@@ -6,8 +6,9 @@ import Link from "next/link";
  * class with "promo", "banner", or "ad" in it: ad blockers hide elements
  * with names like those.
  *
- * $5 is the signup grant, 50,000 credits, set in
- * supabase/schemas/public/helpers/handle_new_user.sql. Change both together.
+ * $2 is the first-action grant, 20,000 credits, set in
+ * supabase/schemas/private/helpers/grant_first_action_credits.sql. Change both
+ * together.
  */
 export function EarlyAccessBanner() {
   return (
@@ -16,8 +17,8 @@ export function EarlyAccessBanner() {
         <span className="text-[13.5px] leading-tight font-medium sm:text-[14px]">
           <span className="hidden sm:inline">Early access.{" "}</span>
           {/* The space lives inside the hidden span, so phones read
-              "credits." with no gap before the full stop. */}
-          Get $5 in free credits
+              "credit." with no gap before the full stop. */}
+          Get $2 free credit
           <span className="hidden sm:inline"> to try Varis</span>.
         </span>
         <span className="launch-band-button press inline-flex shrink-0 items-center gap-1 px-3 py-1 text-[13px] font-semibold">
