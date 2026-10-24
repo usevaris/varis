@@ -272,7 +272,8 @@ async function transferAndFinish(
     throw new Error(`${payout.payoutId} has no connected account`);
   }
 
-  // Whole cents by construction: transferable_credits rounds down to them.
+  // Whole cents by construction: record_payout rounds the transfer down to
+  // them, leaving any remainder in earnings. A row that isn't means a bug.
   if (payout.credits % CREDITS_PER_CENT !== 0) {
     throw new Error(`${payout.payoutId} is ${payout.credits} credits, not whole cents`);
   }

@@ -22,11 +22,11 @@ import {
 // One ledger row in a SidePanel, same two-column grid as the invocation panel
 // so the two read as one family.
 //
-// An earning shows all three numbers, because "you earned $0.04" on a five
-// cent call is only comprehensible next to what the consumer paid and what the
-// platform kept. A reversal shows why it happened and links to the row it
-// undoes — a refund that does not point at the charge is just another
-// unexplained line.
+// A service call, an earning, and a payout each show gross, fee, and net, so
+// any row reconciles on its own: what the buyer paid, Varis's fee, and what
+// the provider received, or what a payout took, its fee, and what Stripe
+// sent. A reversal shows why it happened and links to the row it undoes: a
+// refund that does not point at the charge is just another unexplained line.
 
 function SectionHeading({ children }: { children: ReactNode }) {
   return (
