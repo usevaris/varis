@@ -16,18 +16,10 @@ import { adminClient } from "@/lib/supabase/admin";
 import { reportError } from "@/lib/error-reporting";
 import type { PaymentAdapter } from "@/lib/payments/adapter";
 import { creditTopUpPayment } from "@/lib/payments/credit-top-up";
+import { centsToCredits } from "@/lib/money";
+import type { PlatformPosition } from "@/lib/admin/queries";
 
 const WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
-
-export type PlatformPosition = {
-  customer_credits_cents: number;
-  provider_earnings_cents: number;
-  liabilities_cents: number;
-  equity_cents: number;
-  fees_earned_cents: number;
-  withdrawn_cents: number;
-  withdrawable_cents: number;
-};
 
 export type FlaggedTopUp = {
   transactionId: string;
@@ -139,7 +131,9 @@ export async function reconcileTopUps(
 
   const stripeBalanceCents = await adapter.platformBalanceCents();
   const { data: position, error: positionError } = await admin
-    .rpc("platform_position", { arg_stripe_balance_cents: stripeBalanceCents })
+    .rpc("platform_position", {
+      arg_stripe_balance_credits: centsToCredits(stripeBalanceCents),
+    })
     .single<PlatformPosition>();
   if (positionError || !position) {
     throw positionError ?? new Error("platform_position returned nothing");

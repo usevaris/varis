@@ -19,7 +19,7 @@ beforeEach(() => {
   process.env.CRON_SECRET = "cron-secret-for-tests";
   reconcile.mockReset();
   reconcile.mockResolvedValue({
-    position: { equity_cents: 1, withdrawable_cents: 0 },
+    position: { equity_credits: 100, withdrawable_credits: 0 },
     flagged: [],
     uncredited: [],
     credited: [],

@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { adminClient } from "@/lib/supabase/admin";
 import { paymentAdapter } from "@/lib/payments/stripe";
+import { centsToCredits } from "@/lib/money";
 
 // One reader per admin_ function in supabase/schemas/public/helpers/
 // platform_admin.sql. Each takes the verified user's ID first, which the
@@ -77,15 +78,18 @@ export interface TopService {
   spend_credits: number;
 }
 
-/** In US cents. See platform_position for what each figure means. */
+/**
+ * In credits, exact. See platform_position for what each figure means. Shared
+ * with the reconciliation job, which reads the same function.
+ */
 export interface PlatformPosition {
-  customer_credits_cents: number;
-  provider_earnings_cents: number;
-  liabilities_cents: number;
-  equity_cents: number;
-  fees_earned_cents: number;
-  withdrawn_cents: number;
-  withdrawable_cents: number;
+  customer_credits: number;
+  provider_earnings_credits: number;
+  liabilities_credits: number;
+  equity_credits: number;
+  fees_earned_credits: number;
+  withdrawn_credits: number;
+  withdrawable_credits: number;
 }
 
 /**
@@ -158,7 +162,7 @@ export async function readPlatformPosition(
   const { data, error } = await adminClient()
     .rpc("admin_platform_position", {
       arg_user_id: userId,
-      arg_stripe_balance_cents: balanceCents,
+      arg_stripe_balance_credits: centsToCredits(balanceCents),
     })
     .single<PlatformPosition>();
   if (error) throw error;

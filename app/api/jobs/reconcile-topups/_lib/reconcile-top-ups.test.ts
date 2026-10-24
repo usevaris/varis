@@ -64,14 +64,15 @@ function adapter(
   } as unknown as PaymentAdapter;
 }
 
+// In credits, as platform_position returns them.
 const healthy = {
-  customer_credits_cents: 50_000,
-  provider_earnings_cents: 10_000,
-  liabilities_cents: 60_000,
-  equity_cents: 40_000,
-  fees_earned_cents: 2_500,
-  withdrawn_cents: 0,
-  withdrawable_cents: 2_500,
+  customer_credits: 5_000_000,
+  provider_earnings_credits: 1_000_000,
+  liabilities_credits: 6_000_000,
+  equity_credits: 4_000_000,
+  fees_earned_credits: 250_000,
+  withdrawn_credits: 0,
+  withdrawable_credits: 250_000,
 };
 
 beforeEach(() => {
@@ -135,7 +136,7 @@ describe("reconcileTopUps", () => {
   });
 
   it("alerts when liabilities exceed the balance, stating what is withdrawable", async () => {
-    db.position = { ...healthy, equity_cents: -12_345, withdrawable_cents: 0 };
+    db.position = { ...healthy, equity_credits: -1_234_500, withdrawable_credits: 0 };
 
     const report = await reconcileTopUps(adapter([]));
     const email = reconciliationAlertEmail(report, "me@example.com", "2026-10-05");

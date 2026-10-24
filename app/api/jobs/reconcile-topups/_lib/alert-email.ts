@@ -12,11 +12,13 @@ import type { ReconciliationReport } from "./reconcile-top-ups";
 export const ALERT_FROM = "Varis alerts <alerts@m.usevaris.com>";
 
 export function needsAttention(report: ReconciliationReport): boolean {
-  return report.position.equity_cents < 0 ||
+  return report.position.equity_credits < 0 ||
     report.flagged.length > 0 ||
     report.uncredited.length > 0;
 }
 
+// The Stripe balance is in cents, as Stripe reports it; the position is in
+// credits.
 const dollars = (cents: number) => formatCredits(centsToCredits(cents));
 
 export function reconciliationAlertEmail(
@@ -27,11 +29,11 @@ export function reconciliationAlertEmail(
   const p = report.position;
   const lines: string[] = [];
 
-  if (p.equity_cents < 0) {
+  if (p.equity_credits < 0) {
     lines.push(
-      `Equity is ${dollars(p.equity_cents)}. Stripe holds ${
+      `Equity is ${formatCredits(p.equity_credits)}. Stripe holds ${
         dollars(report.stripeBalanceCents)
-      } but owes ${dollars(p.liabilities_cents)} to customers and providers. ` +
+      } but owes ${formatCredits(p.liabilities_credits)} to customers and providers. ` +
         `Money owed to them is missing; fund the gap from your own money.`,
     );
   }
@@ -47,12 +49,12 @@ export function reconciliationAlertEmail(
 
   const figures = [
     `Stripe balance: ${dollars(report.stripeBalanceCents)}`,
-    `Owed to customers: ${dollars(p.customer_credits_cents)}`,
-    `Owed to providers: ${dollars(p.provider_earnings_cents)}`,
-    `Equity: ${dollars(p.equity_cents)}`,
-    `Fees earned: ${dollars(p.fees_earned_cents)}`,
-    `Withdrawn: ${dollars(p.withdrawn_cents)}`,
-    `Withdrawable today: ${dollars(p.withdrawable_cents)}`,
+    `Owed to customers: ${formatCredits(p.customer_credits)}`,
+    `Owed to providers: ${formatCredits(p.provider_earnings_credits)}`,
+    `Equity: ${formatCredits(p.equity_credits)}`,
+    `Fees earned: ${formatCredits(p.fees_earned_credits)}`,
+    `Withdrawn: ${formatCredits(p.withdrawn_credits)}`,
+    `Withdrawable today: ${formatCredits(p.withdrawable_credits)}`,
   ];
 
   const text = [...lines, "", ...figures].join("\n");

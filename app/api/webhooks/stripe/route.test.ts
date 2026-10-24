@@ -220,7 +220,7 @@ describe("POST /api/webhooks/stripe", () => {
     expect(db.payouts).toEqual([{
       arg_stripe_payout_id: "po_Test1",
       arg_kind: "paid",
-      arg_amount_cents: 1_500,
+      arg_amount_credits: 150_000,
       arg_occurred_at: new Date(1_791_160_000 * 1000).toISOString(),
     }]);
   });

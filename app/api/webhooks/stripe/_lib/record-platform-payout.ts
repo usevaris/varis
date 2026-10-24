@@ -5,6 +5,7 @@
 import { adminClient } from "@/lib/supabase/admin";
 import { reportError } from "@/lib/error-reporting";
 import type { PaymentEvent } from "@/lib/payments/adapter";
+import { centsToCredits } from "@/lib/money";
 
 export type PlatformPayout = Extract<PaymentEvent, { type: "platform_payout" }>;
 
@@ -20,7 +21,7 @@ export async function recordPlatformPayoutFromEvent(
   const { data, error } = await adminClient().rpc("record_platform_payout", {
     arg_stripe_payout_id: event.payoutId,
     arg_kind: event.outcome,
-    arg_amount_cents: event.amountCents,
+    arg_amount_credits: centsToCredits(event.amountCents),
     arg_occurred_at: event.occurredAt.toISOString(),
   });
 
