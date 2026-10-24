@@ -59,7 +59,8 @@ const METHOD_OPTIONS = SERVICE_METHODS.map((method) => ({
   label: method,
 }));
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
-const PRICE_PATTERN = /^\d+(\.\d)?$/;
+// Whole US cents, as the API takes them. Agents pay this plus the buyer fee.
+const PRICE_PATTERN = /^\d+$/;
 const AUTOSAVE_DELAY_MS = 500;
 
 function slugify(input: string): string {
@@ -718,10 +719,10 @@ function FormPanel(
                 ...prev,
                 priceCentsText: e.target.value,
               }))}
-            placeholder="2.5"
-            helperText="Up to one decimal place"
+            placeholder="0"
+            helperText="In whole cents, you receive all of it."
             error={priceCentsText && !priceValid
-              ? "Whole or one-decimal number, e.g. 2.5"
+              ? "Enter a whole number of cents, e.g. 3"
               : undefined}
           />
 
