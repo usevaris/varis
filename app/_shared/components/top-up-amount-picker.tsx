@@ -1,6 +1,10 @@
 "use client";
 
-import { TOP_UP_PRESET_CENTS } from "@/lib/constants";
+import {
+  TOP_UP_MAX_CENTS,
+  TOP_UP_MIN_CENTS,
+  TOP_UP_PRESET_CENTS,
+} from "@/lib/constants";
 import type { AmountChoice } from "@/lib/payments/top-up-amount";
 
 /**
@@ -69,7 +73,10 @@ export function TopUpAmountPicker({
               className="bg-transparent text-center text-fg outline-none placeholder:text-fg/25"
             />
           </span>
-          <span className="text-sm mt-2 text-fg/50">Amount ($10 - 2k)</span>
+          <span className="text-sm mt-2 text-fg/50">
+            Amount (${TOP_UP_MIN_CENTS / 100} to $
+            {(TOP_UP_MAX_CENTS / 100).toLocaleString("en-US")})
+          </span>
           {amountError && (
             <span className="text-sm text-danger">{amountError}</span>
           )}

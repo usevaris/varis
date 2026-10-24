@@ -29,26 +29,27 @@ describe("parseDollarsToCents", () => {
 });
 
 describe("topUpAmountError", () => {
-  it("allows $10 to $2,000", () => {
-    expect(topUpAmountError(1_000)).toBeNull();
+  it("allows $15 to $2,000", () => {
+    expect(topUpAmountError(1_500)).toBeNull();
     expect(topUpAmountError(200_000)).toBeNull();
   });
 
   it("names the limit an amount breaks", () => {
-    expect(topUpAmountError(999)).toBe("The minimum top-up is $10.00.");
+    expect(topUpAmountError(1_499)).toBe("The minimum top-up is $15.00.");
     expect(topUpAmountError(200_001)).toBe("The maximum top-up is $2,000.00.");
   });
 
   it("rejects fractions of a cent", () => {
-    expect(topUpAmountError(1_000.5)).not.toBeNull();
+    expect(topUpAmountError(1_500.5)).not.toBeNull();
   });
 });
 
 describe("suggestedTopUpCents", () => {
   it.each([
-    [0, 1_000],
-    [700, 1_000],
-    [123_456, 1_235],
+    [0, 1_500],
+    [700, 1_500],
+    [123_456, 1_500],
+    [223_456, 2_235],
     [5_000_000, 50_000],
     [999_999_999, 200_000],
   ])("suggests %i credits short as %i cents", (credits, cents) => {

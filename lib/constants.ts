@@ -106,12 +106,18 @@ export const FEEDBACK_URL = "https://github.com/usevaris/docs/issues/new";
 /** Fixed credit rate: 500 credits is $0.05, so one credit is $0.0001. */
 export const CREDITS_PER_USD = 10_000;
 
-/** A top-up is $10 to $2,000, in whole cents. $10 keeps Stripe's fee inside our take. */
-export const TOP_UP_MIN_CENTS = 1_000;
+/** A top-up is $15 to $2,000, in whole cents. */
+export const TOP_UP_MIN_CENTS = 1_500;
 export const TOP_UP_MAX_CENTS = 200_000;
 
 /** The amounts offered as one-tap buttons, in cents. */
-export const TOP_UP_PRESET_CENTS = [2_500, 5_000, 10_000, 50_000, 100_000] as const;
+export const TOP_UP_PRESET_CENTS = [
+  2_500,
+  5_000,
+  10_000,
+  50_000,
+  100_000,
+] as const;
 
 /**
  * Below this, the dashboard warns that a balance is running out. $10, which is

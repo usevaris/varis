@@ -91,7 +91,7 @@ describe("startTopUpCheckout", () => {
     );
   });
 
-  it.each([999, 200_001, 1_000.5])(
+  it.each([1_499, 200_001, 1_500.5])(
     "rejects %d cents before touching Stripe",
     async (amountCents) => {
       await expect(startTopUpCheckout(actor, amountCents)).rejects
@@ -181,8 +181,8 @@ describe("funding links", () => {
     expect(adapter.createTopUpCheckout).not.toHaveBeenCalled();
   });
 
-  it("holds a link to the same $10 to $2,000 limits", async () => {
-    await expect(startFundingLinkCheckout(fundingToken(), 999)).rejects
+  it("holds a link to the same $15 to $2,000 limits", async () => {
+    await expect(startFundingLinkCheckout(fundingToken(), 1_499)).rejects
       .toBeInstanceOf(TopUpError);
     expect(adapter.createTopUpCheckout).not.toHaveBeenCalled();
   });
@@ -192,7 +192,8 @@ describe("funding links", () => {
       status: "valid",
       ownerName: "Acme",
       shortfallCredits: 123_456,
-      suggestedCents: 1_235,
+      // $12.35 short, held up to the $15 minimum.
+      suggestedCents: 1_500,
       minutesLeft: 30,
     });
   });

@@ -114,7 +114,7 @@ export function topUpAmountError(amountCents: number): string | null {
 /**
  * The top-up to suggest for an agent that came up short: the shortfall
  * rounded up to whole cents, then held inside the top-up limits. A $0.07
- * shortfall suggests $10, the minimum.
+ * shortfall suggests $15, the minimum.
  */
 export function suggestedTopUpCents(shortfallCredits: number): number {
   const cents = Math.ceil(Math.max(0, shortfallCredits) / CREDITS_PER_CENT);
