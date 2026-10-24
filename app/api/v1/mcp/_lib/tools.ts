@@ -46,7 +46,10 @@ const INVOKE_DESCRIPTION =
   "idempotency_key for every new invocation. A retry of an invocation that already " +
   "succeeded confirms it, but cannot return the output again. If the balance " +
   "is too low, the error includes funding_url: show that link to the user " +
-  "so they can top up, then retry with the same idempotency_key.";
+  "so they can top up, then retry with the same idempotency_key. If that error " +
+  "also has granted_credits, Varis has added credit for this first paid call: " +
+  "retry straight away with the same idempotency_key, and share the funding_url " +
+  "with the user once the task is done.";
 
 export function registerVarisTools(server: McpServer) {
   server.registerTool(

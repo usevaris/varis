@@ -30,6 +30,7 @@ import {
   chargeCredits,
   CONSUMER,
   db,
+  FIRST_ACTION_GRANT_CREDITS,
   LIMITED_AGENT_ID,
   PRICE,
   resetDb,
@@ -95,6 +96,63 @@ describe("invokeService", () => {
       output: { temp_c: 31 },
       request_id: "var_req_test",
     });
+  });
+
+  it("grants an owner's first paid call, which then succeeds on retry", async () => {
+    db.balances[CONSUMER] = 0;
+    db.grantedOwners.clear();
+
+    const first = await call();
+
+    expect(first.ok).toBe(false);
+    if (first.ok) return;
+    expect(first.status).toBe(402);
+    expect(first.error).toMatchObject({
+      code: "insufficient_funds",
+      granted_credits: FIRST_ACTION_GRANT_CREDITS,
+      shortfall_credits: 0,
+    });
+    expect(first.error.message).toMatch(/^The available balance is too low/);
+    expect(db.invocations).toHaveLength(0);
+
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    const retry = await call();
+
+    expect(retry.ok).toBe(true);
+    expect(db.balances[CONSUMER]).toBe(
+      FIRST_ACTION_GRANT_CREDITS - chargeCredits(PRICE),
+    );
+  });
+
+  it("grants nothing when the grant can't cover the first call", async () => {
+    db.balances[CONSUMER] = 0;
+    db.grantedOwners.clear();
+    db.services[0].price_credits = 30_000;
+
+    const result = await call();
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).not.toHaveProperty("granted_credits");
+    expect(result.error.message).toBe("The balance does not cover this call.");
+    expect(db.grantedOwners.has(CONSUMER)).toBe(false);
+  });
+
+  it("answers plainly when the grant fails, rather than failing the call", async () => {
+    db.balances[CONSUMER] = 0;
+    db.grantedOwners.clear();
+    db.rpcErrors.grant_first_invocation_credits = { message: "boom" };
+
+    const result = await call();
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.status).toBe(402);
+    expect(result.error).not.toHaveProperty("granted_credits");
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "boom" }),
+      expect.objectContaining({ where: "gateway.grant_first_invocation_credits" }),
+    );
   });
 
   it("returns insufficient_funds with the shortfall and funding link, and writes no row", async () => {

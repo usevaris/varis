@@ -85,19 +85,21 @@ export const INSUFFICIENT_FUNDS_MESSAGE = "The balance does not cover this call.
  * expected to recover from without a human: it says how short it is and where
  * to top up.
  */
+export type InsufficientFundsBody = {
+  message: string;
+  shortfall_credits: number;
+  funding_url: string;
+  /** Set when this call earned the owner's first-action grant. */
+  granted_credits?: number;
+};
+
 export function apiInsufficientFunds(
   requestId: string,
-  shortfallCredits: number,
-  fundingUrl: string,
+  body: InsufficientFundsBody,
 ): Response {
   return Response.json(
     {
-      error: {
-        code: "insufficient_funds" as const,
-        message: INSUFFICIENT_FUNDS_MESSAGE,
-        shortfall_credits: shortfallCredits,
-        funding_url: fundingUrl,
-      },
+      error: { code: "insufficient_funds" as const, ...body },
       request_id: requestId,
     },
     { status: 402, headers: { "X-Varis-Request-Id": requestId } },

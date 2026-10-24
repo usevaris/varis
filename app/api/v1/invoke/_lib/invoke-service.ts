@@ -187,13 +187,21 @@ export async function invokeService({
 
   if (!allowed?.allowed) {
     if (allowed?.reason === "insufficient_funds") {
+      // An owner's first paid call earns its first-action grant, when the
+      // grant covers the call. The agent retries with the same key: nothing
+      // was written for this attempt, so the retry starts clean.
+      const granted = await grantFirstInvocationCredits(
+        actor.ownerId,
+        allowed.price_credits,
+        requestId,
+        ids,
+      );
+      const shortfallCredits = granted > 0 ? 0 : allowed.shortfall_credits;
       return insufficientFunds(
         requestId,
-        allowed.shortfall_credits,
-        createFundingLink({
-          ownerId: actor.ownerId,
-          shortfallCredits: allowed.shortfall_credits,
-        }),
+        shortfallCredits,
+        createFundingLink({ ownerId: actor.ownerId, shortfallCredits }),
+        granted,
       );
     }
     if (allowed?.reason && allowed.reason in LIMIT_MESSAGES) {
@@ -401,4 +409,30 @@ export async function invokeService({
     invocationId: invocation.id,
     output: outcome.payload,
   };
+}
+
+/**
+ * The owner's first-action grant for a first paid call, or 0. A failure here
+ * costs the owner the grant on this attempt, not the call: the agent still
+ * gets the plain insufficient-funds answer and its funding link.
+ */
+async function grantFirstInvocationCredits(
+  ownerId: string,
+  chargeCredits: number,
+  requestId: string,
+  ids: Record<string, string>,
+): Promise<number> {
+  const { data, error } = await adminClient().rpc(
+    "grant_first_invocation_credits",
+    { arg_owner_id: ownerId, arg_charge_credits: chargeCredits },
+  );
+  if (error) {
+    console.error("[gateway] grant_first_invocation_credits failed", {
+      requestId,
+      error,
+    });
+    reportError(error, { where: "gateway.grant_first_invocation_credits", ...ids });
+    return 0;
+  }
+  return typeof data === "number" ? data : 0;
 }
