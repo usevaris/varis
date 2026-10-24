@@ -129,9 +129,12 @@ close your account under Section 10.3 without cause.
 publish, or a user signing in. We email the owner's users at least 30 days
 before credits expire.
 
-5.7 **Free credits.** Credits we give you for free, such as the signup grant,
-have no cash value. You can't transfer or refund them. We may remove free
-credits obtained through multiple accounts or other abuse.
+5.7 **Free credits.** Credits we give you for free, such as the $2 credit an
+owner receives for its first published service, first top-up, or first paid
+invocation, have no cash value. Each owner receives it once. You can't transfer
+or refund them. If we find credit farming or other abuse (Section 8), we may
+remove the free credits, reverse the invocations they paid for, and withhold
+the earnings those invocations produced.
 
 5.8 **Taxes.** Prices do not include taxes. You pay any sales, use, value-added,
 or similar taxes that apply to your purchases.
@@ -272,10 +275,14 @@ These rules apply to everyone, including your agents. Don't use Varis to:
 - Produce or distribute child sexual abuse material, content that promotes
   violence or terrorism, or instructions for weapons capable of mass harm.
 - Move value between people, launder money, or evade sanctions, including by
-  invoking your own services to cycle credits into earnings.
-- Inflate a service's metrics or ranking with fake or self-directed invocations.
-- Get around spend limits, rate limits, or other controls, or create multiple
-  accounts to claim free credits.
+  invoking your own services to cycle credits into earnings, except as Section
+  8.2 allows.
+- Inflate a service's metrics or ranking with fake or self-directed invocations,
+  except as Section 8.2 allows.
+- Farm free credits: create or control more than one account or owner to claim
+  free credits, or spend one owner's free credits on services published by
+  another owner you control.
+- Get around spend limits, rate limits, or other controls.
 - Probe, scan, or test the security of Varis without our written permission.
   Report vulnerabilities to security@usevaris.com.
 - Interfere with the Platform or other users, or access it through anything
@@ -284,6 +291,11 @@ These rules apply to everyone, including your agents. Don't use Varis to:
 8.1 **Sanctions.** You can't use Varis if you are located in, or ordinarily
 resident in, a country subject to comprehensive US sanctions, or if you appear
 on a US sanctions list.
+
+8.2 **Testing your own services.** Your owner may spend its own free credit on
+its own services, to test them. Those invocations earn like any other. This
+covers only an owner's free credit spent on that same owner's services; it
+never covers free credits from another owner, or credits you buy.
 
 ## 9. Intellectual property
 
