@@ -3,6 +3,7 @@
 -- platform_position says what Varis may withdraw: settled fees not yet taken,
 -- never more than equity. The database may already hold other owners'
 -- money, so every check is a change from a snapshot, not an absolute total.
+-- Every figure is in credits, exact: $1 is 10,000.
 
 begin;
 
@@ -16,10 +17,10 @@ select ok (
 
 -- A Stripe balance large enough that equity never limits withdrawable, so
 -- the fee arithmetic shows on its own.
-create temporary table let_plenty as select 1000000000::bigint as cents;
+create temporary table let_plenty as select 100000000000::bigint as credits;
 
 create temporary table let_start as
-select * from public.platform_position ((select cents from let_plenty));
+select * from public.platform_position ((select credits from let_plenty));
 
 -- Fixtures: two signups (each brings a 50,000-credit grant), a consumer agent,
 -- and a provider's $1 service.
@@ -37,16 +38,16 @@ select
     where user_id = '00000000-0000-0000-0000-000000000002') as provider;
 
 select is (
-  (select customer_credits_cents from public.platform_position (0))
-    - (select customer_credits_cents from let_start),
-  1000::bigint,
+  (select customer_credits from public.platform_position (0))
+    - (select customer_credits from let_start),
+  100000::bigint,
   'two signup grants add $10 owed to customers'
 );
 
 select is (
-  (select equity_cents from public.platform_position ((select cents from let_plenty)))
-    - (select equity_cents from let_start),
-  -1000::bigint,
+  (select equity_credits from public.platform_position ((select credits from let_plenty)))
+    - (select equity_credits from let_start),
+  -100000::bigint,
   'grants lower equity: credits nobody paid for'
 );
 
@@ -54,10 +55,10 @@ select is (
 select * from public.credit_topup ((select consumer from let_fixtures), 100000, 'pi_test_position');
 
 create temporary table let_topped_up as
-select * from public.platform_position ((select cents from let_plenty));
+select * from public.platform_position ((select credits from let_plenty));
 
 select is (
-  (select fees_earned_cents from let_topped_up) - (select fees_earned_cents from let_start),
+  (select fees_earned_credits from let_topped_up) - (select fees_earned_credits from let_start),
   0::bigint,
   'a top-up alone earns no fee'
 );
@@ -84,57 +85,57 @@ select public.hold_invocation_credits ((select id from let_call));
 select public.settle_invocation ((select id from let_call));
 
 create temporary table let_spent as
-select * from public.platform_position ((select cents from let_plenty));
+select * from public.platform_position ((select credits from let_plenty));
 
 select is (
-  (select fees_earned_cents from let_spent) - (select fees_earned_cents from let_topped_up),
-  5::bigint,
+  (select fees_earned_credits from let_spent) - (select fees_earned_credits from let_topped_up),
+  500::bigint,
   'a $1 call earns the 5% buyer fee'
 );
 
 select is (
-  (select provider_earnings_cents from let_spent) - (select provider_earnings_cents from let_topped_up),
-  100::bigint,
+  (select provider_earnings_credits from let_spent) - (select provider_earnings_credits from let_topped_up),
+  10000::bigint,
   'and owes the provider the whole dollar'
 );
 
 select is (
-  (select withdrawable_cents from let_spent) - (select withdrawable_cents from let_topped_up),
-  5::bigint,
+  (select withdrawable_credits from let_spent) - (select withdrawable_credits from let_topped_up),
+  500::bigint,
   'the fee becomes withdrawable'
 );
 
--- Varis withdraws 5 cents.
+-- Varis withdraws 5 cents, 500 credits.
 select is (
-  public.record_platform_payout ('po_TestPosition01', 'paid', 5, now()),
+  public.record_platform_payout ('po_TestPosition01', 'paid', 500, now()),
   true,
   'a payout is recorded'
 );
 
 select is (
-  public.record_platform_payout ('po_TestPosition01', 'paid', 5, now()),
+  public.record_platform_payout ('po_TestPosition01', 'paid', 500, now()),
   false,
   'the same payout again records nothing'
 );
 
 select is (
-  (select withdrawable_cents from public.platform_position ((select cents from let_plenty)))
-    - (select withdrawable_cents from let_spent),
-  -5::bigint,
+  (select withdrawable_credits from public.platform_position ((select credits from let_plenty)))
+    - (select withdrawable_credits from let_spent),
+  -500::bigint,
   'a withdrawal lowers withdrawable, once'
 );
 
 -- The bank sends it back.
-select public.record_platform_payout ('po_TestPosition01', 'failed', 5, now());
+select public.record_platform_payout ('po_TestPosition01', 'failed', 500, now());
 
 select is (
-  (select withdrawable_cents from public.platform_position ((select cents from let_plenty))),
-  (select withdrawable_cents from let_spent),
+  (select withdrawable_credits from public.platform_position ((select credits from let_plenty))),
+  (select withdrawable_credits from let_spent),
   'a failed payout counts as never withdrawn'
 );
 
 select is (
-  (select withdrawable_cents from public.platform_position (0)),
+  (select withdrawable_credits from public.platform_position (0)),
   0::bigint,
   'with less in Stripe than is owed, nothing is withdrawable'
 );
@@ -143,8 +144,8 @@ select is (
 select public.reverse_invocation ((select id from let_call), 'test reversal');
 
 select is (
-  (select fees_earned_cents from public.platform_position ((select cents from let_plenty)))
-    - (select fees_earned_cents from let_topped_up),
+  (select fees_earned_credits from public.platform_position ((select credits from let_plenty)))
+    - (select fees_earned_credits from let_topped_up),
   0::bigint,
   'a reversed call earns no fee'
 );

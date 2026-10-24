@@ -471,16 +471,16 @@ $$;
 -- platform_position itself stays service_role only and unchanged.
 create or replace function public.admin_platform_position (
   arg_user_id uuid,
-  arg_stripe_balance_cents bigint
+  arg_stripe_balance_credits bigint
 )
 returns table (
-  customer_credits_cents bigint,
-  provider_earnings_cents bigint,
-  liabilities_cents bigint,
-  equity_cents bigint,
-  fees_earned_cents bigint,
-  withdrawn_cents bigint,
-  withdrawable_cents bigint
+  customer_credits bigint,
+  provider_earnings_credits bigint,
+  liabilities_credits bigint,
+  equity_credits bigint,
+  fees_earned_credits bigint,
+  withdrawn_credits bigint,
+  withdrawable_credits bigint
 )
 language plpgsql
 stable
@@ -491,6 +491,6 @@ begin
   perform private.require_platform_admin(arg_user_id);
 
   return query
-  select * from public.platform_position(arg_stripe_balance_cents);
+  select * from public.platform_position(arg_stripe_balance_credits);
 end;
 $$;

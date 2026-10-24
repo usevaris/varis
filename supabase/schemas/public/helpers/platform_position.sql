@@ -6,11 +6,11 @@
 
 -- Records one payout event to the platform's bank account. Idempotent: the
 -- same payout and kind twice records once. Returns true when this call wrote
--- the row.
+-- the row. The amount is in credits; the caller converts Stripe's cents.
 create or replace function public.record_platform_payout (
   arg_stripe_payout_id text,
   arg_kind text,
-  arg_amount_cents bigint,
+  arg_amount_credits bigint,
   arg_occurred_at timestamptz
 )
 returns boolean
@@ -23,9 +23,9 @@ declare
   let_inserted integer;
 begin
   insert into private.platform_withdrawals (
-    stripe_payout_id, kind, amount_cents, occurred_at
+    stripe_payout_id, kind, amount_credits, occurred_at
   )
-  values (arg_stripe_payout_id, arg_kind, arg_amount_cents, arg_occurred_at)
+  values (arg_stripe_payout_id, arg_kind, arg_amount_credits, arg_occurred_at)
   on conflict (stripe_payout_id, kind) do nothing;
 
   get diagnostics let_inserted = row_count;
@@ -33,40 +33,44 @@ begin
 end;
 $$;
 
--- The platform's position, in US cents.
+-- The platform's position, in credits. The caller converts the Stripe
+-- balance from cents before calling, and every figure comes back exact: no
+-- rounding happens here.
 --
---   customer_credits   credits owners hold, unspent
---   provider_earnings  earnings providers have accrued, not yet paid out
---   liabilities        the two together: money in Stripe that isn't Varis's
---   equity             the Stripe balance less liabilities; below zero means
---                      money owed to someone is missing
---   fees_earned        every fee on a settled row, less the fees reversals
---                      returned: buyer fees on invocations, payout fees, and
---                      the provider fee on earnings from the old model
---   withdrawn          what has already gone to the Ojehs bank account
---   withdrawable       what may go next: unwithdrawn fees, but never more than
---                      equity, and never below zero
+--   customer_credits             credits owners hold, unspent
+--   provider_earnings_credits    earnings providers have accrued, not yet
+--                                paid out
+--   liabilities_credits          the two together: money in Stripe that
+--                                isn't Varis's
+--   equity_credits               the Stripe balance less liabilities; below
+--                                zero means money owed to someone is missing
+--   fees_earned_credits          every fee on a settled row, less the fees
+--                                reversals returned: buyer fees on
+--                                invocations, payout fees, and the provider
+--                                fee on earnings from the old model
+--   withdrawn_credits            what has already gone to the Ojehs bank
+--                                account
+--   withdrawable_credits         what may go next: unwithdrawn fees, but never
+--                                more than equity, and never below zero
 --
 -- Stripe's processing fees and signup grants need no entries: the first
 -- shrinks the Stripe balance, the second adds credits nobody paid for, and
 -- both show up as lower equity.
 --
--- EVERY ROUNDING FAVOURS THE CUSTOMER AND THE PROVIDER. Credits are 1/100 of
--- a cent, so converting can't be exact: liabilities round up, fees round
--- down. Balances are the settled figures, which leave out open holds: a held
+-- Balances are the settled figures, which leave out open holds: a held
 -- credit is still owed, to the customer if the call fails or to the provider
 -- and Varis if it settles.
 create or replace function public.platform_position (
-  arg_stripe_balance_cents bigint
+  arg_stripe_balance_credits bigint
 )
 returns table (
-  customer_credits_cents bigint,
-  provider_earnings_cents bigint,
-  liabilities_cents bigint,
-  equity_cents bigint,
-  fees_earned_cents bigint,
-  withdrawn_cents bigint,
-  withdrawable_cents bigint
+  customer_credits bigint,
+  provider_earnings_credits bigint,
+  liabilities_credits bigint,
+  equity_credits bigint,
+  fees_earned_credits bigint,
+  withdrawn_credits bigint,
+  withdrawable_credits bigint
 )
 language plpgsql
 stable
@@ -75,18 +79,15 @@ set search_path = public, private, pg_temp
 as $$
 declare
   let_customer_credits bigint;
-  let_provider_earnings bigint;
+  let_provider_credits bigint;
   let_fee_credits bigint;
-  let_customer_cents bigint;
-  let_provider_cents bigint;
-  let_fees_cents bigint;
-  let_withdrawn_cents bigint;
-  let_equity_cents bigint;
+  let_withdrawn_credits bigint;
+  let_equity_credits bigint;
 begin
   select
     coalesce(sum(greatest(b.settled_credits, 0)), 0),
     coalesce(sum(greatest(b.settled_earnings, 0)), 0)
-  into let_customer_credits, let_provider_earnings
+  into let_customer_credits, let_provider_credits
   from public.balances as b;
 
   -- A reversal carries its parent's fee negated, so a refunded call or an
@@ -99,8 +100,8 @@ begin
     and t.fee_credits is not null;
 
   -- Paid, unless the bank sent it back.
-  select coalesce(sum(w.amount_cents), 0)
-  into let_withdrawn_cents
+  select coalesce(sum(w.amount_credits), 0)
+  into let_withdrawn_credits
   from private.platform_withdrawals as w
   where w.kind = 'paid'
     and not exists (
@@ -110,21 +111,17 @@ begin
         and f.stripe_payout_id = w.stripe_payout_id
     );
 
-  -- 100 credits per cent. Up for what is owed, down for what is earned.
-  let_customer_cents := (let_customer_credits + 99) / 100;
-  let_provider_cents := (let_provider_earnings + 99) / 100;
-  let_fees_cents := let_fee_credits / 100;
-  let_equity_cents := arg_stripe_balance_cents
-    - let_customer_cents - let_provider_cents;
+  let_equity_credits := arg_stripe_balance_credits
+    - let_customer_credits - let_provider_credits;
 
   return query select
-    let_customer_cents,
-    let_provider_cents,
-    let_customer_cents + let_provider_cents,
-    let_equity_cents,
-    let_fees_cents,
-    let_withdrawn_cents,
-    greatest(0, least(let_fees_cents - let_withdrawn_cents, let_equity_cents));
+    let_customer_credits,
+    let_provider_credits,
+    let_customer_credits + let_provider_credits,
+    let_equity_credits,
+    let_fee_credits,
+    let_withdrawn_credits,
+    greatest(0, least(let_fee_credits - let_withdrawn_credits, let_equity_credits));
 end;
 $$;
 

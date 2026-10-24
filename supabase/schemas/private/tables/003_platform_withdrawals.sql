@@ -24,9 +24,10 @@ create table private.platform_withdrawals (
   kind text not null
     constraint platform_withdrawals_kind_valid check (kind in ('paid', 'failed')),
 
-  -- US cents, as Stripe reports the payout. Money is integers.
-  amount_cents bigint not null
-    constraint platform_withdrawals_amount_positive check (amount_cents > 0),
+  -- Credits, like every amount the database stores: the caller converts
+  -- Stripe's cents before recording the payout. Money is integers.
+  amount_credits bigint not null
+    constraint platform_withdrawals_amount_positive check (amount_credits > 0),
 
   -- When Stripe says it happened, from the event, not when the webhook ran.
   occurred_at timestamptz not null,
