@@ -106,7 +106,7 @@ refunds return credits, not cash.
 
 5.1 **Value.** One credit equals US$0.0001. We show every price in US dollars.
 
-5.2 **Top-ups.** You can buy credits for between US$10 and US$2,000 per top-up.
+5.2 **Top-ups.** You can buy credits for between US$15 and US$2,000 per top-up.
 Our payment processor, Stripe, takes the payment. When you save a card, you
 authorise us to charge it for each top-up you start. Credits reach your balance
 once Stripe confirms the payment.
@@ -227,7 +227,7 @@ invocation settles. The holding period protects against card disputes and fraud.
 
 7.10 **Transfers and payouts.** Once you complete payout onboarding with Stripe,
 we transfer your transferable earnings to your connected account once a month,
-on or around the 1st, once they total at least $25. Smaller amounts carry over
+on or around the 1st, once they total at least $50. Smaller amounts carry over
 to the next month. We deduct a payout fee of US$3 plus 1% of each payout,
 unless you agree a different fee with us in writing. We give you at least 30
 days' notice before we raise the payout fee. Transfers are in whole cents, so
