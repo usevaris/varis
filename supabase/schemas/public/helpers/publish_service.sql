@@ -31,6 +31,10 @@
 -- created, and unchanged into plpgsql variables, so an unqualified column of
 -- the same name raises an ambiguity error at runtime rather than at creation.
 --
+-- Publishing is a key action: the first time an owner publishes, it earns
+-- the first-action grant, so it can test its own service with real credits.
+-- A publish that writes nothing, or saves a draft, earns nothing.
+--
 -- Returns three flags rather than two. `unchanged` is true when the submitted
 -- content hashes to what is already stored, and in that case nothing is
 -- written. The CLI prints created, updated, or unchanged from these.
@@ -167,6 +171,10 @@ begin
   insert into public.service_category_assignments (service_id, category_slug)
   select let_service_id, unnest(let_categories)
   on conflict do nothing;
+
+  if arg_status = 'published' then
+    perform private.grant_first_action_credits(arg_owner_id, 'first_publish');
+  end if;
 
   return query select let_service_id, let_created, false;
 end;

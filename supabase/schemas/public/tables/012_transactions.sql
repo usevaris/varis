@@ -97,6 +97,11 @@ create table public.transactions (
   -- drops out of every balance, so its earnings are transferable again.
   failure_reason text,
 
+  -- Grants only: the key action that earned it, from
+  -- private.grant_first_action_credits. Null on the signup grants written
+  -- before first-action grants replaced them.
+  grant_reason text,
+
   -- Write-once, one per transition. These are what let you reconstruct the
   -- balance as it stood at any past moment, which a bare status column
   -- destroys.
@@ -110,7 +115,7 @@ create table public.transactions (
   constraint transactions_type_valid check (
     transaction_type in (
       'topup',         -- credits bought with real money
-      'grant',         -- signup credits, given
+      'grant',         -- first-action credits, given
       'invocation',    -- a consumer paying to call a service
       'earning',       -- a provider being paid when that call settles
       'payout',        -- earnings transferred to the provider's connected account
@@ -225,6 +230,16 @@ create table public.transactions (
     end
   ),
 
+  -- A grant names the action that earned it; nothing else carries a reason.
+  constraint transactions_grant_reason_shape check (
+    case
+      when transaction_type = 'grant' then
+        grant_reason is null
+        or grant_reason in ('first_publish', 'first_top_up', 'first_invocation')
+      else grant_reason is null
+    end
+  ),
+
   -- A failure states why; nothing else carries a failure reason.
   constraint transactions_failure_reason_shape check (
     case
@@ -260,6 +275,13 @@ create table public.transactions (
 create unique index transactions_one_per_invocation_idx
   on public.transactions (invocation_id, transaction_type)
   where transaction_type in ('invocation', 'earning');
+
+-- One grant per owner, however many members it has or owners its members
+-- belong to. private.grant_first_action_credits relies on this, and it is
+-- what keeps the rule true once owners have several members.
+create unique index transactions_one_grant_per_owner_idx
+  on public.transactions (owner_id)
+  where transaction_type = 'grant';
 
 -- One row per outside payment. credit_topup relies on this to make a
 -- repeated webhook a no-op.

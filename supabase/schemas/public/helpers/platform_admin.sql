@@ -113,6 +113,10 @@ $$;
 --   outside_spend_credits  Proof point 1. Spend by owners that aren't admin
 --                          owners and have never published.
 --   outside_spenders       The distinct owners behind it.
+--   outside_paid_spend_credits
+--                          The same spend less the grants those owners were
+--                          given, owner by owner and never below zero: what
+--                          they spent of money they put in themselves.
 --   independent_services   Proof point 2. Published services not owned by an
 --                          admin owner, with at least one successful call
 --                          from another owner.
@@ -136,6 +140,7 @@ returns table (
   invocations_failed_30d bigint,
   outside_spend_credits bigint,
   outside_spenders bigint,
+  outside_paid_spend_credits bigint,
   independent_services bigint,
   self_serve_publishes bigint,
   topups_total bigint,
@@ -152,6 +157,7 @@ declare
   let_admin_owner_ids text[];
   let_outside_spend bigint;
   let_outside_spenders bigint;
+  let_outside_paid_spend bigint;
 begin
   perform private.require_platform_admin(arg_user_id);
 
@@ -159,16 +165,30 @@ begin
   into let_admin_owner_ids
   from private.platform_admin_owner_ids() as a (owner_id);
 
-  select coalesce(sum(sp.spend_credits), 0)::bigint, count(distinct sp.owner_id)
-  into let_outside_spend, let_outside_spenders
-  from private.settled_unreversed_spend() as sp
-  where not (sp.owner_id = any (let_admin_owner_ids))
-    and not exists (
-      select 1
-      from public.services as s
-      where s.owner_id = sp.owner_id
-        and s.published_at is not null
-    );
+  with outside as (
+    select sp.owner_id, sum(sp.spend_credits) as spend_credits
+    from private.settled_unreversed_spend() as sp
+    where not (sp.owner_id = any (let_admin_owner_ids))
+      and not exists (
+        select 1
+        from public.services as s
+        where s.owner_id = sp.owner_id
+          and s.published_at is not null
+      )
+    group by sp.owner_id
+  )
+  select
+    coalesce(sum(o.spend_credits), 0)::bigint,
+    count(*),
+    coalesce(sum(greatest(0, o.spend_credits - coalesce(g.credits, 0))), 0)::bigint
+  into let_outside_spend, let_outside_spenders, let_outside_paid_spend
+  from outside as o
+  left join lateral (
+    select sum(t.credits) as credits
+    from public.transactions as t
+    where t.owner_id = o.owner_id
+      and t.transaction_type = 'grant'
+  ) as g on true;
 
   return query
   select
@@ -187,6 +207,7 @@ begin
         and i.status = 'failed'),
     let_outside_spend,
     let_outside_spenders,
+    let_outside_paid_spend,
     (select count(*) from public.services as s
       where s.status = 'published'
         and not (s.owner_id = any (let_admin_owner_ids))

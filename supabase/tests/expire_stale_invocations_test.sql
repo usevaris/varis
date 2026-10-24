@@ -16,7 +16,7 @@ select ok (
 
 -- Fixtures -------------------------------------------------------------------
 --
--- A consumer, funded by the 50,000-credit signup grant, and a provider with a
+-- A consumer, funded by a $5 top-up and the grant it earns, and a provider with a
 -- 10-cent service, 1,050 credits with the fee. Three paid calls: one
 -- abandoned an hour ago, one still in flight, one settled.
 
@@ -33,6 +33,10 @@ select
   (select id from public.owners o
     join public.members m on m.owner_id = o.id
     where m.user_id = '00000000-0000-0000-0000-000000000002') as provider_owner_id;
+
+select * from public.credit_topup (
+  (select consumer_owner_id from let_fixtures), 50000, 'pi_test_expire_stale'
+);
 
 insert into public.agents (id, owner_id, name)
 select 'var_agnt_testagent00001', consumer_owner_id, 'Test agent' from let_fixtures;

@@ -7,7 +7,7 @@
 
 begin;
 
-select plan (13);
+select plan (14);
 
 select ok (
   not has_function_privilege ('authenticated', 'public.platform_position(bigint)', 'execute')
@@ -22,8 +22,8 @@ create temporary table let_plenty as select 100000000000::bigint as credits;
 create temporary table let_start as
 select * from public.platform_position ((select credits from let_plenty));
 
--- Fixtures: two signups (each brings a 50,000-credit grant), a consumer agent,
--- and a provider's $1 service.
+-- Fixtures: two signups, which bring no credits, a consumer agent, and a
+-- provider's $1 service.
 
 insert into auth.users (id, email)
 values
@@ -40,19 +40,28 @@ select
 select is (
   (select customer_credits from public.platform_position (0))
     - (select customer_credits from let_start),
-  100000::bigint,
-  'two signup grants add $10 owed to customers'
+  0::bigint,
+  'signups owe customers nothing'
 );
+
+-- A $10 top-up arrives, the consumer's first, so it earns the $2 grant.
+select * from public.credit_topup ((select consumer from let_fixtures), 100000, 'pi_test_position');
 
 select is (
-  (select equity_credits from public.platform_position ((select credits from let_plenty)))
-    - (select equity_credits from let_start),
-  -100000::bigint,
-  'grants lower equity: credits nobody paid for'
+  (select customer_credits from public.platform_position (0))
+    - (select customer_credits from let_start),
+  120000::bigint,
+  'a $10 top-up owes customers $10, and its grant $2 more'
 );
 
--- A $10 top-up arrives.
-select * from public.credit_topup ((select consumer from let_fixtures), 100000, 'pi_test_position');
+-- Stripe now holds the $10 too, so only the grant is unbacked.
+select is (
+  (select equity_credits
+    from public.platform_position ((select credits + 100000 from let_plenty)))
+    - (select equity_credits from let_start),
+  -20000::bigint,
+  'the grant lowers equity: credits nobody paid for'
+);
 
 create temporary table let_topped_up as
 select * from public.platform_position ((select credits from let_plenty));

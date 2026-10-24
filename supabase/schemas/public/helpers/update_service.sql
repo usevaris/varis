@@ -20,6 +20,9 @@
 -- arg_price_credits is the price in credits, converted by the API, as for
 -- publish_service.
 --
+-- A PATCH can publish a draft, so an update that leaves the service published
+-- earns the first-action grant on the same terms as publish_service.
+--
 -- Returns `unchanged` on the same terms as publish_service: when the merged
 -- definition hashes to what is already stored, nothing is written and
 -- updated_at does not move.
@@ -149,6 +152,10 @@ begin
     insert into public.service_category_assignments (service_id, category_slug)
     select arg_service_id, unnest(let_categories)
     on conflict do nothing;
+  end if;
+
+  if coalesce(arg_status, let_existing.status) = 'published' then
+    perform private.grant_first_action_credits(arg_owner_id, 'first_publish');
   end if;
 
   return query select arg_service_id, false;

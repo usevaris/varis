@@ -10,7 +10,7 @@
 
 begin;
 
-select plan (40);
+select plan (42);
 
 -- Privileges -----------------------------------------------------------------
 
@@ -43,7 +43,8 @@ select is (
 );
 
 -- Fixtures: an admin, a consumer who never publishes, a provider, and a
--- consumer who has also published. Each signup brings a 50,000-credit grant.
+-- consumer who has also published. Signup brings no credits, so each owner is
+-- given its $2 first-action grant below, enough for one $1.05 call.
 
 insert into auth.users (id, email)
 values
@@ -64,6 +65,10 @@ select
     where user_id = '00000000-0000-0000-0000-00000000ad03') as indie_owner,
   (select owner_id from public.members
     where user_id = '00000000-0000-0000-0000-00000000ad04') as publisher_owner;
+
+select private.grant_first_action_credits (o, 'first_invocation')
+from let_fixtures,
+  unnest (array[admin_owner, outsider_owner, indie_owner, publisher_owner]) as o;
 
 -- Who is an admin ------------------------------------------------------------
 
@@ -252,6 +257,12 @@ select is (
 );
 
 select is (
+  pg_temp.overview_change ('outside_paid_spend_credits'),
+  0::bigint,
+  'spend the grant covers is not paid spend'
+);
+
+select is (
   pg_temp.overview_change ('independent_services'),
   0::bigint,
   'a call to an admin''s service makes no service independent'
@@ -391,6 +402,20 @@ select is (
   (select p::text from public.admin_platform_position ('00000000-0000-0000-0000-00000000ad01', 123456) as p),
   (select p::text from public.platform_position (123456) as p),
   'the admin position is platform_position for the same balance'
+);
+
+-- Paid spend --------------------------------------------------------------
+--
+-- The outsider has since topped up. Two more calls spend 21,000 credits
+-- against a 20,000-credit grant, so 1,000 of it is their own money.
+
+select pg_temp.paid_call ('var_agnt_admintestagt02', 'var_serv_admintestadmin', 'admin-test-paid-1');
+select pg_temp.paid_call ('var_agnt_admintestagt02', 'var_serv_admintestadmin', 'admin-test-paid-2');
+
+select is (
+  pg_temp.overview_change ('outside_paid_spend_credits'),
+  1000::bigint,
+  'paid spend is spend beyond the owner''s grant'
 );
 
 select * from finish ();

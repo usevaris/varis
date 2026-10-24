@@ -24,6 +24,7 @@ begin
     or new.parent_transaction_id is distinct from old.parent_transaction_id
     or new.payout_period is distinct from old.payout_period
     or new.idempotency_key is distinct from old.idempotency_key
+    or new.grant_reason is distinct from old.grant_reason
     or new.created_at is distinct from old.created_at
   then
     raise exception 'transaction_amounts_are_immutable'

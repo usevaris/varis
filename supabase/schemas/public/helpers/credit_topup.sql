@@ -12,6 +12,10 @@
 --
 -- Money is integers: credits, never dollars. The caller has already checked
 -- the credits against the amount the processor actually received.
+--
+-- A top-up is a key action, so an owner's first one also earns the
+-- first-action grant, as its own grant row, unless the owner already had one.
+-- It lands only with a new top-up row, never on a repeat.
 create or replace function public.credit_topup (
   arg_owner_id text,
   arg_credits integer,
@@ -21,7 +25,7 @@ returns table (transaction_id text, credited boolean)
 language plpgsql
 volatile
 security definer
-set search_path = public, pg_temp
+set search_path = public, private, pg_temp
 as $$
 declare
   let_transaction_id text;
@@ -46,6 +50,7 @@ begin
   returning id into let_transaction_id;
 
   if let_transaction_id is not null then
+    perform private.grant_first_action_credits(arg_owner_id, 'first_top_up');
     return query select let_transaction_id, true;
     return;
   end if;

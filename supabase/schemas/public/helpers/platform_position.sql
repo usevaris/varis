@@ -53,7 +53,7 @@ $$;
 --   withdrawable_credits         what may go next: unwithdrawn fees, but never
 --                                more than equity, and never below zero
 --
--- Stripe's processing fees and signup grants need no entries: the first
+-- Stripe's processing fees and first-action grants need no entries: the first
 -- shrinks the Stripe balance, the second adds credits nobody paid for, and
 -- both show up as lower equity.
 --

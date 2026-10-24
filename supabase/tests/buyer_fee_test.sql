@@ -13,7 +13,7 @@ select plan (22);
 
 -- Fixtures -------------------------------------------------------------------
 --
--- A consumer, funded by the 50,000-credit signup grant, with two agents: one
+-- A consumer, funded by a $5 top-up and the grant it earns, with two agents: one
 -- unlimited, one whose per-call limit is exactly the price without the fee.
 -- A provider with a 10-cent service and a free one.
 
@@ -28,6 +28,8 @@ select
     where user_id = '00000000-0000-0000-0000-000000000001') as consumer,
   (select owner_id from public.members
     where user_id = '00000000-0000-0000-0000-000000000002') as provider;
+
+select * from public.credit_topup ((select consumer from let_fixtures), 50000, 'pi_test_buyer_fee');
 
 insert into public.agents (id, owner_id, name, per_call_credit_limit)
 select 'var_agnt_feetestagent01', consumer, 'Fee agent', null from let_fixtures

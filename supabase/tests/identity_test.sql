@@ -277,8 +277,8 @@ select is (
    join public.members m on m.owner_id = t.owner_id
    where m.user_id = '11111111-1111-1111-1111-111111111111'
      and t.transaction_type = 'grant'),
-  1,
-  'signup writes exactly one grant'
+  0,
+  'signup writes no grant: an owner earns one by its first key action'
 );
 
 select is (
@@ -286,8 +286,8 @@ select is (
    from public.balances b
    join public.members m on m.owner_id = b.owner_id
    where m.user_id = '11111111-1111-1111-1111-111111111111'),
-  50000::bigint,
-  'the grant shows up as available credits'
+  0::bigint,
+  'a new owner starts with an empty balance'
 );
 
 -- Constraints ------------------------------------------------------------------------------
