@@ -49,7 +49,7 @@ export async function ProofPointsPanel({ userId }: { userId: string }) {
               )}
             />
           }
-          hint={`${formatCredits(overview.outside_spend_credits)} settled and unreversed, spent by owners who have never published a service.`}
+          hint={`${formatCredits(overview.outside_spend_credits)} settled and unreversed, spent by owners who have never published a service. ${formatCredits(overview.outside_paid_spend_credits)} of it beyond their grants.`}
         />
         <StatCard
           label="Independent services"

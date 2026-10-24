@@ -60,6 +60,8 @@ export interface TransactionRow {
   invocation_id: string | null;
   parent_transaction_id: string | null;
   reversal_reason: string | null;
+  /** Grants only. Null on a signup grant from before first-action grants. */
+  grant_reason: GrantReason | null;
   created_at: string;
   held_at: string | null;
   completed_at: string | null;
@@ -74,7 +76,7 @@ export interface TransactionRow {
 
 const TRANSACTION_SELECT = `
   id, transaction_type, credits, gross_credits, fee_credits, status,
-  invocation_id, parent_transaction_id, reversal_reason,
+  invocation_id, parent_transaction_id, reversal_reason, grant_reason,
   created_at, held_at, completed_at,
   invocation:invocations (
     id, status, failure_reason,
@@ -272,6 +274,26 @@ export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   reversal: "Reversal",
 };
 
+export type GrantReason = "first_publish" | "first_top_up" | "first_invocation";
+
+/**
+ * Why a grant was given, for the side panel. The table shows only "Free
+ * credit", to keep rows short. A null reason is a signup grant from before
+ * first-action grants.
+ */
+export function grantReasonLabel(reason: GrantReason | null): string {
+  switch (reason) {
+    case "first_publish":
+      return "Your first published service";
+    case "first_top_up":
+      return "Your first top-up";
+    case "first_invocation":
+      return "Your first paid call";
+    case null:
+      return "Signing up";
+  }
+}
+
 /**
  * What the row says it is, in words a user recognises.
  *
@@ -287,7 +309,7 @@ export function transactionDescription(row: TransactionRow): string {
     case "topup":
       return "Credits purchased";
     case "grant":
-      return "Signup credits";
+      return "Free credit";
     case "invocation":
       return serviceName ?? "Service call";
     case "earning":

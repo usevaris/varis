@@ -22,6 +22,8 @@ export interface AdminOverview {
   invocations_failed_30d: number;
   outside_spend_credits: number;
   outside_spenders: number;
+  /** The same spend less those owners' grants: money they put in. */
+  outside_paid_spend_credits: number;
   independent_services: number;
   self_serve_publishes: number;
   topups_total: number;

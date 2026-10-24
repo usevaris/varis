@@ -15,6 +15,7 @@ import {
   TRANSACTION_TYPE_LABELS,
   type TransactionRow,
   type TransactionType,
+  grantReasonLabel,
   transactionDescription,
   transactionDetailQuery,
 } from "@/lib/queries/transactions";
@@ -121,6 +122,14 @@ function TransactionDetails({
       </Section>
 
       <AmountBreakdown row={row} />
+
+      {row.transaction_type === "grant" && (
+        <Section title="Grant">
+          <MetadataItem label="Earned by">
+            {grantReasonLabel(row.grant_reason)}
+          </MetadataItem>
+        </Section>
+      )}
 
       {row.transaction_type === "reversal" && (
         <Section title="Reversal">
