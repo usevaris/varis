@@ -41,6 +41,16 @@ export const SERVICE_ID = "var_serv_00000000000001";
 export const ENDPOINT = "https://provider.example.com/weather";
 export const PRICE = 500;
 
+/** private.fee_credits: the 5% buyer fee on a whole-cent price. */
+export function feeCredits(priceCredits: number): number {
+  if (priceCredits % 100 !== 0) throw new Error("price_not_whole_cents");
+  return priceCredits * 5 / 100;
+}
+
+/** What one call to a service charges, the buyer fee included. */
+export const chargeCredits = (priceCredits: number) =>
+  priceCredits + feeCredits(priceCredits);
+
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
 export function resetDb() {
@@ -136,7 +146,9 @@ const findInvocation = (id: unknown) => db.invocations.find((i) => i.id === id);
 const RPC: Record<string, (args: Row) => ReturnType<typeof rpcResult>> = {
   check_invocation_allowed(args) {
     const agent = findAgent(args.arg_agent_id)!;
-    const price = findService(args.arg_service_id)!.price_credits as number;
+    const price = chargeCredits(
+      findService(args.arg_service_id)!.price_credits as number,
+    );
     const verdict = (reason: string | null, shortfall = 0) =>
       rpcResult([{
         allowed: reason === null,
@@ -177,8 +189,9 @@ const RPC: Record<string, (args: Row) => ReturnType<typeof rpcResult>> = {
 
   hold_invocation_credits(args) {
     const invocation = findInvocation(args.arg_invocation_id)!;
-    db.balances[invocation.owner_id as string] -= invocation
-      .price_credits as number;
+    db.balances[invocation.owner_id as string] -= chargeCredits(
+      invocation.price_credits as number,
+    );
     return rpcResult(null);
   },
 
@@ -186,8 +199,9 @@ const RPC: Record<string, (args: Row) => ReturnType<typeof rpcResult>> = {
 
   fail_invocation_credits(args) {
     const invocation = findInvocation(args.arg_invocation_id)!;
-    db.balances[invocation.owner_id as string] += invocation
-      .price_credits as number;
+    db.balances[invocation.owner_id as string] += chargeCredits(
+      invocation.price_credits as number,
+    );
     return rpcResult(null);
   },
 
@@ -202,6 +216,7 @@ const RPC: Record<string, (args: Row) => ReturnType<typeof rpcResult>> = {
     rpcResult(
       db.services.map((s) => ({
         ...s,
+        price_credits: chargeCredits(s.price_credits as number),
         slug: "weather",
         name: "Weather",
         description: "Current weather for a city.",

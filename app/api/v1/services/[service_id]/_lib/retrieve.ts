@@ -5,6 +5,13 @@
 // Published services are readable by any credential. A draft or disabled
 // service is readable only by its owner, which is what lets a provider check
 // something before it goes live.
+//
+// The owner reads the service as they publish it, with their own price in
+// price_cents. Anyone else reads it as discovery shows it, with price_usd,
+// the charge including the buyer fee: the price an agent reads here is the
+// price it pays.
+
+import { searchServices } from "../../_lib/search";
 
 import { adminClient } from "@/lib/supabase/admin";
 import { reportError } from "@/lib/error-reporting";
@@ -13,7 +20,6 @@ import {
   SERVICE_COLUMNS,
   type ServiceRow,
   toOwnerService,
-  toPublicService,
 } from "../../_lib/serialise";
 import { resolveAgentOrDeveloper } from "@/lib/supabase/gateway-actor";
 
@@ -63,8 +69,27 @@ export async function GET(
     return apiError(404, "not_found", "No such service.", requestId);
   }
 
-  return apiSuccess(
-    isOwner ? toOwnerService(data) : toPublicService(data),
+  if (isOwner) return apiSuccess(toOwnerService(data), requestId);
+
+  const listed = await searchServices({
+    query: null,
+    categories: [],
+    maxPriceCredits: null,
+    limit: 1,
+    cursor: null,
     requestId,
-  );
+    serviceId,
+  });
+  if (!listed.ok) {
+    return apiError(
+      500,
+      "internal_error",
+      "Could not read the service.",
+      requestId,
+    );
+  }
+  const [service] = listed.services;
+  if (!service) return apiError(404, "not_found", "No such service.", requestId);
+
+  return apiSuccess(service, requestId);
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   centsToDollarInput,
+  creditsToUsdDecimal,
+  formatCredits,
   parseDollarsToCents,
   suggestedTopUpCents,
   topUpAmountError,
@@ -62,4 +64,18 @@ describe("centsToDollarInput", () => {
       expect(parseDollarsToCents(text)).toBe(cents);
     },
   );
+});
+
+describe("formatCredits and creditsToUsdDecimal", () => {
+  it.each([
+    [1_050, "$0.1050", "0.1050"],
+    [10_000, "$1.00", "1.00"],
+    [105, "$0.0105", "0.0105"],
+    [15, "$0.0015", "0.0015"],
+    [12_345_600, "$1,234.56", "1234.56"],
+    [-500, "-$0.05", "-0.05"],
+  ])("%i credits read %s, and %s in an API field", (credits, shown, decimal) => {
+    expect(formatCredits(credits)).toBe(shown);
+    expect(creditsToUsdDecimal(credits)).toBe(decimal);
+  });
 });

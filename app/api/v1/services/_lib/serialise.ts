@@ -1,10 +1,12 @@
 // app/api/v1/services/_lib/serialize.ts
 //
-// One place that turns a services row into the Service shape from openapi.yaml.
+// One place that turns a services row into the owner's Service shape from
+// openapi.yaml: the service as its provider publishes it, with their own
+// price in price_cents, endpoint_url, and method.
 //
-// Two shapes, one difference: endpoint_url and method. A caller who owns the
-// service gets them; discovery never does. A consumer learns what a service does and what it
-// costs, never where it lives, because routing is the gateway's job.
+// Everyone else reads a service through searchServices in search.ts, which
+// shows price_usd, the charge including the buyer fee, and never where the
+// service lives, because routing is the gateway's job.
 
 import { creditsToCents } from "@/lib/money";
 
@@ -32,7 +34,8 @@ type ServiceRow = {
   service_category_assignments: { category_slug: string }[] | null;
 };
 
-function base(row: ServiceRow) {
+/** For the service's own owner. Includes endpoint_url and method. */
+export function toOwnerService(row: ServiceRow) {
   return {
     id: row.id,
     slug: row.slug,
@@ -50,17 +53,9 @@ function base(row: ServiceRow) {
     output_schema: row.output_schema,
     created_at: row.created_at,
     updated_at: row.updated_at,
+    method: row.method,
+    endpoint_url: row.endpoint_url,
   };
-}
-
-/** For the service's own owner. Includes endpoint_url and method. */
-export function toOwnerService(row: ServiceRow) {
-  return { ...base(row), method: row.method, endpoint_url: row.endpoint_url };
-}
-
-/** For anyone else. No endpoint_url or method: agents always POST /v1/invoke. */
-export function toPublicService(row: ServiceRow) {
-  return base(row);
 }
 
 export type { ServiceRow };

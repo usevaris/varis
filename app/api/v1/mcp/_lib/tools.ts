@@ -23,12 +23,14 @@ export const SERVER_INSTRUCTIONS =
   "with search_services, then call it with invoke_service, passing input that " +
   "matches the input_schema from the search result. Follow a service's " +
   "instructions when it has them. Invocations are charged to " +
-  "the agent's owner's prepaid balance at the listed price.";
+  "the agent's owner's prepaid balance at the listed price_usd, which " +
+  "includes Varis's fee.";
 
 const SEARCH_DESCRIPTION =
   "Search the Varis marketplace for services you can invoke. Always use this " +
   "before invoke_service: it returns each service's id, what it does, its " +
-  "price in US cents per invocation, and its input_schema, the JSON Schema that " +
+  "price_usd, the exact US dollar charge per invocation including Varis's " +
+  "fee, and its input_schema, the JSON Schema that " +
   "invoke_service's input must match. Some services also return instructions " +
   "from their provider, such as another service to call first: follow them. " +
   "When searching, describe the task in " +
@@ -38,7 +40,7 @@ const INVOKE_DESCRIPTION =
   "Invoke a Varis service and get its output. Get the service_id and the " +
   "input_schema from search_services first; input must match that " +
   "input_schema exactly, or the invocation is rejected without being charged. " +
-  "Each invocation is charged the service's price. If an invocation fails because of a " +
+  "Each invocation is charged the service's price_usd from search_services. If an invocation fails because of a " +
   "network error or a timeout, retry with the same idempotency_key: Varis " +
   "then charges once and never runs the invocation twice. Use a new " +
   "idempotency_key for every new invocation. A retry of an invocation that already " +
@@ -96,7 +98,7 @@ export function registerVarisTools(server: McpServer) {
           name: service.name,
           description: service.description,
           instructions: service.instructions,
-          price_cents: service.price_cents,
+          price_usd: service.price_usd,
           categories: service.categories,
           input_schema: service.input_schema,
           output_schema: service.output_schema,

@@ -1,5 +1,6 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { chargeCredits, feeCredits } from "@/test/fake-gateway-db";
 
 // Env before any module under test reads it.
 const { publicKeyPem } = vi.hoisted(() => {
@@ -126,7 +127,8 @@ function checkInvocationAllowed(args: Row) {
   if (!agent) return rpcResult(null, { message: "agent_not_found" });
   if (!service) return rpcResult(null, { message: "service_not_found" });
 
-  const price = service.price_credits as number;
+  // The charge, as check_invocation_allowed returns it: price plus fee.
+  const price = chargeCredits(service.price_credits as number);
   if (price === 0) {
     return rpcResult(
       [{ allowed: true, reason: null, price_credits: 0, shortfall_credits: 0 }],
@@ -173,8 +175,10 @@ function checkInvocationAllowed(args: Row) {
 
 function holdInvocationCredits(args: Row) {
   if (db.holdRaises) {
-    const price = db.invocations.find((i) => i.id === args.arg_invocation_id)
-      ?.price_credits as number;
+    const price = chargeCredits(
+      db.invocations.find((i) => i.id === args.arg_invocation_id)
+        ?.price_credits as number,
+    );
     return rpcResult(null, {
       message: db.holdRaises,
       details: db.holdRaises === "insufficient_funds"
@@ -191,16 +195,19 @@ function holdInvocationCredits(args: Row) {
   const price = invocation.price_credits as number;
   if (price === 0) return rpcResult(null, null);
 
+  const fee = feeCredits(price);
   const id = `var_txn_${String(++db.seq).padStart(14, "0")}`;
   db.transactions.push({
     id,
     owner_id: invocation.owner_id,
     transaction_type: "invocation",
-    credits: -price,
+    credits: -(price + fee),
+    gross_credits: price + fee,
+    fee_credits: fee,
     status: "hold",
     invocation_id: invocation.id,
   });
-  db.balances[invocation.owner_id as string] -= price;
+  db.balances[invocation.owner_id as string] -= price + fee;
   return rpcResult(id, null);
 }
 
@@ -218,16 +225,16 @@ function settleInvocation(args: Row) {
   const invocation = db.invocations.find((i) =>
     i.id === args.arg_invocation_id
   );
-  const gross = -(hold.credits as number);
-  const fee = Math.floor((gross * 20) / 100);
+  // The provider earns the whole price; the fee stays on the hold.
+  const price = (hold.gross_credits as number) - (hold.fee_credits as number);
   const earningId = `var_txn_${String(++db.seq).padStart(14, "0")}`;
   db.transactions.push({
     id: earningId,
     owner_id: invocation?.provider_owner_id,
     transaction_type: "earning",
-    credits: gross - fee,
-    gross_credits: gross,
-    fee_credits: fee,
+    credits: price,
+    gross_credits: price,
+    fee_credits: 0,
     status: "settled",
     invocation_id: args.arg_invocation_id,
   });
@@ -348,7 +355,9 @@ const CONSUMER = "var_ownr_consumer";
 const SERVICE_ID = "var_serv_00000000000001";
 const FREE_SERVICE_ID = "var_serv_00000000000002";
 const ENDPOINT = "https://provider.example.com/run";
-const PRICE = 5;
+// 10 cents, which charges 10.5 with the buyer fee.
+const PRICE = 1_000;
+const CHARGE = 1_050;
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -372,8 +381,9 @@ function seed() {
       id: "var_agnt_00000000000003",
       owner_id: CONSUMER,
       revoked_at: null,
-      // Below the service price, so every paid call trips it.
-      per_call_credit_limit: 1,
+      // Exactly the service price, without the fee, so every paid call
+      // trips it: the limit is checked against the charge.
+      per_call_credit_limit: PRICE,
       daily_credit_limit: null,
     },
   );
@@ -458,7 +468,7 @@ function seed() {
     },
   );
 
-  db.balances[CONSUMER] = 1_000;
+  db.balances[CONSUMER] = 10_000;
 }
 
 const fetchMock = vi.fn();
@@ -644,14 +654,16 @@ describe("POST /api/v1/invoke", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("settles the consumer charge and writes the provider earning net of fee", async () => {
+  it("settles the charge with the fee on it and pays the provider the whole price", async () => {
     providerReturns(200, { temp_c: 31 });
     await invoke();
 
     const charge = txnOfType("invocation")[0];
     expect(charge).toMatchObject({
       owner_id: CONSUMER,
-      credits: -PRICE,
+      credits: -CHARGE,
+      gross_credits: CHARGE,
+      fee_credits: 50,
       status: "settled",
       invocation_id: db.invocations[0].id,
     });
@@ -660,12 +672,12 @@ describe("POST /api/v1/invoke", () => {
     expect(earning).toMatchObject({
       owner_id: "var_ownr_provider",
       gross_credits: PRICE,
-      fee_credits: 1, // floor(5 * 20 / 100)
-      credits: 4,
+      fee_credits: 0,
+      credits: PRICE,
       status: "settled",
     });
 
-    expect(db.balances[CONSUMER]).toBe(995);
+    expect(db.balances[CONSUMER]).toBe(10_000 - CHARGE);
   });
 
   it("updates last_used_at after the response, without blocking it", async () => {
@@ -681,14 +693,15 @@ describe("POST /api/v1/invoke", () => {
   // --- Funding --------------------------------------------------------------
 
   it("returns 402 with the shortfall and writes NOTHING when the balance is short", async () => {
-    db.balances[CONSUMER] = 2;
+    db.balances[CONSUMER] = 50;
 
     const res = await invoke();
     const json = await res.json();
 
     expect(res.status).toBe(402);
     expect(json.error.code).toBe("insufficient_funds");
-    expect(json.error.shortfall_credits).toBe(3);
+    // Short by the charge, fee included, not the bare price.
+    expect(json.error.shortfall_credits).toBe(CHARGE - 50);
     expect(json.error.funding_url).toEqual(expect.stringContaining("http"));
 
     // The point of the pre-check: an unfundable call leaves no trace anywhere.
@@ -725,7 +738,7 @@ describe("POST /api/v1/invoke", () => {
 
     expect(res.status).toBe(402);
     expect(json.error.code).toBe("insufficient_funds");
-    expect(json.error.shortfall_credits).toBe(PRICE);
+    expect(json.error.shortfall_credits).toBe(CHARGE);
 
     // The row exists because begin_invocation already ran, and it is left
     // processing for the sweeper: no failure_reason describes "could not fund
@@ -746,7 +759,7 @@ describe("POST /api/v1/invoke", () => {
 
     expect(res.status).toBe(200);
     expect(db.transactions).toHaveLength(0);
-    expect(db.balances[CONSUMER]).toBe(1_000);
+    expect(db.balances[CONSUMER]).toBe(10_000);
     // The functions are still called; they decide to write nothing.
     expect(rpcNames()).toContain("hold_invocation_credits");
   });
@@ -768,7 +781,7 @@ describe("POST /api/v1/invoke", () => {
     expect(txnOfType("invocation")[0].status).toBe("failed");
     expect(txnOfType("earning")).toHaveLength(0);
     // The consumer gets their credits back.
-    expect(db.balances[CONSUMER]).toBe(1_000);
+    expect(db.balances[CONSUMER]).toBe(10_000);
 
     expect(db.invocations[0]).toMatchObject({
       status: "failed",
@@ -847,7 +860,7 @@ describe("POST /api/v1/invoke", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(db.invocations[0].failure_reason).toBe("provider_error");
     expect(rpcNames()).toContain("fail_invocation_credits");
-    expect(db.balances[CONSUMER]).toBe(1_000);
+    expect(db.balances[CONSUMER]).toBe(10_000);
   });
 
   it("records provider_error on a network failure", async () => {
@@ -880,7 +893,7 @@ describe("POST /api/v1/invoke", () => {
     // The charge is not taken twice.
     expect(txnOfType("invocation")).toHaveLength(1);
     expect(txnOfType("earning")).toHaveLength(1);
-    expect(db.balances[CONSUMER]).toBe(995);
+    expect(db.balances[CONSUMER]).toBe(10_000 - CHARGE);
     expect(rpcNames().filter((n) => n === "settle_invocation")).toHaveLength(1);
   });
 

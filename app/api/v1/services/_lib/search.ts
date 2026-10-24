@@ -7,7 +7,7 @@
 import { adminClient } from "@/lib/supabase/admin";
 import { reportError } from "@/lib/error-reporting";
 import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
-import { centsToCredits, creditsToCents } from "@/lib/money";
+import { centsToCredits, creditsToUsdDecimal } from "@/lib/money";
 import { resolveAgentOrDeveloper } from "@/lib/supabase/gateway-actor";
 import { VARIS_API_BASE_URL } from "@/lib/constants";
 
@@ -22,6 +22,7 @@ type SearchRow = {
   description: string | null;
   instructions: string | null;
   service_type: string;
+  /** What one call charges, the buyer fee included. */
   price_credits: number;
   version: string;
   status: string;
@@ -160,8 +161,9 @@ export type PublicService = ReturnType<typeof toPublicService>;
 
 /**
  * One page of published services, ranked for the query. Shared by GET
- * /v1/services and the MCP server's search_services tool. Callers check
- * their own bounds on limit; search_services caps it at 100 regardless.
+ * /v1/services, GET /v1/services/{id} for anyone but the owner (with
+ * serviceId), and the MCP server's search_services tool. Callers check their
+ * own bounds on limit; search_services caps it at 100 regardless.
  *
  * nextCursor is null on the last page.
  */
@@ -172,6 +174,7 @@ export async function searchServices({
   limit,
   cursor,
   requestId,
+  serviceId = null,
 }: {
   query: string | null;
   categories: string[];
@@ -179,6 +182,7 @@ export async function searchServices({
   limit: number;
   cursor: { rank: number; id: string } | null;
   requestId: string;
+  serviceId?: string | null;
 }): Promise<
   | { ok: true; services: PublicService[]; nextCursor: string | null }
   | { ok: false }
@@ -192,6 +196,7 @@ export async function searchServices({
     arg_limit: limit + 1,
     arg_cursor_rank: cursor?.rank ?? null,
     arg_cursor_id: cursor?.id ?? null,
+    arg_service_id: serviceId,
   });
 
   if (error) {
@@ -218,6 +223,11 @@ export async function searchServices({
  *
  * rank is internal. It only means anything relative to one query, so exposing
  * it would invite callers to compare across searches.
+ *
+ * price_usd is what one call charges, the buyer fee included, as an exact
+ * decimal string: the hold takes exactly this. It can land between cents, so
+ * it is never price_cents, which stays the provider's own whole-cent price on
+ * the management endpoints.
  */
 function toPublicService(row: SearchRow) {
   return {
@@ -227,7 +237,7 @@ function toPublicService(row: SearchRow) {
     description: row.description,
     instructions: row.instructions,
     service_type: row.service_type,
-    price_cents: creditsToCents(row.price_credits),
+    price_usd: creditsToUsdDecimal(row.price_credits),
     version: row.version,
     status: row.status,
     provider_name: row.provider_name,

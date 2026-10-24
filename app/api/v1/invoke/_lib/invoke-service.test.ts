@@ -27,6 +27,7 @@ vi.mock("@/lib/gateway/endpoint-address", () => ({
 
 import {
   AGENT_ID,
+  chargeCredits,
   CONSUMER,
   db,
   LIMITED_AGENT_ID,
@@ -107,7 +108,7 @@ describe("invokeService", () => {
     expect(result.error).toEqual({
       code: "insufficient_funds",
       message: "The balance does not cover this call.",
-      shortfall_credits: PRICE - 100,
+      shortfall_credits: chargeCredits(PRICE) - 100,
       funding_url: expect.stringMatching(/\/fund\/[\w-]+\.[\w-]+$/),
     });
     expect(db.invocations).toHaveLength(0);
@@ -118,7 +119,7 @@ describe("invokeService", () => {
       .split("/fund/")[1];
     expect(readFundingLink(token)).toMatchObject({
       status: "valid",
-      link: { ownerId: CONSUMER, shortfallCredits: PRICE - 100 },
+      link: { ownerId: CONSUMER, shortfallCredits: chargeCredits(PRICE) - 100 },
     });
 
     const response = invokeResultToResponse(result);

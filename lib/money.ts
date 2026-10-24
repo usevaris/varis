@@ -4,7 +4,7 @@
 // quotes and what the ledger stores goes through here.
 //
 // Prices are coarse: whole US cents, like every financial API. The ledger is
-// fine: credits at $0.0001 each. The 100:1 gap is what lets a 10% platform fee
+// fine: credits at $0.0001 each. The 100:1 gap is what lets the 5% buyer fee
 // on a one cent call come out as an exact integer instead of rounding.
 
 import {
@@ -26,7 +26,7 @@ export function centsToCredits(cents: number): number {
  *
  * Exact for any price written by publish_service, which only ever stores
  * multiples of 100. Ledger amounts are NOT safe to pass here: a fee or a
- * discount can land between cents, and this would silently truncate it.
+ * discount can land between cents, and this would return a fraction.
  */
 export function creditsToCents(credits: number): number {
   return credits / CREDITS_PER_CENT;
@@ -39,8 +39,8 @@ export function creditToUsd(credits: number): number {
 /**
  * Credits as US dollars, for anything a user reads.
  *
- * INTEGER ARITHMETIC ONLY. Ledger amounts land between cents — a 10% fee on a
- * five cent call is 100 credits, a tenth of a cent — so dividing into a float
+ * INTEGER ARITHMETIC ONLY. Ledger amounts land between cents: the 5% fee on a
+ * one cent call is 5 credits, a twentieth of a cent, so dividing into a float
  * and calling toFixed would round real money away. Both halves here stay
  * exact: `abs % CREDITS_PER_USD` is exact, and the numerator of the division
  * is an exact multiple of CREDITS_PER_USD, so the quotient is exact too.
@@ -49,19 +49,33 @@ export function creditToUsd(credits: number): number {
  * 10,000 credits is "$1.00", 15 credits is "$0.0015". Negatives read "-$0.05".
  */
 export function formatCredits(credits: number): string {
+  const { negative, dollars, fraction } = usdParts(credits);
+  return `${negative ? "-" : ""}$${dollars.toLocaleString("en-US")}.${fraction}`;
+}
+
+/**
+ * Credits as an exact decimal string of US dollars, for an API field: the
+ * same digits as formatCredits with no symbol and no grouping. 1,050 credits
+ * is "0.1050", 10,000 is "1.00". Never a float, so it parses back exactly.
+ */
+export function creditsToUsdDecimal(credits: number): string {
+  const { negative, dollars, fraction } = usdParts(credits);
+  return `${negative ? "-" : ""}${dollars}.${fraction}`;
+}
+
+function usdParts(credits: number) {
   const whole = Math.trunc(credits);
-  const negative = whole < 0;
   const abs = Math.abs(whole);
 
   const remainder = abs % CREDITS_PER_USD;
   const dollars = (abs - remainder) / CREDITS_PER_USD;
 
   // Four digits, so 15 credits reads 0015 and not 15.
-  const fraction = String(remainder).padStart(4, "0");
+  const digits = String(remainder).padStart(4, "0");
   // Sub-cent digits only when there is something in them.
-  const shown = fraction.endsWith("00") ? fraction.slice(0, 2) : fraction;
+  const fraction = digits.endsWith("00") ? digits.slice(0, 2) : digits;
 
-  return `${negative ? "-" : ""}$${dollars.toLocaleString("en-US")}.${shown}`;
+  return { negative: whole < 0, dollars, fraction };
 }
 
 /** Same as formatCredits, with an explicit + on anything that adds credits. */

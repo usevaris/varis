@@ -29,6 +29,7 @@ vi.mock("@/lib/rate-limit", async (importOriginal) => ({
 
 import {
   AGENT_KEY,
+  chargeCredits,
   CONSUMER,
   db,
   DEVICE_TOKEN,
@@ -165,7 +166,8 @@ describe("POST /api/v1/mcp", () => {
       name: "Weather",
       description: "Current weather for a city.",
       instructions: "Pass the city's full name, not a code.",
-      price_cents: 5,
+      // 5 cents plus the 5% fee: what the hold takes.
+      price_usd: "0.0525",
       categories: ["weather"],
       input_schema: db.services[0].input_schema,
       output_schema: db.services[0].output_schema,
@@ -214,7 +216,7 @@ describe("POST /api/v1/mcp", () => {
     expect(body.error).toEqual({
       code: "insufficient_funds",
       message: "The balance does not cover this call.",
-      shortfall_credits: PRICE - 100,
+      shortfall_credits: chargeCredits(PRICE) - 100,
       funding_url: expect.stringMatching(/\/fund\/[\w-]+\.[\w-]+$/),
     });
     expect(body.idempotency_key).toBe("idem-1");
