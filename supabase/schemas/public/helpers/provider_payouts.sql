@@ -13,7 +13,8 @@
 -- arg_fee_percent. This file never inlines any of them.
 --
 -- A payout row records three amounts: gross_credits is the earnings it
--- takes, fee_credits the payout fee, and the transfer is gross less fee.
+-- takes, fee_credits the payout fee, and the transfer is gross less fee,
+-- always whole cents because Stripe moves nothing smaller.
 -- credits is the gross, negated, because the whole gross leaves earnings;
 -- the fee stays with Varis. Every figure these functions return as
 -- payout_credits is the transfer, what Stripe moves.
@@ -155,9 +156,11 @@ $$;
 -- without a verified account raises: the job checks that first, so reaching
 -- here means a bug.
 --
--- The fee is arg_fee_flat_credits plus arg_fee_percent of the gross, that
--- part rounded down to the cent: the transfer has to be whole cents, and
--- rounding down leaves the fraction with the provider.
+-- The fee is arg_fee_flat_credits plus arg_fee_percent of the gross, in
+-- credits, rounded down to the whole credit. Stripe moves only whole cents,
+-- so the transfer is what remains rounded down to the cent, and the payout
+-- takes only the transfer and the fee. The sub-cent remainder never leaves
+-- earnings; it carries over to the provider's next payout.
 create or replace function public.record_payout (
   arg_owner_id text,
   arg_period date,
@@ -184,8 +187,8 @@ declare
   let_existing public.transactions;
   let_config private.owner_configs;
   let_credits bigint;
-  let_fee_cents bigint;
   let_fee bigint;
+  let_transfer bigint;
   let_payout_id text;
 begin
   if arg_period is null or arg_period <> date_trunc('month', arg_period)::date then
@@ -200,9 +203,8 @@ begin
     raise exception 'payout_minimum_must_be_positive' using errcode = '22023';
   end if;
 
-  if arg_fee_flat_credits is null or arg_fee_flat_credits < 0
-    or arg_fee_flat_credits % 100 <> 0 then
-    raise exception 'payout_fee_flat_must_be_whole_cents' using errcode = '22023';
+  if arg_fee_flat_credits is null or arg_fee_flat_credits < 0 then
+    raise exception 'payout_fee_flat_must_not_be_negative' using errcode = '22023';
   end if;
 
   if arg_fee_percent is null or arg_fee_percent not between 0 and 100 then
@@ -260,12 +262,9 @@ begin
             detail = format('%s credits for owner %s.', let_credits, arg_owner_id);
   end if;
 
-  -- The percentage in cents. let_credits is already whole cents, rounded down
-  -- by transferable_credits, so / 100 is exact; integer division then drops
-  -- any fraction of a cent from the percentage. $25.01 is 2,501 cents, and
-  -- 1% of it is 25 cents, not 25.01.
-  let_fee_cents := (let_credits / 100) * arg_fee_percent / 100;
-  let_fee := arg_fee_flat_credits + let_fee_cents * 100;
+  -- Multiply before dividing: arg_fee_percent / 100 is 0 in integer
+  -- arithmetic. The division rounds a fractional credit down.
+  let_fee := arg_fee_flat_credits + let_credits * arg_fee_percent / 100;
 
   -- A fee that swallows the payout means the minimum and the fee disagree in
   -- payout-rules.ts. Nothing here can pay a provider less than nothing.
@@ -276,18 +275,23 @@ begin
               let_fee, let_credits, arg_owner_id);
   end if;
 
+  -- Stripe moves whole cents. $25.01 is 250,100 credits and a 32,501 credit
+  -- fee, which leaves 217,599: Stripe gets 217,500 and 99 stay in earnings.
+  let_transfer := (let_credits - let_fee) / 100 * 100;
+
   insert into public.transactions (
     owner_id, transaction_type, credits, gross_credits, fee_credits,
     status, held_at, payout_period, idempotency_key
   )
   values (
-    arg_owner_id, 'payout', -let_credits::integer, let_credits::integer, let_fee::integer,
+    arg_owner_id, 'payout', -(let_transfer + let_fee)::integer,
+    (let_transfer + let_fee)::integer, let_fee::integer,
     'hold', now(), arg_period, let_key
   )
   returning id into let_payout_id;
 
   return query select
-    let_payout_id, let_credits - let_fee, 'hold'::text, null::text, let_key, true;
+    let_payout_id, let_transfer, 'hold'::text, null::text, let_key, true;
 end;
 $$;
 

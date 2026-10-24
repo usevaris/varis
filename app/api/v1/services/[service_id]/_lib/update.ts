@@ -8,6 +8,7 @@
 // the behaviour a CLI diffing against a codebase needs.
 
 import { adminClient } from "@/lib/supabase/admin";
+import { centsToCredits } from "@/lib/money";
 import { reportError } from "@/lib/error-reporting";
 import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
 import {
@@ -178,7 +179,9 @@ export async function PATCH(
     arg_input_schema: arg<Record<string, unknown>>("input_schema"),
     arg_output_schema: arg<Record<string, unknown>>("output_schema"),
     arg_endpoint_url: arg<string>("endpoint_url"),
-    arg_price_cents: arg<number>("price_cents"),
+    arg_price_credits: "price_cents" in body
+      ? centsToCredits(body.price_cents as number)
+      : null,
     arg_version: arg<string>("version"),
     arg_status: arg<string>("status"),
     arg_method: arg<string>("method"),

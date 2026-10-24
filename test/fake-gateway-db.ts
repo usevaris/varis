@@ -41,10 +41,9 @@ export const SERVICE_ID = "var_serv_00000000000001";
 export const ENDPOINT = "https://provider.example.com/weather";
 export const PRICE = 500;
 
-/** private.fee_credits: the 5% buyer fee on a whole-cent price. */
+/** private.fee_credits: 5% of the price, rounded down to the whole credit. */
 export function feeCredits(priceCredits: number): number {
-  if (priceCredits % 100 !== 0) throw new Error("price_not_whole_cents");
-  return priceCredits * 5 / 100;
+  return Math.floor(priceCredits * 5 / 100);
 }
 
 /** What one call to a service charges, the buyer fee included. */

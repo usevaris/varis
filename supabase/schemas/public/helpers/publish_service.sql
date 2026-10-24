@@ -19,6 +19,10 @@
 -- so omitting it on a republish sets GET even if the service was POST. The
 -- flat-input rule for GET is checked by the caller before this runs.
 --
+-- arg_price_credits is the price in credits, like every amount the database
+-- stores. The API converts what a developer types, whole US cents today, so
+-- a finer price later is an API change, not a database one.
+--
 -- Unlike agents, an empty category list is an error rather than "all". For an
 -- agent, no categories means no restriction. For a service, no categories means
 -- it is undiscoverable.
@@ -41,7 +45,7 @@ create function public.publish_service(
   arg_input_schema jsonb,
   arg_output_schema jsonb,
   arg_endpoint_url text,
-  arg_price_cents integer,
+  arg_price_credits integer,
   arg_version text default '1.0.0',
   arg_status text default 'published',
   arg_method text default 'GET',
@@ -61,7 +65,6 @@ declare
   let_description text;
   let_instructions text;
   let_categories text[];
- let_price_credits integer := arg_price_cents * 100;
 begin
   -- Elevated rights, so authorization happens here rather than in the caller.
   if not public.is_member(arg_owner_id, arg_created_by_user_id) then
@@ -100,7 +103,7 @@ begin
     arg_input_schema,
     arg_output_schema,
     arg_endpoint_url,
-    let_price_credits,
+    arg_price_credits,
     arg_version,
     arg_status,
     let_categories,
@@ -129,7 +132,7 @@ begin
     arg_owner_id, arg_created_by_user_id, arg_slug, trim(arg_name),
     let_description, let_instructions, arg_service_type,
     arg_input_schema, arg_output_schema, arg_endpoint_url, arg_method,
-    let_price_credits, arg_version, arg_status,
+    arg_price_credits, arg_version, arg_status,
     let_content_hash, now()
   )
   on conflict (owner_id, slug) do update set

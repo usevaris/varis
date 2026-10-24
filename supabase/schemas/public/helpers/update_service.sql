@@ -17,6 +17,9 @@
 -- codebase needs. This one targets an id, which is what a dashboard edit and a
 -- PATCH need, and it can change status without touching anything else.
 --
+-- arg_price_credits is the price in credits, converted by the API, as for
+-- publish_service.
+--
 -- Returns `unchanged` on the same terms as publish_service: when the merged
 -- definition hashes to what is already stored, nothing is written and
 -- updated_at does not move.
@@ -30,7 +33,7 @@ create or replace function public.update_service (
   arg_input_schema jsonb default null,
   arg_output_schema jsonb default null,
   arg_endpoint_url text default null,
-  arg_price_cents integer default null,
+  arg_price_credits integer default null,
   arg_version text default null,
   arg_status text default null,
   arg_method text default null,
@@ -89,10 +92,7 @@ begin
     let_categories := arg_category_slugs;
   end if;
 
-  let_price_credits := case
-    when arg_price_cents is null then let_existing.price_credits
-    else arg_price_cents * 100
-  end;
+  let_price_credits := coalesce(arg_price_credits, let_existing.price_credits);
 
   let_instructions := case
     when arg_instructions is null then let_existing.instructions

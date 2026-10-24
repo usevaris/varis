@@ -50,17 +50,16 @@ vi.mock("@/lib/supabase/admin", () => ({
           if (candidate.transferable_credits < (args.arg_minimum_credits as number)) {
             return { data: [], error: null };
           }
-          // record_payout's fee: flat, plus the percentage in whole cents,
-          // rounded down.
+          // record_payout's fee: flat, plus the percentage rounded down to
+          // the credit. The transfer rounds down to the cent.
           const gross = candidate.transferable_credits;
-          const feeCents = Math.floor(
-            (gross / 100) * (args.arg_fee_percent as number) / 100,
-          );
-          const fee = (args.arg_fee_flat_credits as number) + feeCents * 100;
+          const fee = (args.arg_fee_flat_credits as number) +
+            Math.floor(gross * (args.arg_fee_percent as number) / 100);
+          const transfer = Math.floor((gross - fee) / 100) * 100;
           const payout: Payout = {
             payout_id: `var_trxn_${owner}`,
             owner_id: owner,
-            payout_credits: gross - fee,
+            payout_credits: transfer,
             payout_key: key,
             payout_period: args.arg_period as string,
             stripe_account_id: candidate.stripe_account_id,

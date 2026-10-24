@@ -1,6 +1,7 @@
 "use server";
 
 import { resolveActor } from "@/lib/supabase/actor";
+import { centsToCredits } from "@/lib/money";
 import { adminClient } from "@/lib/supabase/admin";
 import { reportError } from "@/lib/error-reporting";
 import { revalidatePath } from "next/cache";
@@ -166,7 +167,7 @@ export async function publishServiceAction(
       arg_input_schema: inputSchema.value,
       arg_output_schema: outputSchema.value,
       arg_endpoint_url: input.endpointUrl.trim(),
-      arg_price_cents: input.priceCents,
+      arg_price_credits: centsToCredits(input.priceCents),
       arg_version: input.version.trim() || "1.0.0",
       arg_status: input.status,
       arg_method: input.method,

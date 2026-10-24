@@ -12,6 +12,7 @@
 // checks themselves belong in one place.
 
 import { adminClient } from "@/lib/supabase/admin";
+import { centsToCredits } from "@/lib/money";
 import { reportError } from "@/lib/error-reporting";
 import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
 import {
@@ -142,7 +143,7 @@ export async function POST(request: Request) {
     arg_input_schema: body.input_schema as Record<string, unknown>,
     arg_output_schema: body.output_schema as Record<string, unknown>,
     arg_endpoint_url: body.endpoint_url as string,
-    arg_price_cents: priceCents as number,
+    arg_price_credits: centsToCredits(priceCents as number),
     arg_version: version as string,
     arg_status: status as string,
     arg_method: method as string,

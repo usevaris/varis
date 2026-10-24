@@ -15,7 +15,7 @@
 
 begin;
 
-select plan (59);
+select plan (60);
 
 -- Reachability ---------------------------------------------------------------
 
@@ -450,12 +450,12 @@ select throws_ok (
 );
 
 select throws_ok (
-  format ($$ select * from public.record_payout (%L, %L, %L, 250000, 30050, 1) $$,
+  format ($$ select * from public.record_payout (%L, %L, %L, 250000, -1, 1) $$,
     (select owner_a from let_fixtures), (select next_month from let_fixtures),
     (select cutoff from let_fixtures)),
   '22023'::text,
   null::text,
-  'a flat fee that is not whole cents is refused'
+  'a negative flat fee is refused'
 );
 
 select throws_ok (
@@ -490,7 +490,8 @@ select is (
   'and returns $46.50 to transfer'
 );
 
--- Provider F: $25.01, whose 1% is 25.01 cents.
+-- Provider F: $25.01, whose 1% is 2,501 credits. The fee is exact to the
+-- credit; the transfer rounds down to the cent, and the rest stays earned.
 select pg_temp.add_earning (owner_f, 250100, cutoff - interval '1 day') from let_fixtures;
 
 create temporary table let_f_first as
@@ -499,10 +500,17 @@ select * from public.record_payout (
   (select cutoff from let_fixtures), 250000, 30000, 1);
 
 select is (
-  (select row (t.fee_credits, (select payout_credits from let_f_first))::text
+  (select row (t.gross_credits, t.fee_credits, (select payout_credits from let_f_first))::text
     from public.transactions as t where t.id = (select payout_id from let_f_first)),
-  row (32500, 217600::bigint)::text,
-  'the 1% rounds down to the cent: $25.01 pays a $3.25 fee and transfers $21.76'
+  row (250001, 32501, 217500::bigint)::text,
+  '$25.01 pays a 32,501 credit fee and transfers $21.75, taking only those'
+);
+
+select is (
+  (select available_earnings from public.balances
+    where owner_id = (select owner_f from let_fixtures)),
+  99::bigint,
+  'the 99 credits Stripe cannot move stay in earnings'
 );
 
 -- A failed Stripe transfer: the payout fails, fee and all.

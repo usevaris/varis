@@ -71,11 +71,10 @@ select is (private.fee_credits (1000), 50, '5% of 10 cents is 50 credits');
 
 select is (private.fee_credits (0), 0, 'a free price has no fee');
 
-select throws_ok (
-  'select private.fee_credits (1050)',
-  '22023'::text,
-  null::text,
-  'a price that is not whole cents raises rather than round'
+select is (
+  private.fee_credits (150),
+  7,
+  'a fractional credit rounds down: 5% of 150 credits is 7'
 );
 
 -- What the agent sees --------------------------------------------------------
