@@ -31,17 +31,26 @@ create table public.transactions (
 
   -- THE SIGNED AMOUNT THAT MOVES THE BALANCE. Negative takes credits away.
   --
-  -- For an earning this is NET, after fees. Storing gross here would mean
-  -- every balance query had to subtract fees, and the one query that forgets
-  -- is a reconciliation failure found three months later.
+  -- Whatever actually leaves or reaches this owner's pool. For an invocation
+  -- that is the GROSS the buyer pays, fee included. For an earning it is NET,
+  -- what the provider keeps. For a payout it is the GROSS taken from
+  -- earnings; the transfer is that less the payout fee. Storing anything else
+  -- here would mean every balance query had to adjust for fees, and the one
+  -- query that forgets is a reconciliation failure found three months later.
   credits integer not null,
 
-  -- Informational, earnings only. The detail view shows these; no balance
-  -- query touches them. credits = gross_credits - fee_credits, enforced below.
+  -- Informational. The detail view shows these; no balance query touches
+  -- them. Net is always gross_credits - fee_credits, so it is never stored:
+  --
+  --   invocation  gross = price + fee paid, fee = Varis's, net = the price
+  --   earning     gross = the price, fee = 0 (10% on rows from the old model)
+  --   payout      gross = earnings taken, fee = payout fee, net = transferred
+  --
+  -- Invocation and payout rows written before fees moved there carry null.
   --
   -- A fee is not its own row because it has no independent lifecycle: it is
-  -- created by one earning, sized from it, and reversed with it. As a column
-  -- it cannot be half-reversed.
+  -- created by one row, sized from it, and reversed with it. As a column it
+  -- cannot be half-reversed.
   gross_credits integer,
   fee_credits integer,
 
@@ -136,9 +145,11 @@ create table public.transactions (
     end
   ),
 
-  -- Fees exist on earnings and on their reversals, and they always add up.
-  -- insert_reversal mirrors an earning's fees, negated, so a refunded call
-  -- takes back the platform's share; any other reversal carries none.
+  -- Fees exist on invocations, earnings, payouts, and their reversals, and
+  -- they always add up. An earning's credits are its net; an invocation's and
+  -- a payout's are their gross, negated. insert_reversal mirrors a parent's
+  -- fees, negated, so a refund takes back the platform's share; a partial
+  -- payout reversal carries none.
   constraint transactions_fees_shape check (
     case
       when transaction_type = 'earning' then
@@ -147,12 +158,20 @@ create table public.transactions (
         and gross_credits > 0
         and fee_credits >= 0
         and credits = gross_credits - fee_credits
+      when transaction_type in ('invocation', 'payout') then
+        (gross_credits is null and fee_credits is null)
+        or (
+          gross_credits > 0
+          and fee_credits >= 0
+          and fee_credits < gross_credits
+          and credits = -gross_credits
+        )
       when transaction_type = 'reversal' then
         (gross_credits is null and fee_credits is null)
         or (
           gross_credits < 0
           and fee_credits <= 0
-          and credits = gross_credits - fee_credits
+          and credits in (gross_credits - fee_credits, -gross_credits)
         )
       else gross_credits is null and fee_credits is null
     end
@@ -297,4 +316,4 @@ comment on table public.transactions is
   'Every credit movement. Append-only in effect: amounts are immutable, status moves forward once, reversals are new rows.';
 
 comment on column public.transactions.credits is
-  'Signed amount that moves the balance. NET of fees on an earning. Sum this and nothing else.';
+  'Signed amount that moves the balance. GROSS on an invocation or payout, NET on an earning. Sum this and nothing else.';

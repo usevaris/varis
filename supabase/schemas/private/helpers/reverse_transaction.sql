@@ -1,7 +1,8 @@
 -- Writes one reversal row against one settled row: in full, or, with
 -- arg_credits, for part of it. Partial reversals are for payouts, where a
--- transfer can be pulled back in part; a row with fees always reverses in
--- full, so its fee can't be half-returned.
+-- transfer can be pulled back in part. A partial reversal carries no fees, so
+-- a fee is returned whole or not at all: a partially reversed payout keeps
+-- its fee. Any other row with fees always reverses in full.
 --
 -- PRIVATE on purpose. A reversal is almost never correct on its own: reversing
 -- a consumer's charge without reversing the provider's earning leaves the
@@ -43,7 +44,7 @@ begin
   -- A partial amount is signed like the reversal it makes, and no larger
   -- than the row it reverses.
   if arg_credits is not null and (
-    let_parent.gross_credits is not null
+    (let_parent.gross_credits is not null and let_parent.transaction_type <> 'payout')
     or sign(arg_credits) <> -sign(let_parent.credits)
     or abs(arg_credits) > abs(let_parent.credits)
   ) then
@@ -57,9 +58,9 @@ begin
   -- zero by plain addition, which is why public.balances needs no reversal
   -- logic of its own.
   --
-  -- Fees mirror too, so a reversed earning takes back the platform's share.
-  -- Keeping the fee on a refunded call would charge a provider for revenue
-  -- they did not keep.
+  -- Fees mirror too, so a reversed call returns the buyer's fee with the
+  -- charge, and a reversed payout returns its fee with the earnings. Keeping
+  -- the fee on a refund would charge someone for revenue Varis did not earn.
   insert into public.transactions (
     owner_id, transaction_type, credits, gross_credits, fee_credits,
     status, invocation_id, parent_transaction_id,
@@ -67,8 +68,8 @@ begin
   )
   values (
     let_parent.owner_id, 'reversal', coalesce(arg_credits, -let_parent.credits),
-    case when let_parent.gross_credits is null then null else -let_parent.gross_credits end,
-    case when let_parent.fee_credits is null then null else -let_parent.fee_credits end,
+    case when arg_credits is null then -let_parent.gross_credits end,
+    case when arg_credits is null then -let_parent.fee_credits end,
     'settled', let_parent.invocation_id, let_parent.id,
     arg_reason, arg_reversed_by, now()
   )

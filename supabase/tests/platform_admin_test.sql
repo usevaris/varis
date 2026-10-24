@@ -241,8 +241,8 @@ select pg_temp.paid_call ('var_agnt_admintestagt02', 'var_serv_admintestadmin', 
 
 select is (
   pg_temp.overview_change ('outside_spend_credits'),
-  10000::bigint,
-  'spend by someone who never published counts at the price'
+  10500::bigint,
+  'spend by someone who never published counts at what they paid, fee included'
 );
 
 select is (
@@ -325,7 +325,7 @@ select is (
   (select (t.calls, t.distinct_consumers, t.spend_credits, t.is_admin_owned)::text
    from public.admin_top_services ('00000000-0000-0000-0000-00000000ad01', 30, 100) as t
    where t.service_id = 'var_serv_admintestindie'),
-  '(2,1,20000,f)',
+  '(2,1,21000,f)',
   'top services counts calls, other owners as consumers, and settled spend'
 );
 
@@ -333,7 +333,7 @@ select is (
   (select (t.calls, t.distinct_consumers, t.spend_credits, t.is_admin_owned)::text
    from public.admin_top_services ('00000000-0000-0000-0000-00000000ad01', 30, 100) as t
    where t.service_id = 'var_serv_admintestadmin'),
-  '(2,2,10000,t)',
+  '(2,2,10500,t)',
   'an admin''s service is marked, and a reversed call adds no spend'
 );
 

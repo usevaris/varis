@@ -40,7 +40,9 @@ $$;
 --   liabilities        the two together: money in Stripe that isn't Varis's
 --   equity             the Stripe balance less liabilities; below zero means
 --                      money owed to someone is missing
---   fees_earned        the platform's take on settled, unreversed earnings
+--   fees_earned        every fee on a settled row, less the fees reversals
+--                      returned: buyer fees on invocations, payout fees, and
+--                      the provider fee on earnings from the old model
 --   withdrawn          what has already gone to the Ojehs bank account
 --   withdrawable       what may go next: unwithdrawn fees, but never more than
 --                      equity, and never below zero
@@ -87,18 +89,14 @@ begin
   into let_customer_credits, let_provider_earnings
   from public.balances as b;
 
-  -- An earning that was reversed returned its fee along with it.
-  select coalesce(sum(e.fee_credits), 0)
+  -- A reversal carries its parent's fee negated, so a refunded call or an
+  -- undone payout nets its fee out of this sum by plain addition. Holds and
+  -- failed rows are no one's money yet, so only settled rows count.
+  select coalesce(sum(t.fee_credits), 0)
   into let_fee_credits
-  from public.transactions as e
-  where e.transaction_type = 'earning'
-    and e.status = 'settled'
-    and not exists (
-      select 1
-      from public.transactions as r
-      where r.transaction_type = 'reversal'
-        and r.parent_transaction_id = e.id
-    );
+  from public.transactions as t
+  where t.status = 'settled'
+    and t.fee_credits is not null;
 
   -- Paid, unless the bank sent it back.
   select coalesce(sum(w.amount_cents), 0)

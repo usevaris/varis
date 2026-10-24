@@ -1,28 +1,34 @@
--- The platform's take. Integer arithmetic end to end.
-
--- floor, not round. Rounding up takes a credit the provider earned; flooring
--- leaves the fraction with them. Over many calls the platform loses a
--- negligible amount and never owes anyone an explanation.
+-- The buyer fee: what Varis adds to a service's price on every paid call.
+-- Integer arithmetic end to end.
 --
--- The bigint cast matters: gross * 10000 overflows a 32-bit integer at around
--- 215,000 credits, which is $21.50 and entirely reachable.
+-- 5% of the price, paid by the buyer on top of it. The provider keeps the
+-- whole price. The hold charges price + fee and records both, so a later rate
+-- change never touches a call already in flight.
 --
--- least() caps the fee at the gross so a misconfigured rate above 10000 bps
--- cannot produce a negative earning.
-create or replace function private.fee_credits (arg_gross_credits integer)
+-- Prices are whole cents, 100 credits each, so 5% is always a whole number of
+-- credits. A price that isn't whole cents is a bug upstream, and rounding it
+-- away here would make the charge disagree with the price discovery showed,
+-- so it raises instead.
+--
+-- The bigint cast matters: price * 5 overflows a 32-bit integer at around
+-- 430 million credits, which no price reaches today but costs nothing to rule
+-- out.
+create or replace function private.fee_credits (arg_price_credits integer)
 returns integer
-language sql
+language plpgsql
 immutable
 set search_path = public, pg_temp
 as $$
-  select greatest(
-    0,
-    least(
-      arg_gross_credits,
-      (arg_gross_credits::bigint * 10 / 100)::integer
-    )
-  );
+begin
+  if arg_price_credits % 100 <> 0 then
+    raise exception 'price_not_whole_cents'
+      using errcode = '22023',
+            detail = format('%s credits.', arg_price_credits);
+  end if;
+
+  return (arg_price_credits::bigint * 5 / 100)::integer;
+end;
 $$;
 
 comment on function private.fee_credits is
-  'Fee on a gross amount, floored so the fraction stays with the provider.';
+  'The buyer fee on a price: 5%, exact, because prices are whole cents.';

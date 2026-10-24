@@ -17,8 +17,8 @@ select ok (
 -- Fixtures -------------------------------------------------------------------
 --
 -- A consumer, funded by the 50,000-credit signup grant, and a provider with a
--- 250-credit service. Three paid calls: one abandoned an hour ago, one still
--- in flight, one settled.
+-- 10-cent service, 1,050 credits with the fee. Three paid calls: one
+-- abandoned an hour ago, one still in flight, one settled.
 
 insert into auth.users (id, email)
 values
@@ -49,7 +49,7 @@ select
   'test-service',
   'published',
   'tool',
-  250,
+  1000,
   'https://example.test/invoke',
   '{"type":"object"}'::jsonb,
   '{"type":"object"}'::jsonb
@@ -133,8 +133,8 @@ select is (
 select is (
   (select available_credits from public.balances
     where owner_id = (select consumer_owner_id from let_fixtures)),
-  (select available_credits + 250 from let_before),
-  'failing the hold returns its credits to the available balance'
+  (select available_credits + 1050 from let_before),
+  'failing the hold returns the whole charge, fee included, to the available balance'
 );
 
 select is (

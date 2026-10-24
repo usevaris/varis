@@ -1,6 +1,11 @@
 -- supabase/schemas/helpers/hold_invocation_credits.sql
 --
--- Reserves credits for an accepted invocation.
+-- Reserves credits for an accepted invocation: the price plus the buyer fee.
+--
+-- The fee is sized here, from the price the invocation snapshotted, and
+-- written onto the hold with it. Settlement reads both back off this row, so
+-- the charge, the fee, and the provider's earning are fixed the moment the
+-- credits are committed, whatever happens to the rate afterwards.
 --
 -- Called after begin_invocation and before the provider is touched. A free
 -- service writes no row and returns null: nothing was committed, so there is
@@ -26,6 +31,7 @@ as $$
 declare
   let_invocation public.invocations;
   let_available bigint;
+  let_fee integer;
   let_credits integer;
   let_violation text;
   let_transaction_id text;
@@ -38,12 +44,16 @@ begin
     raise exception 'invocation_not_found' using errcode = 'P0002';
   end if;
 
-  let_credits := let_invocation.price_credits;
-
   -- Free service. No commitment, no row.
-  if let_credits = 0 then
+  if let_invocation.price_credits = 0 then
     return null;
   end if;
+
+  -- What the buyer pays. Limits and the balance are checked against this,
+  -- never the bare price: a limit set to exactly the price cannot cover the
+  -- fee.
+  let_fee := private.fee_credits(let_invocation.price_credits);
+  let_credits := let_invocation.price_credits + let_fee;
 
   -- THE LOCK. Serializes every credit-spending call for this owner.
   --
@@ -73,11 +83,12 @@ begin
   end if;
 
   insert into public.transactions (
-    owner_id, transaction_type, credits, status, invocation_id, held_at
+    owner_id, transaction_type, credits, gross_credits, fee_credits,
+    status, invocation_id, held_at
   )
   values (
-    let_invocation.agent_owner_id, 'invocation', -let_credits, 'hold',
-    arg_invocation_id, now()
+    let_invocation.agent_owner_id, 'invocation', -let_credits, let_credits, let_fee,
+    'hold', arg_invocation_id, now()
   )
   returning id into let_transaction_id;
 
@@ -89,4 +100,4 @@ revoke all on function public.hold_invocation_credits (text) from public, anon, 
 grant execute on function public.hold_invocation_credits (text) to service_role;
 
 comment on function public.hold_invocation_credits is
-  'Reserves credits under lock. Null for a free service. Raises insufficient_funds with the shortfall in DETAIL.';
+  'Reserves price plus buyer fee under lock. Null for a free service. Raises insufficient_funds with the shortfall in DETAIL.';

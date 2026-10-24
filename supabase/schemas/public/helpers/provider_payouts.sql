@@ -9,7 +9,14 @@
 --
 -- The rules live in the caller's constants (lib/payments/payout-rules.ts):
 -- the hold period becomes arg_cutoff, the minimum becomes
--- arg_minimum_credits. This file never inlines either.
+-- arg_minimum_credits, and the payout fee becomes arg_fee_flat_credits and
+-- arg_fee_percent. This file never inlines any of them.
+--
+-- A payout row records three amounts: gross_credits is the earnings it
+-- takes, fee_credits the payout fee, and the transfer is gross less fee.
+-- credits is the gross, negated, because the whole gross leaves earnings;
+-- the fee stays with Varis. Every figure these functions return as
+-- payout_credits is the transfer, what Stripe moves.
 --
 -- service_role only. The transfer job has no user, and these are
 -- platform-wide figures.
@@ -100,7 +107,8 @@ as $$
   order by tc.owner_id;
 $$;
 
--- Every payout still on hold, of any month, with the account it pays. A run
+-- Every payout still on hold, of any month, with the account it pays and
+-- the amount to transfer, fee already taken. A run
 -- that crashed between recording a payout and settling it leaves one here,
 -- and transferable_earnings no longer lists that owner, because the held
 -- payout already covers their earnings. The next run retries these first,
@@ -122,7 +130,7 @@ as $$
   select
     t.id,
     t.owner_id,
-    -t.credits::bigint,
+    (-t.credits - coalesce(t.fee_credits, 0))::bigint,
     t.idempotency_key,
     t.payout_period,
     c.stripe_account_id
@@ -143,13 +151,20 @@ $$;
 --
 -- Otherwise it computes the amount itself, under the owner's lock, rather
 -- than trusting the caller's figure, and returns no row when that is below
--- the minimum. An owner without a verified account raises: the job checks
--- that first, so reaching here means a bug.
+-- the minimum. The minimum applies to the gross, before the fee. An owner
+-- without a verified account raises: the job checks that first, so reaching
+-- here means a bug.
+--
+-- The fee is arg_fee_flat_credits plus arg_fee_percent of the gross, that
+-- part rounded down to the cent: the transfer has to be whole cents, and
+-- rounding down leaves the fraction with the provider.
 create or replace function public.record_payout (
   arg_owner_id text,
   arg_period date,
   arg_cutoff timestamptz,
-  arg_minimum_credits bigint
+  arg_minimum_credits bigint,
+  arg_fee_flat_credits bigint,
+  arg_fee_percent integer
 )
 returns table (
   payout_id text,
@@ -169,6 +184,8 @@ declare
   let_existing public.transactions;
   let_config private.owner_configs;
   let_credits bigint;
+  let_fee_cents bigint;
+  let_fee bigint;
   let_payout_id text;
 begin
   if arg_period is null or arg_period <> date_trunc('month', arg_period)::date then
@@ -181,6 +198,15 @@ begin
 
   if arg_minimum_credits is null or arg_minimum_credits <= 0 then
     raise exception 'payout_minimum_must_be_positive' using errcode = '22023';
+  end if;
+
+  if arg_fee_flat_credits is null or arg_fee_flat_credits < 0
+    or arg_fee_flat_credits % 100 <> 0 then
+    raise exception 'payout_fee_flat_must_be_whole_cents' using errcode = '22023';
+  end if;
+
+  if arg_fee_percent is null or arg_fee_percent not between 0 and 100 then
+    raise exception 'payout_fee_percent_out_of_range' using errcode = '22023';
   end if;
 
   let_key := format('payout:%s:%s', arg_owner_id, to_char(arg_period, 'YYYY-MM'));
@@ -199,7 +225,7 @@ begin
   if let_existing.id is not null then
     return query select
       let_existing.id,
-      -let_existing.credits::bigint,
+      (-let_existing.credits - coalesce(let_existing.fee_credits, 0))::bigint,
       let_existing.status,
       let_existing.external_reference,
       let_key,
@@ -234,17 +260,34 @@ begin
             detail = format('%s credits for owner %s.', let_credits, arg_owner_id);
   end if;
 
+  -- The percentage in cents. let_credits is already whole cents, rounded down
+  -- by transferable_credits, so / 100 is exact; integer division then drops
+  -- any fraction of a cent from the percentage. $25.01 is 2,501 cents, and
+  -- 1% of it is 25 cents, not 25.01.
+  let_fee_cents := (let_credits / 100) * arg_fee_percent / 100;
+  let_fee := arg_fee_flat_credits + let_fee_cents * 100;
+
+  -- A fee that swallows the payout means the minimum and the fee disagree in
+  -- payout-rules.ts. Nothing here can pay a provider less than nothing.
+  if let_fee >= let_credits then
+    raise exception 'payout_fee_exceeds_payout'
+      using errcode = '23514',
+            detail = format('A %s credit fee on %s credits for owner %s.',
+              let_fee, let_credits, arg_owner_id);
+  end if;
+
   insert into public.transactions (
-    owner_id, transaction_type, credits, status, held_at,
-    payout_period, idempotency_key
+    owner_id, transaction_type, credits, gross_credits, fee_credits,
+    status, held_at, payout_period, idempotency_key
   )
   values (
-    arg_owner_id, 'payout', -let_credits::integer, 'hold', now(),
-    arg_period, let_key
+    arg_owner_id, 'payout', -let_credits::integer, let_credits::integer, let_fee::integer,
+    'hold', now(), arg_period, let_key
   )
   returning id into let_payout_id;
 
-  return query select let_payout_id, let_credits, 'hold'::text, null::text, let_key, true;
+  return query select
+    let_payout_id, let_credits - let_fee, 'hold'::text, null::text, let_key, true;
 end;
 $$;
 
@@ -305,7 +348,9 @@ begin
 end;
 $$;
 
--- Fails a held payout, so its earnings count as transferable again. Returns
+-- Fails a held payout, so its earnings count as transferable again and its
+-- fee is never earned: a failed row drops out of every balance and every fee
+-- sum. Returns
 -- true when this call failed it; a payout already failed returns false. A
 -- settled payout raises: money moved, and undoing that is a reversal row.
 create or replace function public.fail_payout (
@@ -367,6 +412,11 @@ $$;
 -- returns the existing row with created = false, and the caller compares
 -- reversed_credits to spot a second, larger reversal it must record by hand.
 -- A transfer that isn't a Varis payout returns no row.
+--
+-- A reversal of the whole transfer undoes the whole payout: the gross goes
+-- back to earnings and the fee comes back with it. A partial one returns only
+-- what was pulled back, and Varis keeps the fee. reversed_credits is always
+-- in transfer terms, so it compares with what Stripe reports either way.
 create or replace function public.reverse_payout (
   arg_transfer_id text,
   arg_reversed_credits integer,
@@ -407,7 +457,19 @@ begin
     and t.transaction_type = 'reversal';
 
   if let_existing.id is not null then
-    return query select let_existing.id, let_existing.credits, false;
+    return query select
+      let_existing.id,
+      let_existing.credits + coalesce(let_existing.fee_credits, 0),
+      false;
+    return;
+  end if;
+
+  if let_payout.fee_credits is not null
+    and arg_reversed_credits = -let_payout.credits - let_payout.fee_credits then
+    return query select
+      private.insert_reversal(let_payout.id, arg_reason, 'stripe'),
+      arg_reversed_credits,
+      true;
     return;
   end if;
 
@@ -420,14 +482,14 @@ $$;
 
 revoke all on function public.transferable_earnings (timestamptz) from public, anon, authenticated;
 revoke all on function public.held_payouts () from public, anon, authenticated;
-revoke all on function public.record_payout (text, date, timestamptz, bigint) from public, anon, authenticated;
+revoke all on function public.record_payout (text, date, timestamptz, bigint, bigint, integer) from public, anon, authenticated;
 revoke all on function public.settle_payout (text, text) from public, anon, authenticated;
 revoke all on function public.fail_payout (text, text) from public, anon, authenticated;
 revoke all on function public.reverse_payout (text, integer, text) from public, anon, authenticated;
 
 grant execute on function public.transferable_earnings (timestamptz) to service_role;
 grant execute on function public.held_payouts () to service_role;
-grant execute on function public.record_payout (text, date, timestamptz, bigint) to service_role;
+grant execute on function public.record_payout (text, date, timestamptz, bigint, bigint, integer) to service_role;
 grant execute on function public.settle_payout (text, text) to service_role;
 grant execute on function public.fail_payout (text, text) to service_role;
 grant execute on function public.reverse_payout (text, integer, text) to service_role;

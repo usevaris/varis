@@ -6,7 +6,7 @@
 
 begin;
 
-select plan (12);
+select plan (13);
 
 select ok (
   not has_function_privilege ('authenticated', 'public.platform_position(bigint)', 'execute')
@@ -62,7 +62,7 @@ select is (
   'a top-up alone earns no fee'
 );
 
--- The consumer spends $1 on the provider's service.
+-- The consumer calls the provider's $1 service, paying $1.05 with the fee.
 insert into public.agents (id, owner_id, name)
 select 'var_agnt_positiontest01', consumer, 'Position agent' from let_fixtures;
 
@@ -88,19 +88,19 @@ select * from public.platform_position ((select cents from let_plenty));
 
 select is (
   (select fees_earned_cents from let_spent) - (select fees_earned_cents from let_topped_up),
-  10::bigint,
-  'spending $1 earns the 10% fee'
+  5::bigint,
+  'a $1 call earns the 5% buyer fee'
 );
 
 select is (
   (select provider_earnings_cents from let_spent) - (select provider_earnings_cents from let_topped_up),
-  90::bigint,
-  'and owes the provider the other 90 cents'
+  100::bigint,
+  'and owes the provider the whole dollar'
 );
 
 select is (
   (select withdrawable_cents from let_spent) - (select withdrawable_cents from let_topped_up),
-  10::bigint,
+  5::bigint,
   'the fee becomes withdrawable'
 );
 
@@ -137,6 +137,16 @@ select is (
   (select withdrawable_cents from public.platform_position (0)),
   0::bigint,
   'with less in Stripe than is owed, nothing is withdrawable'
+);
+
+-- The call is reversed after review: the fee goes back with the charge.
+select public.reverse_invocation ((select id from let_call), 'test reversal');
+
+select is (
+  (select fees_earned_cents from public.platform_position ((select cents from let_plenty)))
+    - (select fees_earned_cents from let_topped_up),
+  0::bigint,
+  'a reversed call earns no fee'
 );
 
 select * from finish ();

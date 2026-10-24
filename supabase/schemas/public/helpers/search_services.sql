@@ -9,6 +9,10 @@
 -- instructions are returned because agents choose and call services from
 -- this result: they may name another service to call first.
 --
+-- price_credits is what one call charges, the buyer fee included: the figure
+-- hold_invocation_credits takes, so the price an agent reads is the price it
+-- pays, to the credit. The provider's own price never leaves this function.
+--
 -- endpoint_url is deliberately absent from the return type. Discovery tells a
 -- caller what a service does and what it costs, never where it lives. Routing
 -- is the gateway's job.
@@ -21,7 +25,10 @@ create or replace function public.search_services (
   -- shifts when someone publishes mid-page, so a caller paging through can see
   -- a row twice or miss one entirely.
   arg_cursor_rank real default null,
-  arg_cursor_id text default null
+  arg_cursor_id text default null,
+  -- One service by id, for GET /v1/services/{id} read by anyone but its
+  -- owner: the same shape and the same charge as discovery, from one place.
+  arg_service_id text default null
 )
 returns table (
   id text,
@@ -44,7 +51,7 @@ returns table (
 language plpgsql
 stable
 security definer
-set search_path = public, pg_temp
+set search_path = public, private, pg_temp
 as $$
 declare
   let_query tsquery;
@@ -75,7 +82,7 @@ begin
     s.description,
     s.instructions,
     s.service_type,
-    s.price_credits,
+    s.price_credits + private.fee_credits(s.price_credits),
     s.version,
     s.status,
     o.name as provider_name,
@@ -101,10 +108,11 @@ begin
   from public.services as s
   join public.owners as o on o.id = s.owner_id
   where s.status = 'published'
+    and (arg_service_id is null or s.id = arg_service_id)
     and (let_query is null or s.search_vector @@ let_query)
     and (
       arg_max_price_credits is null
-      or s.price_credits <= arg_max_price_credits
+      or s.price_credits + private.fee_credits(s.price_credits) <= arg_max_price_credits
     )
     -- Matches a service carrying ANY of the requested categories. && is array
     -- overlap. Requiring all of them would be @>, and would return almost
@@ -140,8 +148,8 @@ begin
 end;
 $$;
 
-revoke all on function public.search_services (text, text[], integer, integer, real, text) from public, anon, authenticated;
-grant execute on function public.search_services (text, text[], integer, integer, real, text) to service_role;
+revoke all on function public.search_services (text, text[], integer, integer, real, text, text) from public, anon, authenticated;
+grant execute on function public.search_services (text, text[], integer, integer, real, text, text) to service_role;
 
 comment on function public.search_services is
   'Ranked, keyset-paginated discovery over published services. Never returns endpoint_url.';

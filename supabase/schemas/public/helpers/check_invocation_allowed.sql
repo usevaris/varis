@@ -14,6 +14,9 @@
 --
 -- Returns a row rather than raising. A rejection here is an expected outcome
 -- the gateway turns into a 402 or 403, not an error.
+--
+-- price_credits in the result is the charge, fee included, the same figure
+-- hold_invocation_credits takes and discovery shows.
 create or replace function public.check_invocation_allowed (
   arg_agent_id text,
   arg_service_id text
@@ -56,6 +59,10 @@ begin
     return query select true, null::text, 0, 0;
     return;
   end if;
+
+  -- What the hold will charge: the price plus the buyer fee. price_credits
+  -- comes back as this figure, because it is what the caller must fund.
+  let_price := let_price + private.fee_credits(let_price);
 
   let_violation := private.agent_spend_limit_violation(arg_agent_id, let_price);
   if let_violation is not null then

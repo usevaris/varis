@@ -9,7 +9,7 @@
 -- The owner's connected account, or null, and its status, with what the
 -- earnings panel shows beside them: what is transferable as of arg_cutoff
 -- (the caller's hold period, from lib/payments/payout-rules.ts), and the
--- owner's most recent payout. Always one row: an owner with no config row
+-- owner's most recent payout, as the amount transferred, fee taken. Always one row: an owner with no config row
 -- reads as not_started, and one never paid has null last_payout_* columns.
 create or replace function public.owner_payout_account (
   arg_owner_id text,
@@ -48,13 +48,13 @@ begin
           from private.transferable_credits(arg_cutoff, arg_owner_id) as tc),
         0
       )::bigint,
-      -p.credits::bigint,
+      (-p.credits - coalesce(p.fee_credits, 0))::bigint,
       p.status,
       coalesce(p.completed_at, p.created_at)
     from public.owners as o
     left join private.owner_configs as c on c.owner_id = o.id
     left join lateral (
-      select t.credits, t.status, t.completed_at, t.created_at
+      select t.credits, t.fee_credits, t.status, t.completed_at, t.created_at
       from public.transactions as t
       where t.owner_id = o.id
         and t.transaction_type = 'payout'
