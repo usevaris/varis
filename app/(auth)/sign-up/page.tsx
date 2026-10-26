@@ -45,10 +45,11 @@ export default function SignUp() {
       </div>
       <AuthDivider />
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center w-full gap-2">
           <TextField
             label="First name"
             placeholder="Ada"
+            className="w-full"
             value={fn}
             onChange={(e) => setFn(e.target.value)}
             error={error.fn}
@@ -56,6 +57,7 @@ export default function SignUp() {
           <TextField
             label="Last name"
             placeholder="Lovelace"
+            className="w-full"
             value={ln}
             onChange={(e) => setLn(e.target.value)}
             error={error.ln}
