@@ -7,6 +7,11 @@ import {
   successRate,
 } from "@/lib/dashboard/metrics";
 import type { FailureReason } from "@/lib/queries/invocations";
+import {
+  fetchWorkspace,
+  workspaceQuery,
+  workspaceQueryKey,
+} from "@/lib/queries/identity";
 
 // Everything the dashboard home reads. One query per section, so a section
 // that fails leaves the rest of the page standing.
@@ -35,15 +40,20 @@ export interface BalanceSummary {
   held_credits: number;
 }
 
-export const balanceQueryKey = ["balances", "summary"] as const;
+export const balanceQueryKey = (ownerId: string) =>
+  ["balances", ownerId, "summary"] as const;
 
-async function fetchBalance(): Promise<BalanceSummary> {
+// balances is a security_invoker view over owners, so it shows one row for
+// every owner the caller can see, published providers included. Unfiltered,
+// .single() fails for anyone once another owner publishes.
+async function fetchBalance(ownerId: string): Promise<BalanceSummary> {
   const supabase = browserClient();
   const { data, error } = await supabase
     .from("balances")
     .select(
       "available_credits, settled_credits, available_earnings, settled_earnings",
     )
+    .eq("owner_id", ownerId)
     .single();
 
   if (error) throw error;
@@ -76,17 +86,21 @@ const CREDIT_CHECK_DELAYS_MS = [1_000, 2_000, 3_000, 5_000, 8_000];
 export async function refreshBalanceUntilCredited(
   queryClient: QueryClient,
 ): Promise<boolean> {
+  const { id: ownerId } = await queryClient.ensureQueryData({
+    queryKey: workspaceQueryKey,
+    queryFn: fetchWorkspace,
+  });
   const before = await queryClient.ensureQueryData({
-    queryKey: balanceQueryKey,
-    queryFn: fetchBalance,
+    queryKey: balanceQueryKey(ownerId),
+    queryFn: () => fetchBalance(ownerId),
   });
 
   let credited = false;
   for (const delay of CREDIT_CHECK_DELAYS_MS) {
     await new Promise((resolve) => setTimeout(resolve, delay));
     const now = await queryClient.fetchQuery({
-      queryKey: balanceQueryKey,
-      queryFn: fetchBalance,
+      queryKey: balanceQueryKey(ownerId),
+      queryFn: () => fetchBalance(ownerId),
       staleTime: 0,
     });
     if (now.available_credits > before.available_credits) {
@@ -101,9 +115,11 @@ export async function refreshBalanceUntilCredited(
 
 /** Balances move on every call, so this refetches on a short poll. */
 export function balanceQuery() {
+  const ownerId = workspaceQuery().data?.id;
   return useQuery({
-    queryKey: balanceQueryKey,
-    queryFn: fetchBalance,
+    queryKey: balanceQueryKey(ownerId ?? ""),
+    queryFn: () => fetchBalance(ownerId!),
+    enabled: ownerId !== undefined,
     staleTime: 15 * 1000,
     refetchInterval: 30 * 1000,
   });
