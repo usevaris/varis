@@ -49,7 +49,7 @@ export default function SignUp() {
           <TextField
             label="First name"
             placeholder="Ada"
-            className="w-full"
+            wrapperClassName="w-full"
             value={fn}
             onChange={(e) => setFn(e.target.value)}
             error={error.fn}
@@ -57,7 +57,7 @@ export default function SignUp() {
           <TextField
             label="Last name"
             placeholder="Lovelace"
-            className="w-full"
+            wrapperClassName="w-full"
             value={ln}
             onChange={(e) => setLn(e.target.value)}
             error={error.ln}

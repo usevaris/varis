@@ -1,6 +1,7 @@
 "use client";
 
-import { useId } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { useId, useState } from "react";
 import type {
   InputHTMLAttributes,
   Ref,
@@ -160,25 +161,49 @@ export function TextField({
   const generatedId = useId();
   const fieldId = id ?? generatedId;
   const isNumber = type === "number";
+  const isPassword = type === "password";
   const constraint = numberConstraint ?? DEFAULT_NUMBER_CONSTRAINT;
+  const [isPasswordShown, setIsPasswordShown] = useState(false);
+
+  const input = (
+    <input
+      id={fieldId}
+      type={isNumber ? "text" : isPassword && isPasswordShown ? "text" : type}
+      inputMode={isNumber ? constraint.inputMode : props.inputMode}
+      onChange={isNumber ? constraint.onChange(onChange) : onChange}
+      ref={ref}
+      aria-invalid={!!error}
+      // Room for the reveal button, and Edge's own reveal icon hidden so
+      // only ours shows.
+      className={`${FIELD_STYLES} ${
+        isPassword ? "pr-10 [&::-ms-reveal]:hidden" : ""
+      } ${error ? ERROR_FIELD_STYLES : ""} ${className ?? ""}`}
+      {...props}
+    />
+  );
 
   return (
     <div className={`flex flex-col gap-1.5 ${wrapperClassName ?? ""}`}>
       {label && (
         <FieldLabel id={fieldId} label={label} required={props.required} />
       )}
-      <input
-        id={fieldId}
-        type={isNumber ? "text" : type}
-        inputMode={isNumber ? constraint.inputMode : props.inputMode}
-        onChange={isNumber ? constraint.onChange(onChange) : onChange}
-        ref={ref}
-        aria-invalid={!!error}
-        className={`${FIELD_STYLES} ${error ? ERROR_FIELD_STYLES : ""} ${
-          className ?? ""
-        }`}
-        {...props}
-      />
+      {isPassword ? (
+        <div className="relative">
+          {input}
+          <button
+            type="button"
+            onClick={() => setIsPasswordShown((shown) => !shown)}
+            disabled={props.disabled}
+            aria-label={isPasswordShown ? "Hide password" : "Show password"}
+            aria-controls={fieldId}
+            className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-fg/50 hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isPasswordShown ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
+        </div>
+      ) : (
+        input
+      )}
       <FieldMessage error={error} helperText={helperText} />
     </div>
   );
