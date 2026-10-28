@@ -97,17 +97,23 @@ export function StatCardSkeleton({ count = 3 }: { count?: number }) {
 export function Section({
   title,
   description,
+  action,
   children,
 }: {
   title?: string;
   description?: string;
+  /** A control at the right end of the heading, such as a button. */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <div>
-        {title && <h2 className="text-sm font-medium text-fg">{title}</h2>}
-        {description && <p className="text-xs text-fg/60">{description}</p>}
+      <div className="flex items-end justify-between gap-4">
+        <div className="min-w-0">
+          {title && <h2 className="text-sm font-medium text-fg">{title}</h2>}
+          {description && <p className="text-xs text-fg/60">{description}</p>}
+        </div>
+        {action}
       </div>
       {children}
     </section>

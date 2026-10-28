@@ -1,9 +1,10 @@
 export function formatDateTime(
   value: string | null,
-  { time = true }: { time?: boolean } = {},
+  { time = true, year = false }: { time?: boolean; year?: boolean } = {},
 ): string {
   if (!value) return "—";
   return new Date(value).toLocaleString(undefined, {
+    ...(year ? { year: "numeric" } : {}),
     month: "short",
     day: "numeric",
     ...(time ? { hour: "2-digit", minute: "2-digit", second: "2-digit" } : {}),
