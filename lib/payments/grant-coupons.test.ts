@@ -87,6 +87,13 @@ describe("redeemGrantCoupon", () => {
     );
   });
 
+  it("says when a code has expired", async () => {
+    state.rpcResult = { data: null, error: { code: "P0002", message: "coupon_expired" } };
+    await expect(redeemGrantCoupon(actor, "7KQ2MZ9D")).rejects.toThrow(
+      "That coupon has expired.",
+    );
+  });
+
   it("stops at the rate limit, before the database", async () => {
     state.allowed = false;
     await expect(redeemGrantCoupon(actor, "7KQ2MZ9D")).rejects.toThrow(

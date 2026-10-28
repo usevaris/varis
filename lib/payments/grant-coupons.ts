@@ -55,6 +55,9 @@ export async function redeemGrantCoupon(
     .single<{ transaction_id: string; credits: number }>();
 
   if (error) {
+    if (error.message === "coupon_expired") {
+      throw new TopUpError("That coupon has expired.");
+    }
     if (error.code === "P0002") throw new TopUpError(INVALID_CODE);
     throw error;
   }
