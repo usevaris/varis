@@ -110,6 +110,12 @@ export const CREDITS_PER_USD = 10_000;
 export const TOP_UP_MIN_CENTS = 1_500;
 export const TOP_UP_MAX_CENTS = 200_000;
 
+/**
+ * A grant coupon is worth at most $100, in whole cents. The database checks
+ * it again in private.grant_coupons.
+ */
+export const GRANT_COUPON_MAX_CENTS = 10_000;
+
 /** The amounts offered as one-tap buttons, in cents. */
 export const TOP_UP_PRESET_CENTS = [
   2_500,
