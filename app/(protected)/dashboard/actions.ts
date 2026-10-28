@@ -12,6 +12,7 @@ import {
   startTopUpCheckout,
   TopUpError,
 } from "@/lib/payments/top-up";
+import { redeemGrantCoupon } from "@/lib/payments/grant-coupons";
 import {
   continuePayoutOnboarding,
   openPayoutDashboard,
@@ -120,6 +121,19 @@ export async function chargeSavedCardAction(input: {
     return { ok: true, data: await chargeOwnerSavedCard(auth.actor, input) };
   } catch (err) {
     return topUpFailure(err, "Could not charge the card. Try again.");
+  }
+}
+
+/** Redeems a grant coupon. The balance moves before this returns. */
+export async function redeemGrantCouponAction(
+  code: string,
+): Promise<TopUpActionResult<{ credits: number }>> {
+  const auth = await resolveActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  try {
+    return { ok: true, data: await redeemGrantCoupon(auth.actor, code) };
+  } catch (err) {
+    return topUpFailure(err, "Could not apply the coupon. Try again.");
   }
 }
 

@@ -274,7 +274,11 @@ export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   reversal: "Reversal",
 };
 
-export type GrantReason = "first_publish" | "first_top_up" | "first_invocation";
+export type GrantReason =
+  | "first_publish"
+  | "first_top_up"
+  | "first_invocation"
+  | "coupon";
 
 /**
  * Why a grant was given, for the side panel. The table shows only "Free
@@ -289,6 +293,8 @@ export function grantReasonLabel(reason: GrantReason | null): string {
       return "Your first top-up";
     case "first_invocation":
       return "Your first paid call";
+    case "coupon":
+      return "A coupon you redeemed";
     case null:
       return "Signing up";
   }

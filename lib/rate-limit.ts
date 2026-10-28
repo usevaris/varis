@@ -23,6 +23,7 @@
 //   fundPage       ip:<hmac of IP>    app/fund/[token]/page.tsx
 //   fundCheckout   ip:<hmac of IP>    app/fund/[token]/actions.ts
 //   oauthAuthorise ip:<hmac of IP>    app/api/v1/oauth/_lib/authorise.ts
+//   grantCoupon    user ID            lib/payments/grant-coupons.ts
 //
 // Each subject has its own count. One busy agent or one noisy IP never uses
 // up anyone else's limit.
@@ -52,6 +53,9 @@ import { apiError } from "@/lib/api/response";
  * - oauthAuthorise: per IP. Each request fetches a client's metadata
  *   document, so this also caps how often Varis can be made to fetch one.
  *   A user connects a client a few times; 30 a minute is generous.
+ * - grantCoupon: per user. Codes are 8 characters of base32, so guessing
+ *   is already hopeless; this keeps it that way. Someone with a real code
+ *   needs one try, two with a typo.
  */
 export const RATE_LIMITS = {
   invoke: { limit: 120, windowSeconds: 60 },
@@ -61,6 +65,7 @@ export const RATE_LIMITS = {
   fundPage: { limit: 60, windowSeconds: 60 },
   fundCheckout: { limit: 10, windowSeconds: 600 },
   oauthAuthorise: { limit: 30, windowSeconds: 60 },
+  grantCoupon: { limit: 10, windowSeconds: 3600 },
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;
