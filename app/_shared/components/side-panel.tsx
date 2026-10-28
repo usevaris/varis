@@ -197,12 +197,12 @@ export function SidePanel({
           : (
             <CloseButton
               onClick={onClose}
-              className="absolute left-2 top-2 z-10"
+              className="absolute left-1 top-1 z-10"
               icon={<ChevronsRight size={16} />}
             />
           )}
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-6 pb-4 pt-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-6 pb-4 pt-6">
           {children}
         </div>
       </div>
