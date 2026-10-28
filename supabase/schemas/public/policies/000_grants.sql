@@ -94,3 +94,19 @@ revoke execute on function public.admin_platform_position(uuid, bigint)
   from anon, authenticated;
 grant execute on function public.admin_platform_position(uuid, bigint)
   to service_role;
+
+-- Grant coupons: see the matching block in configs/001_function_grants.sql.
+revoke execute on function public.admin_mint_grant_coupon(uuid, integer)
+  from anon, authenticated;
+grant execute on function public.admin_mint_grant_coupon(uuid, integer)
+  to service_role;
+
+revoke execute on function public.admin_grant_coupons(uuid, integer)
+  from anon, authenticated;
+grant execute on function public.admin_grant_coupons(uuid, integer)
+  to service_role;
+
+revoke execute on function public.redeem_grant_coupon(text, uuid, text)
+  from anon, authenticated;
+grant execute on function public.redeem_grant_coupon(text, uuid, text)
+  to service_role;

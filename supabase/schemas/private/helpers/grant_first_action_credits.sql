@@ -8,6 +8,11 @@
 -- user belongs to several owners: each owner earns its own grant by its own
 -- action.
 --
+-- ANY GRANT COUNTS, coupons included. An owner that redeemed a grant coupon
+-- before its first key action has had its free credit, and earns no $2 on
+-- top. A coupon redeemed after the $2 grant still pays: coupons have no such
+-- limit.
+--
 -- Every granted credit spent on a paid service becomes a real provider
 -- payout, so this amount is a liability per owner, not just a promotion.
 
@@ -22,7 +27,7 @@ as $$
 $$;
 
 -- Grants the owner its first-action credits, for arg_reason, unless it has
--- had a grant already. Returns the grant's transaction id, or null when the
+-- had a grant of any kind already. Returns the grant's transaction id, or null when the
 -- owner already had one: a normal outcome, not an error.
 --
 -- Locks the owner, so two first actions racing grant once. Callers run it

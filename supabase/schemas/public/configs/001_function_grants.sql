@@ -130,3 +130,15 @@ grant execute on function public.admin_platform_position(uuid, bigint) to servic
 revoke all on function private.require_platform_admin(uuid) from public;
 revoke all on function private.platform_admin_owner_ids() from public;
 revoke all on function private.settled_unreversed_spend() from public;
+
+-- Grant coupons (helpers/grant_coupons.sql). service_role only: the admin
+-- functions check private.platform_admins, and redeem checks membership.
+revoke all on function public.admin_mint_grant_coupon(uuid, integer) from public;
+revoke all on function public.admin_grant_coupons(uuid, integer) from public;
+revoke all on function public.redeem_grant_coupon(text, uuid, text) from public;
+
+grant execute on function public.admin_mint_grant_coupon(uuid, integer) to service_role;
+grant execute on function public.admin_grant_coupons(uuid, integer) to service_role;
+grant execute on function public.redeem_grant_coupon(text, uuid, text) to service_role;
+
+revoke all on function private.generate_coupon_code() from public;

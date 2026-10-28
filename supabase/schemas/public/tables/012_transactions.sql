@@ -98,8 +98,9 @@ create table public.transactions (
   failure_reason text,
 
   -- Grants only: the key action that earned it, from
-  -- private.grant_first_action_credits. Null on the signup grants written
-  -- before first-action grants replaced them.
+  -- private.grant_first_action_credits, or 'coupon' for a grant coupon
+  -- redeemed through public.redeem_grant_coupon. Null on the signup grants
+  -- written before first-action grants replaced them.
   grant_reason text,
 
   -- Write-once, one per transition. These are what let you reconstruct the
@@ -115,7 +116,7 @@ create table public.transactions (
   constraint transactions_type_valid check (
     transaction_type in (
       'topup',         -- credits bought with real money
-      'grant',         -- first-action credits, given
+      'grant',         -- first-action or coupon credits, given
       'invocation',    -- a consumer paying to call a service
       'earning',       -- a provider being paid when that call settles
       'payout',        -- earnings transferred to the provider's connected account
@@ -235,7 +236,7 @@ create table public.transactions (
     case
       when transaction_type = 'grant' then
         grant_reason is null
-        or grant_reason in ('first_publish', 'first_top_up', 'first_invocation')
+        or grant_reason in ('first_publish', 'first_top_up', 'first_invocation', 'coupon')
       else grant_reason is null
     end
   ),
@@ -276,12 +277,16 @@ create unique index transactions_one_per_invocation_idx
   on public.transactions (invocation_id, transaction_type)
   where transaction_type in ('invocation', 'earning');
 
--- One grant per owner, however many members it has or owners its members
--- belong to. private.grant_first_action_credits relies on this, and it is
--- what keeps the rule true once owners have several members.
+-- One first-action grant per owner, however many members it has or owners
+-- its members belong to. private.grant_first_action_credits relies on this,
+-- and it is what keeps the rule true once owners have several members.
+--
+-- Coupon grants are left out: an owner may redeem any number of coupons, at
+-- any time. Each coupon pays once, which private.grant_coupons guarantees
+-- with its unique transaction_id.
 create unique index transactions_one_grant_per_owner_idx
   on public.transactions (owner_id)
-  where transaction_type = 'grant';
+  where transaction_type = 'grant' and grant_reason is distinct from 'coupon';
 
 -- One row per outside payment. credit_topup relies on this to make a
 -- repeated webhook a no-op.
