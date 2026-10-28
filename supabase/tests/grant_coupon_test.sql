@@ -10,14 +10,14 @@
 
 begin;
 
-select plan (27);
+select plan (31);
 
 -- Reachability ---------------------------------------------------------------
 
 create temporary table let_coupon_functions as
 select f::regprocedure as fn
 from unnest (array[
-  'public.admin_mint_grant_coupon(uuid, integer)',
+  'public.admin_mint_grant_coupon(uuid, integer, timestamptz)',
   'public.admin_grant_coupons(uuid, integer)',
   'public.redeem_grant_coupon(text, uuid, text)'
 ]) as f;
@@ -93,7 +93,7 @@ select is (
 
 select throws_ok (
   format (
-    $$ select * from public.admin_mint_grant_coupon (%L, 200000) $$,
+    $$ select * from public.admin_mint_grant_coupon (%L, 200000, now() + interval '7 days') $$,
     (select buyer_user from let_fixtures)
   ),
   '42501'::text,
@@ -103,7 +103,7 @@ select throws_ok (
 
 select throws_ok (
   format (
-    $$ select * from public.admin_mint_grant_coupon (%L, 1000100) $$,
+    $$ select * from public.admin_mint_grant_coupon (%L, 1000100, now() + interval '7 days') $$,
     (select admin_user from let_fixtures)
   ),
   '22023'::text,
@@ -113,7 +113,7 @@ select throws_ok (
 
 select throws_ok (
   format (
-    $$ select * from public.admin_mint_grant_coupon (%L, 0) $$,
+    $$ select * from public.admin_mint_grant_coupon (%L, 0, now() + interval '7 days') $$,
     (select admin_user from let_fixtures)
   ),
   '22023'::text,
@@ -123,7 +123,7 @@ select throws_ok (
 
 select throws_ok (
   format (
-    $$ select * from public.admin_mint_grant_coupon (%L, 150) $$,
+    $$ select * from public.admin_mint_grant_coupon (%L, 150, now() + interval '7 days') $$,
     (select admin_user from let_fixtures)
   ),
   '22023'::text,
@@ -131,16 +131,36 @@ select throws_ok (
   'nothing between whole cents'
 );
 
+select throws_ok (
+  format (
+    $$ select * from public.admin_mint_grant_coupon (%L, 200000, now() - interval '1 minute') $$,
+    (select admin_user from let_fixtures)
+  ),
+  '22023'::text,
+  null::text,
+  'nothing that has already expired'
+);
+
+select throws_ok (
+  format (
+    $$ select * from public.admin_mint_grant_coupon (%L, 200000, null) $$,
+    (select admin_user from let_fixtures)
+  ),
+  '22023'::text,
+  null::text,
+  'nothing without an expiry'
+);
+
 create temporary table let_coupons as
 select
   (select m.code from public.admin_mint_grant_coupon (
-    (select admin_user from let_fixtures), 200000) as m) as first_code,
+    (select admin_user from let_fixtures), 200000, now() + interval '7 days') as m) as first_code,
   (select m.code from public.admin_mint_grant_coupon (
-    (select admin_user from let_fixtures), 1000000) as m) as second_code,
+    (select admin_user from let_fixtures), 1000000, now() + interval '7 days') as m) as second_code,
   (select m.code from public.admin_mint_grant_coupon (
-    (select admin_user from let_fixtures), 200000) as m) as third_code,
+    (select admin_user from let_fixtures), 200000, now() + interval '7 days') as m) as third_code,
   (select m.code from public.admin_mint_grant_coupon (
-    (select admin_user from let_fixtures), 100) as m) as unused_code;
+    (select admin_user from let_fixtures), 100, now() + interval '7 days') as m) as unused_code;
 
 select ok (
   (select first_code ~ '^[0-9A-HJKMNP-TV-Z]{8}$' and second_code <> first_code from let_coupons),
@@ -152,6 +172,14 @@ select is (
     where c.code = (select first_code from let_coupons)),
   (select admin_user from let_fixtures),
   'and records who minted it'
+);
+
+select ok (
+  (select c.expires_at between now() + interval '7 days' - interval '1 second'
+     and now() + interval '7 days'
+   from private.grant_coupons as c
+   where c.code = (select first_code from let_coupons)),
+  'and when it expires'
 );
 
 -- Redeeming ------------------------------------------------------------------
@@ -275,6 +303,30 @@ select is (
   pg_temp.grants ((select granted from let_fixtures)),
   '20000:first_invocation,200000:coupon',
   'and keeps both'
+);
+
+-- Expiry ---------------------------------------------------------------------
+--
+-- Backdated by hand: minting refuses an expiry in the past.
+
+create temporary table let_expired as
+select m.code
+from public.admin_mint_grant_coupon (
+  (select admin_user from let_fixtures), 200000, now() + interval '7 days') as m;
+
+update private.grant_coupons
+set created_at = now() - interval '10 days', expires_at = now() - interval '1 day'
+where code = (select code from let_expired);
+
+select throws_ok (
+  format (
+    $$ select * from public.redeem_grant_coupon (%L, %L, %L) $$,
+    (select rival from let_fixtures), (select rival_user from let_fixtures),
+    (select code from let_expired)
+  ),
+  'P0002'::text,
+  'coupon_expired'::text,
+  'an expired code does not redeem, and says why'
 );
 
 -- Listing --------------------------------------------------------------------

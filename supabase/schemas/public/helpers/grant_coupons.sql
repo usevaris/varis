@@ -14,14 +14,21 @@
 -- and a plpgsql body isn't resolved until it runs. Every column reference is
 -- qualified, as in platform_admin.sql.
 
--- Mints one coupon worth arg_credits and returns it. Platform admins only.
--- The code is generated here, never chosen, and retried on the rare
--- collision with an existing one.
+-- Mints one coupon worth arg_credits that redeems until arg_expires_at, and
+-- returns it. Platform admins only. The code is generated here, never
+-- chosen, and retried on the rare collision with an existing one.
 create or replace function public.admin_mint_grant_coupon (
   arg_user_id uuid,
-  arg_credits integer
+  arg_credits integer,
+  arg_expires_at timestamptz
 )
-returns table (id text, code text, credits integer, created_at timestamptz)
+returns table (
+  id text,
+  code text,
+  credits integer,
+  created_at timestamptz,
+  expires_at timestamptz
+)
 language plpgsql
 volatile
 security definer
@@ -37,9 +44,13 @@ begin
     raise exception 'coupon_credits_out_of_range' using errcode = '22023';
   end if;
 
+  if arg_expires_at is null or arg_expires_at <= now() then
+    raise exception 'coupon_expiry_not_in_future' using errcode = '22023';
+  end if;
+
   loop
-    insert into private.grant_coupons (code, credits, created_by_user_id)
-    values (private.generate_coupon_code(), arg_credits, arg_user_id)
+    insert into private.grant_coupons (code, credits, created_by_user_id, expires_at)
+    values (private.generate_coupon_code(), arg_credits, arg_user_id, arg_expires_at)
     -- By constraint name: the output column code would make (code) ambiguous.
     on conflict on constraint grant_coupons_code_unique do nothing
     returning * into let_coupon;
@@ -48,7 +59,8 @@ begin
   end loop;
 
   return query
-  select let_coupon.id, let_coupon.code, let_coupon.credits, let_coupon.created_at;
+  select let_coupon.id, let_coupon.code, let_coupon.credits, let_coupon.created_at,
+    let_coupon.expires_at;
 end;
 $$;
 
@@ -63,6 +75,7 @@ returns table (
   code text,
   credits integer,
   created_at timestamptz,
+  expires_at timestamptz,
   created_by_email text,
   consumed_at timestamptz,
   consumed_by_email text,
@@ -82,6 +95,7 @@ begin
     c.code,
     c.credits,
     c.created_at,
+    c.expires_at,
     creator.email,
     c.consumed_at,
     consumer.email,
@@ -99,7 +113,8 @@ $$;
 -- credits it added.
 --
 -- A wrong code and a used code raise the same error, so a caller can't
--- learn which codes exist.
+-- learn which codes exist. An expired code says so, because only someone
+-- holding a real code can see it, and they deserve to know why it failed.
 --
 -- Locks the owner first, the same lock private.grant_first_action_credits
 -- takes, so a coupon and a first action racing run one after the other: a
@@ -135,6 +150,10 @@ begin
     raise exception 'coupon_invalid' using errcode = 'P0002';
   end if;
 
+  if let_coupon.expires_at <= now() then
+    raise exception 'coupon_expired' using errcode = 'P0002';
+  end if;
+
   insert into public.transactions (
     owner_id, transaction_type, credits, status, completed_at, grant_reason
   )
@@ -154,11 +173,11 @@ begin
 end;
 $$;
 
-comment on function public.admin_mint_grant_coupon (uuid, integer) is
-  'Mints a grant coupon worth arg_credits. Platform admins only.';
+comment on function public.admin_mint_grant_coupon (uuid, integer, timestamptz) is
+  'Mints a grant coupon worth arg_credits that redeems until arg_expires_at. Platform admins only.';
 
 comment on function public.admin_grant_coupons (uuid, integer) is
   'The newest grant coupons with who minted and redeemed them. Platform admins only.';
 
 comment on function public.redeem_grant_coupon (text, uuid, text) is
-  'Redeems a grant coupon for the owner as one settled grant row. Raises coupon_invalid for a wrong or used code.';
+  'Redeems a grant coupon for the owner as one settled grant row. Raises coupon_invalid for a wrong or used code, coupon_expired for an expired one.';

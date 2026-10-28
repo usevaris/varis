@@ -1,7 +1,8 @@
 -- grant_coupons: credit handed out by hand, as an 8-character code.
 --
--- A platform admin mints a coupon on /admin/f for a dollar amount and shares
--- the code. Whoever redeems it first, from the top-up modal, gets the credits
+-- A platform admin mints a coupon on /admin/f for a dollar amount and an
+-- expiry, and shares the code. Whoever redeems it first, before it expires,
+-- from the top-up modal, gets the credits
 -- as a settled grant row on their owner. Anyone after that gets nothing: the
 -- code is a bearer secret, and a coupon pays once.
 --
@@ -34,6 +35,12 @@ create table private.grant_coupons (
 
   created_by_user_id uuid references public.users (id) on delete set null,
   created_at timestamptz not null default now(),
+
+  -- After this, the coupon no longer redeems. admin_mint_grant_coupon always
+  -- sets it; null only on coupons minted before expiry existed, which never
+  -- expire.
+  expires_at timestamptz
+    constraint grant_coupons_expires_after_created check (expires_at > created_at),
 
   consumed_by_user_id uuid references public.users (id) on delete set null,
   consumed_owner_id text references public.owners (id) on delete restrict,
