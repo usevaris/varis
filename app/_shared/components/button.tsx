@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Children } from "react";
 import type { ButtonHTMLAttributes, MouseEventHandler, ReactNode } from "react";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
@@ -30,6 +31,19 @@ export interface ButtonProps
 }
 
 /**
+ * Wraps bare text in a span. Browser translation replaces text nodes with
+ * `<font>` elements, so React can't insert a sibling such as a pending
+ * Loader before the original node and the page crashes.
+ */
+function wrapTextInSpans(children: ReactNode) {
+  return Children.map(children, (child) =>
+    typeof child === "string" || typeof child === "number"
+      ? <span>{child}</span>
+      : child
+  );
+}
+
+/**
  * Renders a Link when `href` is given (even alongside `onClick`), otherwise
  * a plain button. `onClick` alone renders a button.
  */
@@ -55,7 +69,7 @@ export function Button({
         aria-disabled={disabled}
         className={classes}
       >
-        {children}
+        {wrapTextInSpans(children)}
       </Link>
     );
   }
@@ -68,7 +82,7 @@ export function Button({
       className={classes}
       {...rest}
     >
-      {children}
+      {wrapTextInSpans(children)}
     </button>
   );
 }

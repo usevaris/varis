@@ -170,10 +170,8 @@ export function CreateAgentDialog({ isEmpty }: { isEmpty: boolean }) {
                 onClick={submit}
                 disabled={pending}
               >
-                <div className="flex gap-2 items-center">
-                  {pending && <Loader className="size-4" />}
-                  Go Carte Blanche
-                </div>
+                {pending && <Loader className="size-4" />}
+                Go Carte Blanche
               </Button>
             </div>
           </>
