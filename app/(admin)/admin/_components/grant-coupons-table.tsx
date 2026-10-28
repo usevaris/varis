@@ -17,10 +17,12 @@ const COLUMNS: DataTableColumn<GrantCoupon>[] = [
     key: "code",
     header: "Code",
     width: "1fr",
-    // Only an unused code is worth copying.
+    // Only a code that can still redeem is worth copying.
     render: (row) => (
       <span className="tabular-nums">
-        {row.consumed_at ? row.code : <CopyableText value={row.code} />}
+        {grantCouponStatus(row) === "open"
+          ? <CopyableText value={row.code} />
+          : row.code}
       </span>
     ),
   },
@@ -44,6 +46,21 @@ const COLUMNS: DataTableColumn<GrantCoupon>[] = [
     ),
   },
   {
+    key: "expires",
+    header: "Expires",
+    width: "1.2fr",
+    render: (row) => (
+      <span
+        suppressHydrationWarning
+        className={grantCouponStatus(row) === "expired" ? "text-danger" : "text-fg/70"}
+      >
+        {row.expires_at
+          ? formatDateTime(row.expires_at, { time: false, year: true })
+          : "Never"}
+      </span>
+    ),
+  },
+  {
     key: "redeemed",
     header: "Redeemed",
     width: "1.2fr",
@@ -54,7 +71,11 @@ const COLUMNS: DataTableColumn<GrantCoupon>[] = [
             {formatDateTime(row.consumed_at)}
           </span>
         )
-        : <span className="text-fg/50">Unused</span>,
+        : (
+          <span suppressHydrationWarning className="text-fg/50">
+            {grantCouponStatus(row) === "expired" ? "Expired" : "Unused"}
+          </span>
+        ),
   },
   {
     key: "redeemed_by",
@@ -67,6 +88,16 @@ const COLUMNS: DataTableColumn<GrantCoupon>[] = [
     ),
   },
 ];
+
+/**
+ * Whether a coupon can still redeem. Read in the viewer's browser, so it
+ * may differ from the server's render by a moment around the expiry.
+ */
+function grantCouponStatus(row: GrantCoupon): "open" | "redeemed" | "expired" {
+  if (row.consumed_at) return "redeemed";
+  if (row.expires_at && new Date(row.expires_at) <= new Date()) return "expired";
+  return "open";
+}
 
 export function GrantCouponsTable({ rows }: { rows: GrantCoupon[] }) {
   return (

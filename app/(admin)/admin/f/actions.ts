@@ -12,13 +12,17 @@ export type MintGrantCouponResult =
   | { ok: true; coupon: MintedGrantCoupon }
   | { ok: false; error: string };
 
-/** Mints a coupon for the dollar amount typed, and refreshes the list. */
-export async function mintGrantCouponAction(
-  amountInput: string,
-): Promise<MintGrantCouponResult> {
+/**
+ * Mints a coupon for the dollar amount typed, redeemable until expiresAt, an
+ * ISO timestamp, and refreshes the list.
+ */
+export async function mintGrantCouponAction(input: {
+  amount: string;
+  expiresAt: string;
+}): Promise<MintGrantCouponResult> {
   const { userId } = await requirePlatformAdmin();
   try {
-    const coupon = await mintGrantCoupon(userId, amountInput);
+    const coupon = await mintGrantCoupon(userId, input);
     refresh();
     return { ok: true, coupon };
   } catch (err) {

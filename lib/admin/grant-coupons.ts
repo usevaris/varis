@@ -13,6 +13,8 @@ export interface GrantCoupon {
   code: string;
   credits: number;
   created_at: string;
+  /** Null only on coupons minted before expiry existed. */
+  expires_at: string | null;
   created_by_email: string | null;
   consumed_at: string | null;
   consumed_by_email: string | null;
@@ -22,7 +24,7 @@ export interface GrantCoupon {
 export type MintedGrantCoupon = Pick<
   GrantCoupon,
   "id" | "code" | "credits" | "created_at"
->;
+> & { expires_at: string };
 
 /** Why a coupon amount is not allowed, or null when it is. */
 export function grantCouponAmountError(amountCents: number | null): string | null {
@@ -34,24 +36,40 @@ export function grantCouponAmountError(amountCents: number | null): string | nul
   return null;
 }
 
+/** Why a coupon expiry is not allowed, or null when it is. */
+export function grantCouponExpiryError(
+  expiresAt: Date,
+  now: Date = new Date(),
+): string | null {
+  if (Number.isNaN(expiresAt.getTime())) return "Choose an expiry date.";
+  if (expiresAt <= now) return "Choose an expiry date in the future.";
+  return null;
+}
+
 /**
- * Mints a coupon for a dollar amount the admin typed. Throws a RangeError
- * with a message for the admin when the amount isn't allowed.
+ * Mints a coupon for a dollar amount the admin typed, redeemable until
+ * expiresAt, an ISO timestamp. Throws a RangeError with a message for the
+ * admin when the amount or the expiry isn't allowed.
  */
 export async function mintGrantCoupon(
   userId: string,
-  amountInput: string,
+  input: { amount: string; expiresAt: string },
 ): Promise<MintedGrantCoupon> {
-  const amountCents = parseDollarsToCents(amountInput);
+  const amountCents = parseDollarsToCents(input.amount);
   const amountError = grantCouponAmountError(amountCents);
   if (amountError || amountCents === null) {
     throw new RangeError(amountError ?? "Enter an amount in dollars and cents.");
   }
 
+  const expiresAt = new Date(input.expiresAt);
+  const expiryError = grantCouponExpiryError(expiresAt);
+  if (expiryError) throw new RangeError(expiryError);
+
   const { data, error } = await adminClient()
     .rpc("admin_mint_grant_coupon", {
       arg_user_id: userId,
       arg_credits: centsToCredits(amountCents),
+      arg_expires_at: expiresAt.toISOString(),
     })
     .single<MintedGrantCoupon>();
   if (error) throw error;

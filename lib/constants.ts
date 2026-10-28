@@ -116,6 +116,9 @@ export const TOP_UP_MAX_CENTS = 200_000;
  */
 export const GRANT_COUPON_MAX_CENTS = 10_000;
 
+/** The expiry presets the coupon mint modal offers, in days. */
+export const GRANT_COUPON_EXPIRY_PRESET_DAYS = [7, 14, 30, 90, 180, 365] as const;
+
 /** The amounts offered as one-tap buttons, in cents. */
 export const TOP_UP_PRESET_CENTS = [
   2_500,
