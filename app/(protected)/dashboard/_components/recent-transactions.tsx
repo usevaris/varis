@@ -92,7 +92,9 @@ function RecentRow({ row }: { row: TransactionRow }) {
       </p>
       {/* <TransactionStatusBadge status={row.status} /> */}
       <p
-        className={`w-24 shrink-0 text-right text-sm tabular-nums text-fg`}
+        className={`w-24 shrink-0 text-right text-sm tabular-nums ${
+          row.status === "failed" ? "text-fg/40 line-through" : "text-fg"
+        }`}
       >
         {formatSignedCredits(row.credits)}
       </p>

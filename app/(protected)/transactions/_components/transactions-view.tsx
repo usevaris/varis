@@ -73,8 +73,13 @@ const columns: DataTableColumn<TransactionRow>[] = [
     align: "right",
     render: (row) => (
       // Signed and coloured, so money in and money out are distinguishable
-      // before the number is read.
-      <p className={`text-sm tabular-nums text-fg`}>
+      // before the number is read. A failed row never moved the balance, so
+      // its amount is struck through rather than read as a charge.
+      <p
+        className={`text-sm tabular-nums ${
+          row.status === "failed" ? "text-fg/40 line-through" : "text-fg"
+        }`}
+      >
         {formatSignedCredits(row.credits)}
       </p>
     ),

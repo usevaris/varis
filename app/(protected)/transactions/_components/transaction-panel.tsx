@@ -104,7 +104,11 @@ function TransactionDetails({
         </MetadataItem>
         <MetadataItem label="Amount">
           <span
-            className={row.credits > 0 ? "text-success" : undefined}
+            className={row.status === "failed"
+              ? "text-fg/40 line-through"
+              : row.credits > 0
+              ? "text-fg"
+              : undefined}
           >
             {formatSignedCredits(row.credits)}
           </span>
