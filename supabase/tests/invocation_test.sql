@@ -9,7 +9,7 @@
 
 begin;
 
-select plan (23);
+select plan (39);
 
 -- Structure ------------------------------------------------------------------
 
@@ -29,8 +29,21 @@ select index_is_unique (
 
 select has_function (
   'public', 'begin_invocation',
-  array['text', 'text', 'text', 'text'],
+  array['text', 'text', 'text', 'text', 'text'],
   'begin_invocation exists'
+);
+
+select has_function (
+  'public', 'find_invocation_by_key',
+  array['text', 'text'],
+  'find_invocation_by_key exists'
+);
+
+select ok (
+  not has_function_privilege (
+    'service_role', 'public.hold_invocation_credits(text)', 'execute'
+  ),
+  'the gateway cannot hold credits outside begin_invocation'
 );
 
 select has_function (
@@ -57,7 +70,8 @@ select has_function (
 insert into auth.users (id, email)
 values
   ('00000000-0000-0000-0000-000000000001', 'consumer@test.usevaris.com'),
-  ('00000000-0000-0000-0000-000000000002', 'provider@test.usevaris.com');
+  ('00000000-0000-0000-0000-000000000002', 'provider@test.usevaris.com'),
+  ('00000000-0000-0000-0000-000000000003', 'broke@test.usevaris.com');
 
 create temporary table let_fixtures as
 select
@@ -66,10 +80,21 @@ select
     where m.user_id = '00000000-0000-0000-0000-000000000001') as consumer_owner_id,
   (select id from public.owners o
     join public.members m on m.owner_id = o.id
-    where m.user_id = '00000000-0000-0000-0000-000000000002') as provider_owner_id;
+    where m.user_id = '00000000-0000-0000-0000-000000000002') as provider_owner_id,
+  (select id from public.owners o
+    join public.members m on m.owner_id = o.id
+    where m.user_id = '00000000-0000-0000-0000-000000000003') as broke_owner_id;
+
+-- begin_invocation holds the credits, so the consumer needs a balance. The
+-- broke owner has none.
+select * from public.credit_topup (
+  (select consumer_owner_id from let_fixtures), 100000, 'pi_test_invocation'
+);
 
 insert into public.agents (id, owner_id, name)
-select 'var_agnt_testagent00001', consumer_owner_id, 'Test agent' from let_fixtures;
+select 'var_agnt_testagent00001', consumer_owner_id, 'Test agent' from let_fixtures
+union all
+select 'var_agnt_brokeagent0001', broke_owner_id, 'Broke agent' from let_fixtures;
 
 insert into public.services (
   id, owner_id, created_by_user_id, name, slug, status, service_type,
@@ -89,11 +114,25 @@ select
   '{"type":"object"}'::jsonb
 from let_fixtures;
 
+insert into public.services (
+  id, owner_id, created_by_user_id, name, slug, status, service_type,
+  price_credits, endpoint_url, input_schema, output_schema
+)
+select
+  s.id, provider_owner_id, '00000000-0000-0000-0000-000000000002',
+  s.name, s.slug, 'published', 'tool', s.price_credits,
+  'https://example.test/invoke', '{"type":"object"}'::jsonb, '{"type":"object"}'::jsonb
+from let_fixtures,
+  (values
+    ('var_serv_otherservice01', 'Other service', 'other-service', 250),
+    ('var_serv_freeservice001', 'Free service', 'free-service', 0)
+  ) as s (id, name, slug, price_credits);
+
 -- begin_invocation -----------------------------------------------------------
 
 select is (
   (select status from public.begin_invocation (
-    'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-1', 'req-1'
+    'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-1', 'req-1', 'hash-a'
   )),
   'processing',
   'a new invocation starts in processing'
@@ -114,9 +153,11 @@ select is (
 -- Replay detection: the caller compares the returned request_id against the
 -- one it passed. Different means replay, and the gateway returns the recorded
 -- outcome instead of calling the provider again.
+-- The second call also proves the conflict clause matches the partial
+-- unique index: without its where, this raises 42P10 instead.
 select is (
   (select request_id from public.begin_invocation (
-    'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-1', 'req-2'
+    'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-1', 'req-2', 'hash-a'
   )),
   'req-1',
   'a replay returns the original row, not the new request id'
@@ -128,18 +169,102 @@ select is (
   'a replay does not create a second row'
 );
 
+-- The hold is part of beginning: one hold for the new row, none for the
+-- replay.
+select is (
+  (select row (count (*), min (status), min (credits))::text
+    from public.transactions
+    where invocation_id = (select id from public.invocations where request_id = 'req-1')),
+  row (1, 'hold'::text, -262)::text,
+  'a new paid invocation holds its price plus the fee, once'
+);
+
+-- Same key, different input or service: the agent's bug, never a replay.
+
+select throws_ok (
+  $test$ select public.begin_invocation ('var_agnt_testagent00001', 'var_serv_testservice001', 'idem-1', 'req-3', 'hash-b') $test$,
+  '23505'::text,
+  'idempotency_key_reuse'::text,
+  'the same key with a different input is rejected'
+);
+
+select throws_ok (
+  $test$ select public.begin_invocation ('var_agnt_testagent00001', 'var_serv_otherservice01', 'idem-1', 'req-3', 'hash-a') $test$,
+  '23505'::text,
+  'idempotency_key_reuse'::text,
+  'the same key with a different service is rejected'
+);
+
+-- A row from before the fingerprint has no hash and matches any input.
+select public.begin_invocation (
+  'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-legacy', 'req-legacy', null
+);
+
+select is (
+  (select request_id from public.begin_invocation (
+    'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-legacy', 'req-legacy-2', 'hash-c'
+  )),
+  'req-legacy',
+  'a row without a stored hash replays for any input'
+);
+
+-- A failed hold leaves nothing behind, so a retry after a top-up starts
+-- clean.
+
+select throws_ok (
+  $test$ select public.begin_invocation ('var_agnt_brokeagent0001', 'var_serv_testservice001', 'idem-broke', 'req-broke', 'hash-a') $test$,
+  '22023'::text,
+  'insufficient_funds'::text,
+  'an unfunded call raises insufficient_funds'
+);
+
+select is (
+  (select count (*)::integer from public.invocations where agent_id = 'var_agnt_brokeagent0001'),
+  0,
+  'and the invocation row is rolled back with the hold'
+);
+
+select is (
+  (select status from public.begin_invocation (
+    'var_agnt_brokeagent0001', 'var_serv_freeservice001', 'idem-broke-free', 'req-broke-free', 'hash-a'
+  )),
+  'processing',
+  'a free service needs no balance'
+);
+
+select is (
+  (select count (*)::integer from public.transactions
+    where invocation_id = (select id from public.invocations where request_id = 'req-broke-free')),
+  0,
+  'and writes no transaction row'
+);
+
+-- find_invocation_by_key -----------------------------------------------------
+
+select is (
+  (select request_id from public.find_invocation_by_key ('var_agnt_testagent00001', 'idem-1')),
+  'req-1',
+  'find_invocation_by_key returns the row for a live key'
+);
+
+select is (
+  (select count (*)::integer from public.find_invocation_by_key ('var_agnt_testagent00001', 'idem-none')),
+  0,
+  'and no row for an unused key'
+);
+
 -- The provider is never called for a malformed or unauthorised request, so
 -- these raise before any row exists.
 
 select throws_ok (
-  $test$ select public.begin_invocation ('var_agnt_nosuchagent001', 'var_serv_testservice001', 'idem-x', 'req-x') $test$,
+  $test$ select public.begin_invocation ('var_agnt_nosuchagent001', 'var_serv_testservice001', 'idem-x', 'req-x', null) $test$,
   'P0002'::text,
   null::text,
   'an unknown agent is rejected'
 );
 
 select throws_ok (
-  $test$ select public.begin_invocation ('var_agnt_testagent00001', 'var_serv_nosuchsvc0001', 'idem-x', 'req-x') $test$,
+  $test$ select public.begin_invocation ('var_agnt_testagent00001', 'var_serv_nosuchsvc0001', 'idem-x', 'req-x', null) $test$,
   'P0002'::text,
   null::text,
   'an unknown service is rejected'
@@ -213,6 +338,46 @@ select throws_ok (
   'a failed row without a failure reason violates the pairing check'
 );
 
+-- Key release ----------------------------------------------------------------
+--
+-- A key is reserved for 48 hours after its invocation finishes. req-1
+-- finished above; move that back past the window. req-legacy fails with the
+-- reason the gateway records for its own faults.
+
+select public.complete_invocation (
+  (select id from public.invocations where request_id = 'req-legacy'), 'failed', 'gateway_error'
+);
+
+select is (
+  (select failure_reason from public.invocations where request_id = 'req-legacy'),
+  'gateway_error',
+  'gateway_error is a recorded failure reason'
+);
+
+update public.invocations
+set completed_at = now() - interval '49 hours'
+where request_id = 'req-1';
+
+select is (
+  (select count (*)::integer from public.find_invocation_by_key ('var_agnt_testagent00001', 'idem-1')),
+  0,
+  'a key 48 hours past its invocation counts as released'
+);
+
+select is (
+  (select request_id from public.begin_invocation (
+    'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-1', 'req-reused', 'hash-b'
+  )),
+  'req-reused',
+  'a released key starts a new invocation, whatever its input'
+);
+
+select is (
+  (select idempotency_key from public.invocations where request_id = 'req-1'),
+  null::text,
+  'and the old row gives up the key'
+);
+
 -- expire_stale_invocations ---------------------------------------------------
 --
 -- A crash between begin_invocation and complete_invocation leaves a row in
@@ -220,7 +385,7 @@ select throws_ok (
 -- pinned against a real balance.
 
 select public.begin_invocation (
-  'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-stale', 'req-stale'
+  'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-stale', 'req-stale', 'hash-a'
 );
 
 update public.invocations

@@ -17,8 +17,16 @@ create table public.invocations (
 
   -- Varis-generated, one per accepted call. Returned to the agent and logged.
   request_id text not null,
-  -- Client-supplied, scoped to the agent.
-  idempotency_key text not null,
+  -- Client-supplied, scoped to the agent. Null once released: a key is
+  -- reserved while its invocation runs and for 48 hours after it finishes,
+  -- then begin_invocation frees it for a new call.
+  idempotency_key text,
+
+  -- HMAC-SHA256 of the canonical JSON input, keyed from INVOCATION_DATA_KEY
+  -- (see lib/crypto/input-hash.ts). A same-key retry with a different input is a
+  -- conflict, not a replay. Null on rows from before the fingerprint, which
+  -- match any input.
+  input_hash text,
 
   -- Price snapshot at accept time. Not money movement, just what was quoted.
   -- Weekend 5 reads this instead of re-reading services.price_credits, which
@@ -40,7 +48,9 @@ create table public.invocations (
 
   constraint invocations_failure_reason_check check (
     failure_reason is null
-    or failure_reason in ('provider_error', 'timeout', 'schema_violation')
+    or failure_reason in (
+      'provider_error', 'timeout', 'schema_violation', 'gateway_error'
+    )
   ),
 
   -- A failure always states why. A success never does.
@@ -58,9 +68,17 @@ create table public.invocations (
   constraint invocations_price_credits_check check (price_credits >= 0)
 );
 
--- The idempotency contract. Second write with the same key loses.
+-- The idempotency contract. Second write with the same key loses. Partial,
+-- so released keys (null) never collide. Any `on conflict` against it must
+-- repeat the `where`, or Postgres can't match the index.
 create unique index invocations_agent_idempotency_key_idx
-  on public.invocations (agent_id, idempotency_key);
+  on public.invocations (agent_id, idempotency_key)
+  where idempotency_key is not null;
+
+-- Finds keys due for release, 48 hours after their invocation finishes.
+create index invocations_key_release_idx
+  on public.invocations (completed_at)
+  where idempotency_key is not null;
 
 create unique index invocations_request_id_idx
   on public.invocations (request_id);

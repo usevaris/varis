@@ -123,10 +123,8 @@ select pg_temp.available (consumer) as credits from let_fixtures;
 
 create temporary table let_paid as
 select id from public.begin_invocation (
-  'var_agnt_feetestagent01', 'var_serv_feetestpaid001', 'idem-fee-paid', 'req-fee-paid'
+  'var_agnt_feetestagent01', 'var_serv_feetestpaid001', 'idem-fee-paid', 'req-fee-paid', null
 );
-
-select public.hold_invocation_credits ((select id from let_paid));
 
 select is (
   (select row (c.credits, c.gross_credits, c.fee_credits, c.status)::text
@@ -174,29 +172,23 @@ select is (
   'a per-call limit of exactly the price, without the fee, rejects the call'
 );
 
-create temporary table let_limited as
-select id from public.begin_invocation (
-  'var_agnt_feetestlimit01', 'var_serv_feetestpaid001', 'idem-fee-limit', 'req-fee-limit'
-);
-
 select throws_ok (
-  format ('select public.hold_invocation_credits (%L)', (select id from let_limited)),
+  $test$ select public.begin_invocation ('var_agnt_feetestlimit01', 'var_serv_feetestpaid001', 'idem-fee-limit', 'req-fee-limit', null) $test$,
   '22023'::text,
   'per_call_limit_exceeded'::text,
-  'and the hold rejects it under lock'
+  'and the hold inside begin_invocation rejects it under lock'
 );
 
 -- A failed call --------------------------------------------------------------
 
-create temporary table let_failed as
-select id from public.begin_invocation (
-  'var_agnt_feetestagent01', 'var_serv_feetestpaid001', 'idem-fee-failed', 'req-fee-failed'
-);
-
 create temporary table let_before_failed as
 select pg_temp.available (consumer) as credits from let_fixtures;
 
-select public.hold_invocation_credits ((select id from let_failed));
+create temporary table let_failed as
+select id from public.begin_invocation (
+  'var_agnt_feetestagent01', 'var_serv_feetestpaid001', 'idem-fee-failed', 'req-fee-failed', null
+);
+
 select public.fail_invocation_credits ((select id from let_failed));
 
 select is (
@@ -243,14 +235,14 @@ select is (
 -- A free call ----------------------------------------------------------------
 
 create temporary table let_free as
-select id from public.begin_invocation (
-  'var_agnt_feetestagent01', 'var_serv_feetestfree001', 'idem-fee-free', 'req-fee-free'
+select id, status from public.begin_invocation (
+  'var_agnt_feetestagent01', 'var_serv_feetestfree001', 'idem-fee-free', 'req-fee-free', null
 );
 
 select is (
-  public.hold_invocation_credits ((select id from let_free)),
-  null::text,
-  'a free call holds nothing'
+  (select status from let_free),
+  'processing',
+  'a free call begins without a hold'
 );
 
 select is (

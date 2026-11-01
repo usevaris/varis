@@ -63,11 +63,9 @@ create temporary table let_calls as
 select
   key,
   (select id from public.begin_invocation (
-    'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-' || key, 'req-' || key
+    'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-' || key, 'req-' || key, null
   )) as invocation_id
 from unnest (array['stale', 'fresh', 'settled']) as key;
-
-select public.hold_invocation_credits (invocation_id) from let_calls;
 select public.settle_invocation (invocation_id) from let_calls where key = 'settled';
 
 update public.invocations

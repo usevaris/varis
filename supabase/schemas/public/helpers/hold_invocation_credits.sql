@@ -7,9 +7,11 @@
 -- the charge, the fee, and the provider's earning are fixed the moment the
 -- credits are committed, whatever happens to the rate afterwards.
 --
--- Called after begin_invocation and before the provider is touched. A free
--- service writes no row and returns null: nothing was committed, so there is
--- nothing for the ledger to explain.
+-- Called only by begin_invocation, in the same transaction as the insert, so
+-- a raise here rolls the new invocation back with it. A free service writes
+-- no row and returns null: nothing was committed, so there is nothing for the
+-- ledger to explain. service_role has no execute right: the gateway can't
+-- hold a second time.
 --
 -- THE AUTHORITATIVE CHECK. check_invocation_allowed already rejected the
 -- common case without writing a row, but it holds no lock, so two concurrent
@@ -96,8 +98,7 @@ begin
 end;
 $$;
 
-revoke all on function public.hold_invocation_credits (text) from public, anon, authenticated;
-grant execute on function public.hold_invocation_credits (text) to service_role;
+revoke all on function public.hold_invocation_credits (text) from public, anon, authenticated, service_role;
 
 comment on function public.hold_invocation_credits is
   'Reserves price plus buyer fee under lock. Null for a free service. Raises insufficient_funds with the shortfall in DETAIL.';

@@ -1,21 +1,55 @@
 -- supabase/schemas/invocations_functions.sql
 --
--- Lifecycle for public.invocations. The gateway calls begin_invocation before
--- it touches the provider, and complete_invocation after. Nothing else writes
--- to the table.
+-- Lifecycle for public.invocations. The gateway calls find_invocation_by_key
+-- first, begin_invocation before it touches the provider, and
+-- complete_invocation after. Nothing else writes to the table.
 
--- Accepts a call, or returns the row a previous call with the same
--- idempotency key already created.
+-- The row a previous call with this idempotency key created, or no row.
+--
+-- The gateway calls this first, before it validates input, checks the
+-- service, or checks funds, so an agent at its limit can still collect a call
+-- it already paid for. A key is reserved while its invocation runs and for 48
+-- hours after it finishes; a row past that counts as released and isn't
+-- returned, so the key starts a new call.
+--
+-- setof rather than a single row, so "no row" reaches the gateway as an empty
+-- result instead of a row of nulls.
+create or replace function public.find_invocation_by_key (
+  arg_agent_id text,
+  arg_idempotency_key text
+) returns setof public.invocations
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select *
+  from public.invocations
+  where agent_id = arg_agent_id
+    and idempotency_key = arg_idempotency_key
+    and (completed_at is null or completed_at >= now() - interval '48 hours');
+$$;
+
+-- Accepts a call and holds its credits, or returns the row a previous call
+-- with the same idempotency key already created.
 --
 -- Replay detection: compare the returned request_id to arg_request_id. If they
 -- differ, this is a replay and the caller must return the recorded outcome
 -- instead of invoking the provider. There is no separate boolean, because the
 -- request_id already carries the answer.
+--
+-- THE HOLD IS PART OF BEGINNING. A new row and its hold commit together: if
+-- hold_invocation_credits raises (insufficient_funds, a spend limit), the
+-- insert rolls back with it. No row is left for a same-key retry to find, so
+-- the retry after a top-up starts clean, and a consumer's funding problem
+-- never appears in the provider's log. A free service holds nothing and is
+-- never blocked. A replayed row is never held again.
 create or replace function public.begin_invocation (
   arg_agent_id text,
   arg_service_id text,
   arg_idempotency_key text,
-  arg_request_id text
+  arg_request_id text,
+  arg_input_hash text
 ) returns public.invocations
 language plpgsql
 security definer
@@ -54,6 +88,15 @@ begin
     raise exception 'service_not_invocable' using errcode = 'P0001';
   end if;
 
+  -- Release the key if its invocation finished more than 48 hours ago, so
+  -- the insert below can take it. find_invocation_by_key already treats such
+  -- a row as released; this makes the index agree.
+  update public.invocations
+  set idempotency_key = null
+  where agent_id = arg_agent_id
+    and idempotency_key = arg_idempotency_key
+    and completed_at < now() - interval '48 hours';
+
   insert into public.invocations (
     agent_owner_id,
     agent_id,
@@ -61,6 +104,7 @@ begin
     provider_owner_id,
     request_id,
     idempotency_key,
+    input_hash,
     price_credits
   )
   values (
@@ -70,9 +114,13 @@ begin
     let_service.owner_id,
     arg_request_id,
     arg_idempotency_key,
+    arg_input_hash,
     let_service.price_credits
   )
-  on conflict (agent_id, idempotency_key) do nothing
+  -- The where repeats the partial index's predicate. Without it Postgres
+  -- can't match the index and raises 42P10 on every insert.
+  on conflict (agent_id, idempotency_key) where idempotency_key is not null
+  do nothing
   returning * into let_invocation;
 
   -- Lost the race, or a genuine replay. Same handling either way.
@@ -82,12 +130,20 @@ begin
     where agent_id = arg_agent_id
       and idempotency_key = arg_idempotency_key;
 
-    -- Same key, different service. The agent has a bug, and silently
-    -- returning the other service's result would hide it.
-    if let_invocation.service_id <> arg_service_id then
+    -- Same key, different service or input. The agent has a bug, and
+    -- returning another call's outcome would hide it. A row without a hash
+    -- predates the fingerprint and matches any input.
+    if let_invocation.service_id <> arg_service_id
+      or (let_invocation.input_hash is not null
+        and let_invocation.input_hash is distinct from arg_input_hash)
+    then
       raise exception 'idempotency_key_reuse' using errcode = '23505';
     end if;
+
+    return let_invocation;
   end if;
+
+  perform public.hold_invocation_credits (let_invocation.id);
 
   return let_invocation;
 end;
@@ -205,10 +261,12 @@ begin
 end;
 $$;
 
-revoke all on function public.begin_invocation (text, text, text, text) from public, anon, authenticated;
+revoke all on function public.find_invocation_by_key (text, text) from public, anon, authenticated;
+revoke all on function public.begin_invocation (text, text, text, text, text) from public, anon, authenticated;
 revoke all on function public.complete_invocation (text, text, text, integer, timestamptz, timestamptz) from public, anon, authenticated;
 revoke all on function public.expire_stale_invocations (interval) from public, anon, authenticated;
 
-grant execute on function public.begin_invocation (text, text, text, text) to service_role;
+grant execute on function public.find_invocation_by_key (text, text) to service_role;
+grant execute on function public.begin_invocation (text, text, text, text, text) to service_role;
 grant execute on function public.complete_invocation (text, text, text, integer, timestamptz, timestamptz) to service_role;
 grant execute on function public.expire_stale_invocations (interval) to service_role;

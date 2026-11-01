@@ -369,7 +369,8 @@ returns table (
   processing bigint,
   provider_error bigint,
   timeout bigint,
-  schema_violation bigint
+  schema_violation bigint,
+  gateway_error bigint
 )
 language plpgsql
 stable
@@ -402,7 +403,8 @@ begin
     count(c.bucket) filter (where c.call_status = 'processing'),
     count(c.bucket) filter (where c.call_failure = 'provider_error'),
     count(c.bucket) filter (where c.call_failure = 'timeout'),
-    count(c.bucket) filter (where c.call_failure = 'schema_violation')
+    count(c.bucket) filter (where c.call_failure = 'schema_violation'),
+    count(c.bucket) filter (where c.call_failure = 'gateway_error')
   from buckets as b
   left join calls as c on c.bucket = b.bucket
   group by b.bucket
