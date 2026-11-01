@@ -22,7 +22,7 @@
 // prompt the user to reconnect. No CORS: clients call this from a server or a
 // native app, never from a browser page.
 
-import { createHash } from "node:crypto";
+import { hashSecret } from "@/lib/crypto/secret-hash";
 import { newRequestId } from "@/lib/api/response";
 import { adminClient } from "@/lib/supabase/admin";
 import { reportError } from "@/lib/error-reporting";
@@ -50,11 +50,6 @@ const DESCRIPTIONS: Record<Exclude<Issue["outcome"], "issued">, string> = {
     "The code or refresh token is invalid, expired, revoked, or was issued to another client. Connect again.",
   invalid_target: "resource does not match the one this grant was issued for.",
 };
-
-/** Must match private.hash_secret: SHA-256 hex of the full token. */
-function hashSecret(secret: string): string {
-  return createHash("sha256").update(secret).digest("hex");
-}
 
 export async function POST(request: Request) {
   const requestId = newRequestId();

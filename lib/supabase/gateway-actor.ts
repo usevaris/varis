@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import { hashSecret } from "@/lib/crypto/secret-hash";
 import { after } from "next/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { reportError } from "@/lib/error-reporting";
@@ -204,11 +204,6 @@ function fail(
   message: string,
 ): ApiActorFailure {
   return { ok: false, status, code, message };
-}
-
-/** Must match private.hash_secret: SHA-256 hex of the full token. */
-function hashSecret(secret: string): string {
-  return createHash("sha256").update(secret).digest("hex");
 }
 
 function readBearerToken(headers: Headers): string | null {
