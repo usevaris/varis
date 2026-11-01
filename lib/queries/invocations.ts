@@ -6,7 +6,17 @@ import { browserClient } from "@/lib/supabase/client";
 
 export type InvocationStatus = "processing" | "success" | "failed";
 
-export type FailureReason = "provider_error" | "timeout" | "schema_violation";
+export type FailureReason =
+  | "provider_error"
+  | "timeout"
+  | "schema_violation"
+  | "gateway_error";
+
+/**
+ * The reasons a provider is answerable for. gateway_error is Varis failing
+ * before the provider was called, so provider metrics leave it out.
+ */
+export type ProviderFailureReason = Exclude<FailureReason, "gateway_error">;
 
 export const REQUESTS_PAGE_SIZE = 25;
 

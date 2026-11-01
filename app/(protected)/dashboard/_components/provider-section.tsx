@@ -9,7 +9,7 @@ import {
   failureBreakdownQuery,
   providerActivityQuery,
 } from "@/lib/queries/dashboard";
-import type { FailureReason } from "@/lib/queries/invocations";
+import type { ProviderFailureReason } from "@/lib/queries/invocations";
 import { Skeleton } from "@/app/_shared/components/skeleton";
 import { Section, SectionError, StatCard, StatCardSkeleton } from "./stat-card";
 import { useOpenEarningsPanel } from "./payouts-status";
@@ -20,7 +20,7 @@ import { useOpenEarningsPanel } from "./payouts-status";
 // paid by the monthly transfer, not withdrawable on demand, and a number that
 // looks withdrawable when it is not is the kind of thing people plan around.
 
-const FAILURE_LABELS: Record<FailureReason, string> = {
+const FAILURE_LABELS: Record<ProviderFailureReason, string> = {
   provider_error: "Provider error",
   timeout: "Timeout",
   schema_violation: "Schema violation",
@@ -28,7 +28,7 @@ const FAILURE_LABELS: Record<FailureReason, string> = {
 
 // Each reason is a different fix, which is the whole reason this breakdown
 // exists rather than one failure count.
-const FAILURE_HINTS: Record<FailureReason, string> = {
+const FAILURE_HINTS: Record<ProviderFailureReason, string> = {
   provider_error: "Your endpoint errored. Check your logs to learn more.",
   timeout: "APIs didn't answer in time. Optimise for quicker response.",
   schema_violation: "Response did not match the output schema you promised.",

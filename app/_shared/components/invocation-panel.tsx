@@ -29,6 +29,7 @@ const FAILURE_LABELS: Record<FailureReason, string> = {
   provider_error: "Provider error",
   timeout: "Timeout",
   schema_violation: "Schema violation",
+  gateway_error: "Varis error",
 };
 
 function SectionHeading({ children }: { children: ReactNode }) {

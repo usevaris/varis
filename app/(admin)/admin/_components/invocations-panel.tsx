@@ -48,6 +48,7 @@ export async function InvocationsPanel({
           "Provider error",
           "Timeout",
           "Schema",
+          "Gateway",
         ]}
         rows={rows.map((row) => ({
           key: row.day,
@@ -61,6 +62,7 @@ export async function InvocationsPanel({
             row.provider_error,
             row.timeout,
             row.schema_violation,
+            row.gateway_error,
           ],
         }))}
       />

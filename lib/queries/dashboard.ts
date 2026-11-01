@@ -6,7 +6,7 @@ import {
   resolveRoles,
   successRate,
 } from "@/lib/dashboard/metrics";
-import type { FailureReason } from "@/lib/queries/invocations";
+import type { ProviderFailureReason } from "@/lib/queries/invocations";
 import {
   fetchWorkspace,
   workspaceQuery,
@@ -183,9 +183,9 @@ export interface ActivitySummary {
   successRate: number | null;
 }
 
-export type FailureBreakdown = Record<FailureReason, number>;
+export type FailureBreakdown = Record<ProviderFailureReason, number>;
 
-export const FAILURE_REASONS: FailureReason[] = [
+export const FAILURE_REASONS: ProviderFailureReason[] = [
   "provider_error",
   "timeout",
   "schema_violation",
@@ -202,11 +202,16 @@ async function fetchActivity(
   const since = activityWindowStart();
 
   function scoped(status?: string) {
-    const query = supabase
+    let query = supabase
       .from("invocations")
       .select("id", { count: "exact", head: true })
       .eq(side, ownerId)
       .gte("created_at", since);
+    // A gateway_error never reached the provider, so it isn't one of their
+    // calls. The consumer's call still failed, so their side counts it.
+    if (side === "provider_owner_id") {
+      query = query.or("failure_reason.is.null,failure_reason.neq.gateway_error");
+    }
     return status ? query.eq("status", status) : query;
   }
 
