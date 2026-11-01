@@ -28,6 +28,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { formatFullName } from "@/lib/format";
 import { COMMUNITY_URL, DOCS_PATH, FEEDBACK_URL, X_URL } from "@/lib/constants";
+import { Tooltip } from "@/app/_shared/components/tooltip";
 
 const RENAME_DEBOUNCE_MS = 500;
 
@@ -271,24 +272,6 @@ function SidebarFooter({
         ))}
       </div>
     </div>
-  );
-}
-
-/**
- * A label above a footer button, shown on hover and keyboard focus. For
- * sighted users only; each button's aria-label speaks for it. `start` lines
- * it up with the button's left edge, for the button at the sidebar's edge.
- */
-function Tooltip(
-  { label, align = "center" }: { label: string; align?: "center" | "start" },
-) {
-  return (
-    <span
-      aria-hidden
-      className={`pointer-events-none absolute bottom-full mb-2 whitespace-nowrap bg-fg px-2 py-1 text-xs font-medium text-bg opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 ${align === "start" ? "left-0" : "left-1/2 -translate-x-1/2"}`}
-    >
-      {label}
-    </span>
   );
 }
 
