@@ -41,8 +41,11 @@ const INVOKE_DESCRIPTION =
   "input_schema from search_services first; input must match that " +
   "input_schema exactly, or the invocation is rejected without being charged. " +
   "Each invocation is charged the service's price_usd from search_services. If an invocation fails because of a " +
-  "network error or a timeout, retry with the same idempotency_key: Varis " +
-  "then charges once and never runs the invocation twice. Use a new " +
+  "network error, retry with the same idempotency_key: Varis then charges " +
+  "once and never runs the invocation twice. If an invocation times out, the " +
+  "service may still have finished. A retry with the same idempotency_key " +
+  "won't run it again or charge twice, but can't return its output yet. A new " +
+  "idempotency_key runs the service again and charges again. Use a new " +
   "idempotency_key for every new invocation. A retry of an invocation that already " +
   "succeeded confirms it, but cannot return the output again. If the balance " +
   "is too low, the error includes funding_url: show that link to the user " +
