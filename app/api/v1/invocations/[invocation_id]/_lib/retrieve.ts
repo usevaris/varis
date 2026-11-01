@@ -10,8 +10,8 @@ import { requireAgent } from "@/lib/supabase/gateway-actor";
 import {
   agentAuthFailure,
   invokeResultToResponse,
-} from "@/app/api/v1/invoke/_lib/errors";
-import { lookupInvocation } from "@/app/api/v1/invoke/_lib/lookup";
+} from "@/app/api/v1/invocations/_lib/errors";
+import { lookupInvocation } from "@/app/api/v1/invocations/_lib/lookup";
 
 export async function GET(
   request: Request,

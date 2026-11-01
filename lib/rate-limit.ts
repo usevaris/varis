@@ -16,7 +16,7 @@
 //
 // WHO IS COUNTED: the subject
 //   limit          subject            where
-//   invoke         agent ID           app/api/v1/invoke/_lib/invoke.ts
+//   invoke         agent ID           app/api/v1/invocations/_lib/create.ts
 //                                     app/api/v1/invocations/[invocation_id]/_lib/retrieve.ts
 //   mcp            agent ID           app/api/v1/mcp/_lib/auth.ts
 //   deviceCode     ip:<hmac of IP>    app/api/v1/cli/device/_lib/code.ts

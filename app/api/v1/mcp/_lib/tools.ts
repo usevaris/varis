@@ -13,9 +13,9 @@ import { newRequestId } from "@/lib/api/response";
 import {
   type InvokeServiceResult,
   OUTPUT_NOT_KEPT_MESSAGE,
-} from "@/app/api/v1/invoke/_lib/errors";
-import { invokeService } from "@/app/api/v1/invoke/_lib/invoke-service";
-import { lookupInvocation } from "@/app/api/v1/invoke/_lib/lookup";
+} from "@/app/api/v1/invocations/_lib/errors";
+import { invokeService } from "@/app/api/v1/invocations/_lib/invoke-service";
+import { lookupInvocation } from "@/app/api/v1/invocations/_lib/lookup";
 import { searchServices } from "@/app/api/v1/services/_lib/search";
 import { agentFrom } from "./auth";
 

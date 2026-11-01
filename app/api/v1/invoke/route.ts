@@ -1,1 +1,1 @@
-export { POST } from "./_lib/invoke";
+export { POST } from "@/app/api/v1/invocations/_lib/create";

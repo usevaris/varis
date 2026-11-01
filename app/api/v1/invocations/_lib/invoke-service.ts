@@ -1,4 +1,4 @@
-// app/api/v1/invoke/_lib/invoke-service.ts
+// app/api/v1/invocations/_lib/invoke-service.ts
 //
 // The execution gateway. One agent call becomes at most one invocations row,
 // at most one provider request, and at most two transaction rows.

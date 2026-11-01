@@ -1,4 +1,4 @@
-// app/api/v1/invoke/_lib/invoke.ts
+// app/api/v1/invocations/_lib/create.ts
 //
 // POST /v1/invoke: the execution gateway over HTTP. This file only reads the
 // request and writes the response. Everything between, from input validation
