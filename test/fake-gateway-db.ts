@@ -6,8 +6,8 @@
 //   }));
 //
 // It mirrors only what the callers depend on: credential lookup, the service
-// row, and the ledger's find, allowed, begin (with its hold), settle, fail,
-// complete cycle.
+// row, and the ledger's find, allowed, begin (with its hold), finish cycle,
+// with stored outputs.
 // Whether the SQL is correct is the pgTAP suite's job.
 //
 // app/api/v1/invoke/route.test.ts keeps its own, fuller copy.
@@ -21,6 +21,11 @@ export const db = {
   agents: [] as Row[],
   services: [] as Row[],
   invocations: [] as Row[],
+  /** invocation_id -> stored output, as finish_invocation writes it. */
+  outputs: {} as Record<
+    string,
+    { ciphertext: string; key_version: number; read_at: number | null; expires_at: number }
+  >,
   /** owner_id -> available credits. */
   balances: {} as Record<string, number>,
   /** Owners that have had their first-action grant. */
@@ -57,6 +62,8 @@ export const chargeCredits = (priceCredits: number) =>
 export const FIRST_ACTION_GRANT_CREDITS = 20_000;
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+const HOUR = 3_600_000;
 
 export function resetDb() {
   db.credentials = [
@@ -128,6 +135,7 @@ export function resetDb() {
     },
   }];
   db.invocations = [];
+  db.outputs = {};
   db.balances = { [CONSUMER]: 10_000 };
   // A funded consumer has had its grant: tests of the first paid call clear
   // this.
@@ -232,26 +240,53 @@ const RPC: Record<string, (args: Row) => ReturnType<typeof rpcResult>> = {
       price_credits: priceCredits,
       status: "processing",
       failure_reason: null,
+      provider_accepted_at: null,
+      output_stored: false,
+      completed_at: null,
     };
     db.invocations.push(row);
     return rpcResult({ ...row });
   },
 
-  settle_invocation: () => rpcResult([]),
-
-  fail_invocation_credits(args) {
+  // Settles or releases, finishes the row, and stores the output, once.
+  finish_invocation(args) {
     const invocation = findInvocation(args.arg_invocation_id)!;
-    db.balances[invocation.owner_id as string] += chargeCredits(
-      invocation.price_credits as number,
-    );
-    return rpcResult(null);
-  },
-
-  complete_invocation(args) {
-    const invocation = findInvocation(args.arg_invocation_id)!;
+    if (
+      invocation.status !== "processing" ||
+      (args.arg_keep_if_accepted && invocation.provider_accepted_at)
+    ) {
+      return rpcResult({ ...invocation });
+    }
+    if (args.arg_status === "failed") {
+      db.balances[invocation.owner_id as string] += chargeCredits(
+        invocation.price_credits as number,
+      );
+    }
     invocation.status = args.arg_status;
     invocation.failure_reason = args.arg_failure_reason ?? null;
+    invocation.completed_at = new Date().toISOString();
+    if (args.arg_status === "success" && args.arg_output_ciphertext) {
+      const delivered = args.arg_output_delivered === true;
+      db.outputs[invocation.id as string] = {
+        ciphertext: args.arg_output_ciphertext as string,
+        key_version: args.arg_output_key_version as number,
+        read_at: delivered ? Date.now() : null,
+        expires_at: Date.now() + (delivered ? 1 : 24) * HOUR,
+      };
+      invocation.output_stored = true;
+    }
     return rpcResult({ ...invocation });
+  },
+
+  // Each read counts: the first cuts the output's life to an hour.
+  read_invocation_output(args) {
+    const output = db.outputs[args.arg_invocation_id as string];
+    if (!output || output.expires_at <= Date.now()) return rpcResult([]);
+    output.read_at ??= Date.now();
+    output.expires_at = Math.min(output.expires_at, Date.now() + HOUR);
+    return rpcResult([
+      { ciphertext: output.ciphertext, key_version: output.key_version },
+    ]);
   },
 
   // Once per owner, and only when the grant covers the charge.

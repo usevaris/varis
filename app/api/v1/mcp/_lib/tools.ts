@@ -10,7 +10,10 @@ import { randomUUID } from "node:crypto";
 import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { newRequestId } from "@/lib/api/response";
-import type { InvokeServiceResult } from "@/app/api/v1/invoke/_lib/errors";
+import {
+  type InvokeServiceResult,
+  OUTPUT_NOT_KEPT_MESSAGE,
+} from "@/app/api/v1/invoke/_lib/errors";
 import { invokeService } from "@/app/api/v1/invoke/_lib/invoke-service";
 import { searchServices } from "@/app/api/v1/services/_lib/search";
 import { agentFrom } from "./auth";
@@ -47,7 +50,8 @@ const INVOKE_DESCRIPTION =
   "won't run it again or charge twice, but can't return its output yet. A new " +
   "idempotency_key runs the service again and charges again. Use a new " +
   "idempotency_key for every new invocation. A retry of an invocation that already " +
-  "succeeded confirms it, but cannot return the output again. If the balance " +
+  "succeeded returns its output again, without charging, for one hour after " +
+  "it was first returned. If the balance " +
   "is too low, the error includes funding_url: show that link to the user " +
   "so they can top up, then retry with the same idempotency_key. If that error " +
   "also has granted_credits, Varis has added credit for this first paid call: " +
@@ -173,8 +177,10 @@ export function invokeResultToToolResult(
     return jsonResult({
       status: "success",
       replayed: true,
-      message:
-        "A call with this idempotency_key already succeeded and was charged once. For privacy reasons, its output is not stored, so it cannot be returned again.",
+      ...(result.outputKept
+        ? { output: result.output }
+        : { message: OUTPUT_NOT_KEPT_MESSAGE }),
+      completed_at: result.completedAt,
       invocation_id: result.invocationId,
       idempotency_key: idempotencyKey,
       request_id: result.requestId,
@@ -183,7 +189,9 @@ export function invokeResultToToolResult(
 
   if (result.ok) {
     return jsonResult({
+      status: "success",
       output: result.output,
+      completed_at: result.completedAt,
       invocation_id: result.invocationId,
       idempotency_key: idempotencyKey,
       request_id: result.requestId,
@@ -195,6 +203,7 @@ export function invokeResultToToolResult(
       error: result.error,
       ...(result.invocationId ? { invocation_id: result.invocationId } : {}),
       ...(result.replayed ? { replayed: true } : {}),
+      ...(result.completedAt ? { completed_at: result.completedAt } : {}),
       idempotency_key: idempotencyKey,
       request_id: result.requestId,
     },

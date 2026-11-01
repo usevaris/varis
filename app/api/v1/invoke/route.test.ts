@@ -12,7 +12,7 @@ const { publicKeyPem } = vi.hoisted(() => {
   ).toString("base64");
   process.env.VARIS_SIGNING_KEY_ID = "test-key";
   process.env.FUNDING_LINK_SECRET = "test-funding-secret";
-  process.env.INVOCATION_DATA_KEY = Buffer.alloc(32, 1).toString("base64");
+  process.env.INVOCATION_DATA_KEY_V1 = Buffer.alloc(32, 1).toString("base64");
   return {
     publicKeyPem: publicKey.export({ type: "spki", format: "pem" }) as string,
   };
@@ -41,8 +41,10 @@ const db = vi.hoisted(() => ({
   balances: {} as Record<string, number>,
   rpcCalls: [] as { name: string; args: Row }[],
   fromCalls: [] as string[],
-  failComplete: false,
-  failSettle: false,
+  /** invocation_id -> stored output, as finish_invocation writes it. */
+  outputs: {} as Record<string, { ciphertext: string; key_version: number }>,
+  /** Makes finish_invocation fail, writing nothing, as a rolled-back transaction. */
+  failFinish: false,
   /** Set to a reason code to make the hold inside begin_invocation raise. */
   holdRaises: null as string | null,
   /** What grant_first_invocation_credits returns: 0 once an owner has had one. */
@@ -117,6 +119,8 @@ function beginInvocation(args: Row) {
     provider_status_code: null,
     provider_started_at: null,
     provider_completed_at: null,
+    provider_accepted_at: null,
+    output_stored: false,
     completed_at: null,
   };
   // The hold commits with the row or not at all, as in SQL.
@@ -127,7 +131,6 @@ function beginInvocation(args: Row) {
 }
 
 function completeInvocation(args: Row) {
-  if (db.failComplete) throw new Error("connection reset");
   const row = db.invocations.find((i) => i.id === args.arg_invocation_id);
   if (!row) return rpcResult(null, { message: "invocation_not_found" });
   if (row.status !== "processing") {
@@ -231,7 +234,6 @@ function holdInvocationCredits(
 }
 
 function settleInvocation(args: Row) {
-  if (db.failSettle) throw new Error("connection reset");
   const hold = db.transactions.find(
     (t) =>
       t.invocation_id === args.arg_invocation_id &&
@@ -264,7 +266,6 @@ function settleInvocation(args: Row) {
 }
 
 function failInvocationCredits(args: Row) {
-  if (db.failSettle) throw new Error("connection reset");
   const hold = db.transactions.find(
     (t) =>
       t.invocation_id === args.arg_invocation_id &&
@@ -276,6 +277,35 @@ function failInvocationCredits(args: Row) {
   // Releasing the hold returns the credits to the available pool.
   db.balances[hold.owner_id as string] += -(hold.credits as number);
   return rpcResult(hold.id, null);
+}
+
+/**
+ * finish_invocation: settle or release, finish the row, store the output, all
+ * or nothing. A row that already ended, or that the provider accepted when
+ * arg_keep_if_accepted is set, comes back unchanged.
+ */
+function finishInvocation(args: Row) {
+  const row = db.invocations.find((i) => i.id === args.arg_invocation_id);
+  if (!row) return rpcResult(null, { message: "invocation_not_found" });
+  if (
+    row.status !== "processing" ||
+    (args.arg_keep_if_accepted && row.provider_accepted_at)
+  ) {
+    return rpcResult({ ...row }, null);
+  }
+  if (db.failFinish) return rpcResult(null, { message: "connection reset" });
+
+  if (args.arg_status === "success") settleInvocation(args);
+  else failInvocationCredits(args);
+  completeInvocation(args);
+  if (args.arg_status === "success" && args.arg_output_ciphertext) {
+    db.outputs[row.id as string] = {
+      ciphertext: args.arg_output_ciphertext as string,
+      key_version: args.arg_output_key_version as number,
+    };
+    row.output_stored = true;
+  }
+  return rpcResult({ ...row }, null);
 }
 
 function fakeAdmin() {
@@ -321,13 +351,13 @@ function fakeAdmin() {
       db.rpcCalls.push({ name, args });
       if (name === "find_invocation_by_key") return findInvocationByKey(args);
       if (name === "begin_invocation") return beginInvocation(args);
-      if (name === "complete_invocation") return completeInvocation(args);
       if (name === "check_invocation_allowed") {
         return checkInvocationAllowed(args);
       }
-      if (name === "settle_invocation") return settleInvocation(args);
-      if (name === "fail_invocation_credits") {
-        return failInvocationCredits(args);
+      if (name === "finish_invocation") return finishInvocation(args);
+      if (name === "read_invocation_output") {
+        const output = db.outputs[args.arg_invocation_id as string];
+        return rpcResult(output ? [output] : [], null);
       }
       if (name === "grant_first_invocation_credits") {
         return rpcResult(db.grantCredits, null);
@@ -532,8 +562,8 @@ beforeEach(() => {
   db.rpcCalls = [];
   db.fromCalls = [];
   db.afterCallbacks = [];
-  db.failComplete = false;
-  db.failSettle = false;
+  db.outputs = {};
+  db.failFinish = false;
   db.holdRaises = null;
   db.grantCredits = 0;
   seed();
@@ -654,9 +684,9 @@ describe("POST /api/v1/invoke", () => {
   });
 
   // The order is the whole design: nothing is charged before the row exists,
-  // nothing is called before the credits are reserved, and money is final
-  // before the row is.
-  it("runs the ledger in order: find, allowed, begin with its hold, provider, settle, complete", async () => {
+  // nothing is called before the credits are reserved, and the money, the row,
+  // and the output are final together.
+  it("runs the ledger in order: find, allowed, begin with its hold, provider, finish", async () => {
     providerReturns(200, { temp_c: 31 });
     await invoke();
 
@@ -664,8 +694,7 @@ describe("POST /api/v1/invoke", () => {
       "find_invocation_by_key",
       "check_invocation_allowed",
       "begin_invocation",
-      "settle_invocation",
-      "complete_invocation",
+      "finish_invocation",
     ]);
 
     // begin_invocation took the hold, which settle then found.
@@ -825,8 +854,7 @@ describe("POST /api/v1/invoke", () => {
     expect(json.error.code).toBe("provider_error");
     expect(JSON.stringify(json)).not.toContain("db.query");
 
-    expect(rpcNames()).toContain("fail_invocation_credits");
-    expect(rpcNames()).not.toContain("settle_invocation");
+    expect(rpcNames()).toContain("finish_invocation");
     expect(txnOfType("invocation")[0].status).toBe("failed");
     expect(txnOfType("earning")).toHaveLength(0);
     // The consumer gets their credits back.
@@ -908,7 +936,7 @@ describe("POST /api/v1/invoke", () => {
     expect((await res.json()).error.code).toBe("provider_error");
     expect(fetchMock).not.toHaveBeenCalled();
     expect(db.invocations[0].failure_reason).toBe("provider_error");
-    expect(rpcNames()).toContain("fail_invocation_credits");
+    expect(txnOfType("invocation")[0].status).toBe("failed");
     expect(db.balances[CONSUMER]).toBe(10_000);
   });
 
@@ -937,13 +965,14 @@ describe("POST /api/v1/invoke", () => {
       invocation_id: first.invocation_id,
       status: "success",
       replayed: true,
+      output: { temp_c: 31 },
     });
 
     // The charge is not taken twice.
     expect(txnOfType("invocation")).toHaveLength(1);
     expect(txnOfType("earning")).toHaveLength(1);
     expect(db.balances[CONSUMER]).toBe(10_000 - CHARGE);
-    expect(rpcNames().filter((n) => n === "settle_invocation")).toHaveLength(1);
+    expect(rpcNames().filter((n) => n === "finish_invocation")).toHaveLength(1);
   });
 
   it("replays a recorded failure with the same error code", async () => {
@@ -1140,40 +1169,24 @@ describe("POST /api/v1/invoke", () => {
 
   // --- Degraded paths -------------------------------------------------------
 
-  it("still returns the true outcome when complete_invocation throws", async () => {
+  it("still returns the true outcome when finish_invocation fails, and changes nothing", async () => {
     providerReturns(200, { temp_c: 31 });
-    db.failComplete = true;
+    db.failFinish = true;
 
     const res = await invoke();
     const json = await res.json();
 
     expect(res.status).toBe(200);
     expect(json.output).toEqual({ temp_c: 31 });
+    // One transaction, so nothing moved: the row and its hold stay for the
+    // sweeper, nobody is paid yet, and the consumer's credits are only
+    // briefly unavailable.
     expect(db.invocations[0].status).toBe("processing");
-    // Money settled before the row did, which is the order that matters: the
-    // provider is paid for work that was delivered even though the row is
-    // briefly inconsistent.
-    expect(txnOfType("earning")).toHaveLength(1);
-    expect(console.error).toHaveBeenCalledWith(
-      expect.stringContaining("COMPLETE_INVOCATION FAILED"),
-      expect.anything(),
-    );
-  });
-
-  it("still returns the true outcome when the ledger settlement throws", async () => {
-    providerReturns(200, { temp_c: 31 });
-    db.failSettle = true;
-
-    const res = await invoke();
-    const json = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(json.output).toEqual({ temp_c: 31 });
-    // The hold stays open for the sweeper. The consumer's credits are not
-    // lost, only briefly unavailable.
     expect(txnOfType("invocation")[0].status).toBe("hold");
+    expect(txnOfType("earning")).toHaveLength(0);
+    expect(db.outputs).toEqual({});
     expect(console.error).toHaveBeenCalledWith(
-      expect.stringContaining("LEDGER SETTLEMENT FAILED"),
+      expect.stringContaining("FINISH_INVOCATION FAILED"),
       expect.anything(),
     );
   });

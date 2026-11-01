@@ -16,8 +16,8 @@
 //   begin_invocation                      the row exists and the credits are
 //                                         held, in one transaction
 //   call the provider                     the only outbound request
-//   settle or release the hold            money is final
-//   complete_invocation                   the row is final
+//   finish_invocation                     money, row, and output are final,
+//                                         in one transaction
 //
 // The replay lookup runs FIRST, before the input, the service, or the funds
 // are checked. A retry of a call that already ran gets its recorded outcome
@@ -30,12 +30,13 @@
 // down their success rate. For the same reason begin_invocation holds the
 // credits itself: a hold that fails rolls the row back with it.
 //
-// The ledger settles BEFORE complete_invocation. If the process dies between
-// them the row stays `processing` and the sweeper expires it, which is a
-// cosmetic inconsistency. The other order would leave a call marked successful
-// with nobody paid, which is not.
+// finish_invocation settles the ledger, finishes the row, and stores the
+// output in one transaction, so a call is never marked successful with nobody
+// paid, or paid with the row still running. If it fails, the row stays
+// processing and the sweeper releases the hold.
 
-import { hashInput } from "@/lib/crypto/input-hash";
+import { hashInput, inputMatchesHash } from "@/lib/crypto/input-hash";
+import { encryptOutput } from "@/lib/crypto/output-encryption";
 import { describeErrors, validatorsFor } from "@/lib/gateway/validators";
 import { adminClient } from "@/lib/supabase/admin";
 import { reportError } from "@/lib/error-reporting";
@@ -137,12 +138,13 @@ export async function invokeService({
     // A row without a hash predates the fingerprint and matches any input.
     if (
       previous.service_id !== serviceId ||
-      (previous.input_hash !== null && previous.input_hash !== inputHash)
+      (previous.input_hash !== null &&
+        !inputMatchesHash(input, previous.input_hash))
     ) {
       const reuse = BEGIN_ERRORS.idempotency_key_reuse;
       return fail(requestId, reuse.status, reuse.code, reuse.message);
     }
-    return replayResult(previous);
+    return await replayResult(previous);
   }
 
   // 3. Load the service and validate the input ------------------------------
@@ -327,7 +329,7 @@ export async function invokeService({
 
   // Lost the race against a concurrent call with the same key.
   if (invocation.request_id !== requestId) {
-    return replayResult(invocation);
+    return await replayResult(invocation);
   }
 
   // 6. Call the provider ----------------------------------------------------
@@ -368,70 +370,60 @@ export async function invokeService({
 
   const { outcome, providerStatusCode, startedAt, completedAt } = result;
 
-  // 7. Settle or release ----------------------------------------------------
+  // 7. Finish ---------------------------------------------------------------
   //
-  // Money first. settle_invocation writes the consumer's settlement and the
-  // provider's earning in one statement; fail_invocation_credits releases the
-  // hold and writes no earning, because nothing was delivered.
+  // One transaction: settle or release the hold, finish the row, and store a
+  // successful output. This response is the output's first read, so it's kept
+  // for an hour, for a retry after a lost response. One too large to store is
+  // still returned this once.
 
-  try {
-    const { error } = outcome.status === "success"
-      ? await admin.rpc("settle_invocation", {
-        arg_invocation_id: invocation.id,
-      })
-      : await admin.rpc("fail_invocation_credits", {
-        arg_invocation_id: invocation.id,
-      });
-    if (error) throw error;
-  } catch (err) {
-    // The agent still gets the true outcome. The hold stays open until the
-    // sweeper releases it, so the consumer's credits are not lost, only
-    // briefly unavailable.
-    console.error("[gateway] LEDGER SETTLEMENT FAILED, hold left open", {
-      requestId,
-      invocationId: invocation.id,
-      outcome: outcome.status === "failed" ? outcome.reason : "success",
-      err,
-    });
-    reportError(err, {
-      where: outcome.status === "success"
-        ? "ledger.settle_invocation"
-        : "ledger.fail_invocation_credits",
-      ...ids,
-      invocationId: invocation.id,
-    });
-  }
+  const encrypted = outcome.status === "success"
+    ? encryptOutput(outcome.payload)
+    : null;
 
-  // 8. Record the outcome ---------------------------------------------------
-
-  try {
-    const { error } = await admin.rpc("complete_invocation", {
+  const { data: finished, error: finishError } = await admin
+    .rpc("finish_invocation", {
       arg_invocation_id: invocation.id,
       arg_status: outcome.status,
       arg_failure_reason: outcome.status === "failed" ? outcome.reason : null,
       arg_provider_status_code: providerStatusCode,
       arg_provider_started_at: startedAt?.toISOString() ?? null,
       arg_provider_completed_at: completedAt?.toISOString() ?? null,
+      arg_output_ciphertext: encrypted?.ciphertext ?? null,
+      arg_output_key_version: encrypted?.keyVersion ?? null,
+      // Returned in this response, so this is its first read.
+      arg_output_delivered: true,
+      // Only an answer the provider might have sent after accepting the call
+      // can lose to its own `started`: a success, a 2xx with the wrong shape,
+      // or no answer in time.
+      arg_keep_if_accepted: outcome.status === "success" ||
+        outcome.reason === "schema_violation" ||
+        outcome.reason === "timeout",
+    })
+    .single<InvocationRow>();
+
+  if (finishError || !finished) {
+    // The agent still gets the true outcome. The row and its hold stay
+    // processing until the sweeper fails them, so the consumer's credits are
+    // only briefly unavailable.
+    console.error("[gateway] FINISH_INVOCATION FAILED, row left for the sweeper", {
+      requestId,
+      invocationId: invocation.id,
+      outcome: outcome.status === "failed" ? outcome.reason : "success",
+      finishError,
     });
-    if (error) throw error;
-  } catch (err) {
-    console.error(
-      "[gateway] COMPLETE_INVOCATION FAILED, row orphaned for the sweeper",
-      {
-        requestId,
-        invocationId: invocation.id,
-        outcome: outcome.status === "failed" ? outcome.reason : "success",
-        err,
-      },
-    );
-    reportError(err, {
-      where: "gateway.complete_invocation",
+    reportError(finishError ?? new Error("finish_invocation returned no row"), {
+      where: "gateway.finish_invocation",
       ...ids,
       invocationId: invocation.id,
     });
+  } else if (finished.status === "processing") {
+    // The provider accepted the call before answering: its answer isn't the
+    // result, and the call is still running.
+    return await replayResult(finished);
   }
 
-  // 9. Respond --------------------------------------------------------------
+  // 8. Respond --------------------------------------------------------------
 
   if (outcome.status === "failed") {
     const failure = FAILURE_RESPONSES[outcome.reason];
@@ -445,6 +437,7 @@ export async function invokeService({
     requestId,
     invocationId: invocation.id,
     output: outcome.payload,
+    completedAt: finished?.completed_at ?? new Date().toISOString(),
   };
 }
 

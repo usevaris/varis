@@ -10,7 +10,7 @@ vi.hoisted(() => {
   ).toString("base64");
   process.env.VARIS_SIGNING_KEY_ID = "test-key";
   process.env.FUNDING_LINK_SECRET = "test-funding-secret";
-  process.env.INVOCATION_DATA_KEY = Buffer.alloc(32, 1).toString("base64");
+  process.env.INVOCATION_DATA_KEY_V1 = Buffer.alloc(32, 1).toString("base64");
 });
 
 vi.mock("@/lib/supabase/admin", async () => ({
@@ -40,7 +40,7 @@ import {
 import { clearValidatorCache } from "@/lib/gateway/validators";
 import type { AgentActor } from "@/lib/supabase/gateway-actor";
 import { invokeService } from "./invoke-service";
-import { invokeResultToResponse } from "./errors";
+import { invokeResultToResponse, OUTPUT_NOT_KEPT_MESSAGE } from "./errors";
 import { readFundingLink } from "@/lib/payments/funding-link";
 
 const fetchMock = vi.fn();
@@ -88,13 +88,16 @@ describe("invokeService", () => {
       requestId: "var_req_test",
       invocationId: "var_invk_00000000000001",
       output: { temp_c: 31 },
+      completedAt: db.invocations[0].completed_at,
     });
     const response = invokeResultToResponse(result);
     expect(response.status).toBe(200);
     expect(response.headers.get("X-Varis-Request-Id")).toBe("var_req_test");
     expect(await response.json()).toEqual({
       invocation_id: "var_invk_00000000000001",
+      status: "success",
       output: { temp_c: 31 },
+      completed_at: db.invocations[0].completed_at,
       request_id: "var_req_test",
     });
   });
@@ -282,8 +285,15 @@ describe("replays and conflicts", () => {
 
     const result = await call();
 
-    expect(result).toMatchObject({ ok: true, replayed: true });
-    expect(db.rpcCalls).toEqual(["find_invocation_by_key"]);
+    expect(result).toMatchObject({
+      ok: true,
+      replayed: true,
+      output: { temp_c: 31 },
+    });
+    expect(db.rpcCalls).toEqual([
+      "find_invocation_by_key",
+      "read_invocation_output",
+    ]);
   });
 
   it("leaves no row when the hold loses a race, so a same-key retry starts clean", async () => {
@@ -307,6 +317,121 @@ describe("replays and conflicts", () => {
 
     expect(retry).toMatchObject({ ok: true, output: { temp_c: 31 } });
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+});
+
+describe("stored outputs", () => {
+  it("stores a successful output encrypted and returns it on a same-key replay", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    await call();
+
+    const stored = db.outputs["var_invk_00000000000001"];
+    expect(stored.ciphertext).not.toContain("temp_c");
+
+    const replay = await call();
+
+    expect(replay).toEqual({
+      ok: true,
+      requestId: "var_req_test",
+      invocationId: "var_invk_00000000000001",
+      completedAt: db.invocations[0].completed_at,
+      replayed: true,
+      outputKept: true,
+      output: { temp_c: 31 },
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+
+    const body = await invokeResultToResponse(replay).json();
+    expect(body).toMatchObject({
+      status: "success",
+      replayed: true,
+      output: { temp_c: 31 },
+    });
+  });
+
+  it("returns an output too large to store once, then says it wasn't kept", async () => {
+    const large = { temp_c: 31, padding: "x".repeat(4 * 1024 * 1024) };
+    fetchMock.mockResolvedValueOnce(Response.json(large));
+
+    const first = await call();
+
+    expect(first).toMatchObject({ ok: true, output: large });
+    expect(db.outputs).toEqual({});
+
+    const replay = await call();
+
+    expect(replay).toMatchObject({ ok: true, replayed: true, outputKept: false });
+    expect(await invokeResultToResponse(replay).json()).toMatchObject({
+      status: "success",
+      message: OUTPUT_NOT_KEPT_MESSAGE,
+    });
+  });
+
+  it("keeps a sync output for an hour, since the response was its first read", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    const before = Date.now();
+
+    await call();
+
+    const stored = db.outputs["var_invk_00000000000001"];
+    expect(stored.read_at).not.toBeNull();
+    expect(stored.expires_at).toBeGreaterThanOrEqual(before + 3_600_000);
+    expect(stored.expires_at).toBeLessThanOrEqual(Date.now() + 3_600_000);
+  });
+
+  it("answers 410 output_expired once the stored output is gone", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    await call();
+    const completedAt = db.invocations[0].completed_at as string;
+    // An hour after its first read.
+    db.outputs["var_invk_00000000000001"].expires_at = Date.now() - 1;
+
+    const replay = await call();
+
+    expect(replay.ok).toBe(false);
+    if (replay.ok) return;
+    expect(replay.status).toBe(410);
+    expect(replay.error.code).toBe("output_expired");
+    expect(replay.error.message).toContain(completedAt);
+    expect(replay.completedAt).toBe(completedAt);
+
+    const response = invokeResultToResponse(replay);
+    expect(response.status).toBe(410);
+    expect(await response.json()).toMatchObject({
+      error: { code: "output_expired" },
+      completed_at: completedAt,
+      replayed: true,
+    });
+  });
+
+  it("doesn't store a failed call's output or charge for it", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ wrong: true }));
+    const before = db.balances[CONSUMER];
+
+    await call();
+
+    expect(db.outputs).toEqual({});
+    expect(db.balances[CONSUMER]).toBe(before);
+  });
+
+  it("leaves the call running when the provider accepted it before answering", async () => {
+    // A `started` notification lands while the gateway waits (WP4 sends it;
+    // here the row is marked by hand). The route's 200 isn't the result.
+    fetchMock.mockImplementationOnce(async () => {
+      db.invocations[0].provider_accepted_at = new Date().toISOString();
+      return Response.json({ queued: true, temp_c: 0 });
+    });
+    const before = db.balances[CONSUMER];
+
+    const result = await call();
+
+    expect(db.invocations[0].status).toBe("processing");
+    expect(db.outputs).toEqual({});
+    // Still held: neither settled nor refunded until the call really ends.
+    expect(db.balances[CONSUMER]).toBe(before - chargeCredits(PRICE));
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.code).toBe("invocation_in_progress");
   });
 });
 
@@ -359,7 +484,7 @@ describe("error reporting", () => {
 
   it("reports a ledger RPC failure, with the invocation's IDs", async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
-    db.rpcErrors.settle_invocation = { message: "deadlock detected", code: "40P01" };
+    db.rpcErrors.finish_invocation = { message: "deadlock detected", code: "40P01" };
 
     const result = await call();
 
@@ -369,7 +494,7 @@ describe("error reporting", () => {
     expect(reportError).toHaveBeenCalledWith(
       { message: "deadlock detected", code: "40P01" },
       {
-        where: "ledger.settle_invocation",
+        where: "gateway.finish_invocation",
         ownerId: CONSUMER,
         agentId: AGENT_ID,
         serviceId: SERVICE_ID,

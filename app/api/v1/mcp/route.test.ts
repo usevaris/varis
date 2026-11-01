@@ -10,7 +10,7 @@ vi.hoisted(() => {
   ).toString("base64");
   process.env.VARIS_SIGNING_KEY_ID = "test-key";
   process.env.FUNDING_LINK_SECRET = "test-funding-secret";
-  process.env.INVOCATION_DATA_KEY = Buffer.alloc(32, 1).toString("base64");
+  process.env.INVOCATION_DATA_KEY_V1 = Buffer.alloc(32, 1).toString("base64");
 });
 
 vi.mock("@/lib/supabase/admin", async () => ({
@@ -190,6 +190,28 @@ describe("POST /api/v1/mcp", () => {
       invocation_id: "var_invk_00000000000001",
       idempotency_key: "idem-1",
     });
+  });
+
+  it("invoke_service returns the stored output again on a same-key retry", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    const args = {
+      service_id: SERVICE_ID,
+      input: { city: "Lagos" },
+      idempotency_key: "idem-1",
+    };
+    await callTool("invoke_service", args);
+
+    const { result, body } = await callTool("invoke_service", args);
+
+    expect(result.isError).toBeFalsy();
+    expect(body).toMatchObject({
+      status: "success",
+      replayed: true,
+      output: { temp_c: 31 },
+      invocation_id: "var_invk_00000000000001",
+      idempotency_key: "idem-1",
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it("invoke_service generates an idempotency key when none is given", async () => {

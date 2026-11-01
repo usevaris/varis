@@ -15,6 +15,9 @@ import {
   INSUFFICIENT_FUNDS_MESSAGE,
 } from "@/lib/api/response";
 import { formatCredits } from "@/lib/money";
+import { decryptOutput } from "@/lib/crypto/output-encryption";
+import { reportError } from "@/lib/error-reporting";
+import { adminClient } from "@/lib/supabase/admin";
 import { FUNDING_LINK_TTL_SECONDS } from "@/lib/payments/funding-link";
 
 /** Every code except insufficient_funds, which has its own shape. */
@@ -35,6 +38,8 @@ export type InvocationRow = {
   input_hash: string | null;
   status: "processing" | "success" | "failed";
   failure_reason: FailureReason | null;
+  completed_at: string | null;
+  output_stored: boolean;
 };
 
 /** Agent-facing mapping for each recorded failure reason. */
@@ -143,6 +148,8 @@ export type InvokeFailure = {
   error: InvokeError;
   invocationId?: string;
   replayed?: true;
+  /** Set on output_expired, so the agent knows when the call ran. */
+  completedAt?: string;
 };
 
 /**
@@ -150,7 +157,10 @@ export type InvokeFailure = {
  * it into an HTTP response with invokeResultToResponse; the MCP server turns
  * it into a tool result.
  *
- * A replayed success has no output: the provider payload is never stored.
+ * A replayed success carries its output while it's kept: an hour after it was
+ * first returned, or 24 hours after the call finished if nobody read it.
+ * Without one, outputKept is false: the output was too large to store, or the
+ * call predates storage.
  */
 export type InvokeServiceResult =
   | {
@@ -158,10 +168,31 @@ export type InvokeServiceResult =
     requestId: string;
     invocationId: string;
     output: unknown;
+    completedAt: string;
     replayed?: false;
   }
-  | { ok: true; requestId: string; invocationId: string; replayed: true }
+  | {
+    ok: true;
+    requestId: string;
+    invocationId: string;
+    completedAt: string;
+    replayed: true;
+    outputKept: true;
+    output: unknown;
+  }
+  | {
+    ok: true;
+    requestId: string;
+    invocationId: string;
+    completedAt: string;
+    replayed: true;
+    outputKept: false;
+  }
   | InvokeFailure;
+
+/** Shown when a replayed success has no stored output to return. */
+export const OUTPUT_NOT_KEPT_MESSAGE =
+  "This call succeeded and was charged once. Its output wasn't cached, so it can't be returned again. Consider invoking the service again.";
 
 export function fail(
   requestId: string,
@@ -172,6 +203,7 @@ export function fail(
     details?: ErrorDetail[];
     invocationId?: string;
     replayed?: boolean;
+    completedAt?: string;
   },
 ): InvokeFailure {
   return {
@@ -185,6 +217,7 @@ export function fail(
     },
     ...(options?.invocationId ? { invocationId: options.invocationId } : {}),
     ...(options?.replayed ? { replayed: true as const } : {}),
+    ...(options?.completedAt ? { completedAt: options.completedAt } : {}),
   };
 }
 
@@ -242,11 +275,13 @@ export function internalError(
  * created. The request_id returned is the ORIGINAL one, which is how a caller
  * tells a replay from a fresh call.
  *
- * The provider payload is not stored, so a replayed success confirms the
- * outcome without repeating the output. A caller that needs the output again
- * has to keep it.
+ * A success returns its stored output while it's kept, and each read counts
+ * toward its hour. Once a stored output is gone, a 410 says when the call ran,
+ * so the agent can decide whether to pay to run it again.
  */
-export function replayResult(row: InvocationRow): InvokeServiceResult {
+export async function replayResult(
+  row: InvocationRow,
+): Promise<InvokeServiceResult> {
   if (row.status === "processing") {
     return fail(
       row.request_id,
@@ -265,30 +300,95 @@ export function replayResult(row: InvocationRow): InvokeServiceResult {
     });
   }
 
-  return {
-    ok: true,
+  return await replaySuccess(row);
+}
+
+async function replaySuccess(row: InvocationRow): Promise<InvokeServiceResult> {
+  const completedAt = row.completed_at ?? new Date().toISOString();
+  const replayed = {
+    ok: true as const,
     requestId: row.request_id,
     invocationId: row.id,
-    replayed: true,
+    completedAt,
+    replayed: true as const,
   };
+
+  const { data, error } = await adminClient()
+    .rpc("read_invocation_output", { arg_invocation_id: row.id })
+    .maybeSingle<{ ciphertext: string; key_version: number }>();
+
+  if (error) {
+    console.error("[gateway] read_invocation_output failed", {
+      invocationId: row.id,
+      error,
+    });
+    reportError(error, {
+      where: "gateway.read_invocation_output",
+      invocationId: row.id,
+    });
+    return internalError(row.request_id, row.id);
+  }
+
+  if (data) {
+    try {
+      const output = decryptOutput(data.ciphertext, data.key_version);
+      return { ...replayed, outputKept: true, output };
+    } catch (err) {
+      // A rotated secret or a corrupted row. Retrying won't help, so the
+      // agent hears the output is gone, and Varis hears why.
+      console.error("[gateway] stored output did not decrypt", {
+        invocationId: row.id,
+        err,
+      });
+      reportError(err, {
+        where: "gateway.decrypt_output",
+        invocationId: row.id,
+      });
+      return { ...replayed, outputKept: false };
+    }
+  }
+
+  // Stored, and now gone: read more than an hour ago, or never read in 24.
+  if (row.output_stored) {
+    return fail(
+      row.request_id,
+      410,
+      "output_expired",
+      `This call completed at ${completedAt}. Its output has been deleted: ` +
+        `Varis keeps an output for an hour after it's first returned, or ` +
+        `24 hours if it's never read. To run the call again, use a new ` +
+        `idempotency key. You'll be charged again.`,
+      { invocationId: row.id, replayed: true, completedAt },
+    );
+  }
+
+  return { ...replayed, outputKept: false };
 }
 
 /** The one place an invocation outcome becomes an HTTP response. */
 export function invokeResultToResponse(result: InvokeServiceResult): Response {
   if (result.ok) {
     if (result.replayed) {
-      return Response.json(
+      return apiSuccess(
         {
-          request_id: result.requestId,
           invocation_id: result.invocationId,
           status: "success",
           replayed: true,
+          ...(result.outputKept
+            ? { output: result.output }
+            : { message: OUTPUT_NOT_KEPT_MESSAGE }),
+          completed_at: result.completedAt,
         },
-        { status: 200, headers: { "X-Varis-Request-Id": result.requestId } },
+        result.requestId,
       );
     }
     return apiSuccess(
-      { invocation_id: result.invocationId, output: result.output },
+      {
+        invocation_id: result.invocationId,
+        status: "success",
+        output: result.output,
+        completed_at: result.completedAt,
+      },
       result.requestId,
     );
   }
@@ -303,5 +403,6 @@ export function invokeResultToResponse(result: InvokeServiceResult): Response {
     details: error.details,
     invocationId: result.invocationId,
     replayed: result.replayed,
+    completedAt: result.completedAt,
   });
 }
