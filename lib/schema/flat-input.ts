@@ -1,7 +1,7 @@
 // The HTTP method the gateway uses to call a provider, and the input shape a
 // GET service is allowed to declare.
 //
-// Agents always call Varis with POST /v1/invoke. The gateway then calls the
+// Agents always call Varis with POST /v1/invocations. The gateway then calls the
 // provider's endpoint_url with the service's method. A GET carries its input
 // in the query string, which has no nesting, so a GET service's input schema
 // must be flat: top-level strings, numbers, booleans, literal unions, and

@@ -1,7 +1,7 @@
 // GET /v1/invocations/{invocation_id}
 //
 // The outcome of one of the owner's invocations, answered exactly as a
-// same-key retry of POST /v1/invoke would be. Lets an agent check on a call
+// same-key retry of POST /v1/invocations would be. Lets an agent check on a call
 // without its service_id, input, and idempotency key.
 
 import { newRequestId } from "@/lib/api/response";

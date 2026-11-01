@@ -293,7 +293,7 @@ export function agentAuthFailure(
  * The one place an invocation outcome becomes an HTTP response.
  *
  * A response about an invocation also names it in `X-Varis-Invocation-Id`.
- * `POST /v1/invoke` passes its `idempotencyKey`, echoed in `Idempotency-Key`,
+ * `POST /v1/invocations` passes its `idempotencyKey`, echoed in `Idempotency-Key`,
  * so a client that let its library choose the key can still retry with it.
  */
 export function invokeResultToResponse(

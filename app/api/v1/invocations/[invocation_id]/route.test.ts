@@ -38,7 +38,7 @@ import {
 } from "@/test/fake-gateway-db";
 import { clearValidatorCache } from "@/lib/gateway/validators";
 import { rateLimit, resetRateLimit } from "@/test/fake-rate-limit";
-import { POST as invoke } from "@/app/api/v1/invoke/route";
+import { POST as invoke } from "@/app/api/v1/invocations/route";
 import { GET } from "./route";
 
 const INVOCATION_ID = "var_invk_00000000000001";
@@ -46,7 +46,7 @@ const fetchMock = vi.fn();
 
 function invokeOnce() {
   return invoke(
-    new Request("http://localhost/api/v1/invoke", {
+    new Request("http://localhost/api/v1/invocations", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${AGENT_KEY}`,
@@ -151,7 +151,7 @@ describe("GET /api/v1/invocations/{invocation_id}", () => {
   });
 });
 
-describe("POST /api/v1/invoke headers", () => {
+describe("POST /api/v1/invocations headers", () => {
   it("names the invocation and echoes the idempotency key", async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
 

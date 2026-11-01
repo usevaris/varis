@@ -1,8 +1,9 @@
 // app/api/v1/invocations/_lib/create.ts
 //
-// POST /v1/invoke: the execution gateway over HTTP. This file only reads the
-// request and writes the response. Everything between, from input validation
-// to the ledger, lives in invokeService, which the MCP server shares.
+// POST /v1/invocations, and its deprecated alias POST /v1/invoke: the
+// execution gateway over HTTP. This file only reads the request and writes
+// the response. Everything between, from input validation to the ledger,
+// lives in invokeService, which the MCP server shares.
 
 import { requireAgent } from "@/lib/supabase/gateway-actor";
 import { newRequestId } from "@/lib/api/response";
