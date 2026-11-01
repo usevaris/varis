@@ -1,6 +1,15 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+
 // One look for every tooltip in the app: the sidebar's footer buttons set it.
+// Two ways to place it:
+//
+//   Tooltip          CSS only, inside a `group relative` parent. For
+//                    controls nothing clips, like the sidebar footer.
+//   FloatingTooltip  Drawn on the page itself, above a measured anchor. For
+//                    anything inside a table cell, which clips its overflow.
 
 const TOOLTIP_SURFACE =
   "pointer-events-none whitespace-nowrap bg-fg px-2 py-1 text-xs font-medium text-bg";
@@ -22,5 +31,38 @@ export function Tooltip(
     >
       {label}
     </span>
+  );
+}
+
+/** Gap between the anchor's top edge and the tooltip, in pixels (mb-2). */
+const GAP_PX = 8;
+
+/**
+ * A label above `anchor`, centred on it, drawn on document.body so no
+ * clipping parent can cut it off. Fades in like Tooltip.
+ */
+export function FloatingTooltip(
+  { label, anchor }: { label: string; anchor: DOMRect },
+) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setShown(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  return createPortal(
+    <span
+      aria-hidden
+      style={{
+        top: anchor.top - GAP_PX,
+        left: anchor.left + anchor.width / 2,
+      }}
+      className={`${TOOLTIP_SURFACE} fixed z-50 -translate-x-1/2 -translate-y-full transition-opacity duration-150 ${
+        shown ? "opacity-100" : "opacity-0"
+      }`}
+    >
+      {label}
+    </span>,
+    document.body,
   );
 }

@@ -1,5 +1,12 @@
 import { Badge, type BadgeTone } from "@/app/_shared/components/badge";
-import type { TransactionStatus } from "@/lib/queries/transactions";
+import {
+  StatusIndicator,
+  type StatusTone,
+} from "@/app/_shared/components/status-indicator";
+import type {
+  TransactionRow,
+  TransactionStatus,
+} from "@/lib/queries/transactions";
 
 // "Failed" on a money row is the one label here that can be read backwards.
 // It does not mean the user was charged and something went wrong; it means the
@@ -48,3 +55,31 @@ export const TRANSACTION_STATUS_LABELS: Record<TransactionStatus, string> = {
   settled: "Settled",
   failed: "Failed (released)",
 };
+
+const INDICATOR_TONES: Record<TransactionStatus, StatusTone> = {
+  hold: "warning",
+  settled: "success",
+  failed: "danger",
+};
+
+/**
+ * The row's status square. A hold for a call that's still running says so,
+ * and fills with the call's progress when the provider reports one.
+ */
+export function TransactionStatusIndicator({ row }: { row: TransactionRow }) {
+  const running = row.invocation?.status === "processing";
+  const progress = running ? row.invocation?.progress_percent ?? null : null;
+  const label = !running
+    ? TRANSACTION_STATUS_LABELS[row.status]
+    : progress === null
+    ? "Running"
+    : `Running (${progress}% done)`;
+
+  return (
+    <StatusIndicator
+      tone={INDICATOR_TONES[row.status]}
+      label={label}
+      progressPercent={progress}
+    />
+  );
+}

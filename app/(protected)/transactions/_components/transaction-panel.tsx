@@ -165,7 +165,12 @@ function TransactionDetails({
           </MetadataItem>
           <MetadataItem label="Call status">
             {row.invocation
-              ? <InvocationStatusCell status={row.invocation.status} />
+              ? (
+                <InvocationStatusCell
+                  status={row.invocation.status}
+                  progressPercent={row.invocation.progress_percent}
+                />
+              )
               : "—"}
           </MetadataItem>
           <MetadataItem label="Service">

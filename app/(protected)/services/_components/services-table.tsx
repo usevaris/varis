@@ -6,6 +6,10 @@ import {
 } from "@/app/_shared/components/data-table";
 import { creditToUsd } from "@/lib/money";
 import type { ServiceListRow } from "@/lib/queries/services";
+import {
+  StatusIndicator,
+  type StatusTone,
+} from "@/app/_shared/components/status-indicator";
 
 function formatPrice(priceCredits: number): string {
   return `${(priceCredits / 100).toFixed(1)}`;
@@ -19,6 +23,18 @@ function formatUpdatedAt(updatedAt: string): string {
   });
 }
 
+const SERVICE_STATUS_TONES: Record<ServiceListRow["status"], StatusTone> = {
+  draft: "warning",
+  published: "success",
+  disabled: "danger",
+};
+
+const SERVICE_STATUS_LABELS: Record<ServiceListRow["status"], string> = {
+  draft: "Draft",
+  published: "Published",
+  disabled: "Disabled",
+};
+
 const columns: DataTableColumn<ServiceListRow>[] = [
   {
     key: "name",
@@ -26,14 +42,9 @@ const columns: DataTableColumn<ServiceListRow>[] = [
     align: "left",
     render: (service) => (
       <div className="flex gap-2 items-center min-w-0">
-        <span
-          className={`h-2 w-2 shrink-0 ${
-            service.status === "draft"
-              ? "bg-warning"
-              : service.status === "disabled"
-              ? "bg-danger"
-              : "bg-success"
-          }`}
+        <StatusIndicator
+          tone={SERVICE_STATUS_TONES[service.status]}
+          label={SERVICE_STATUS_LABELS[service.status]}
         />
         <p className="text-sm truncate min-w-0 flex-1">
           {service.name}
