@@ -145,7 +145,7 @@ export type InvokeFailure = {
   error: InvokeError;
   invocationId?: string;
   replayed?: true;
-  /** Set on output_expired, so the agent knows when the call ran. */
+  /** Set on output_burnt, so the agent knows when the call ran. */
   completedAt?: string;
 };
 

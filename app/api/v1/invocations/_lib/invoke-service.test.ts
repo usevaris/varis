@@ -379,7 +379,7 @@ describe("stored outputs", () => {
     expect(stored.expires_at).toBeLessThanOrEqual(Date.now() + 3_600_000);
   });
 
-  it("answers 410 output_expired once the stored output is gone", async () => {
+  it("answers 410 output_burnt once the stored output is gone", async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
     await call();
     const completedAt = db.invocations[0].completed_at as string;
@@ -391,14 +391,14 @@ describe("stored outputs", () => {
     expect(replay.ok).toBe(false);
     if (replay.ok) return;
     expect(replay.status).toBe(410);
-    expect(replay.error.code).toBe("output_expired");
+    expect(replay.error.code).toBe("output_burnt");
     expect(replay.error.message).toContain(completedAt);
     expect(replay.completedAt).toBe(completedAt);
 
     const response = invokeResultToResponse(replay);
     expect(response.status).toBe(410);
     expect(await response.json()).toMatchObject({
-      error: { code: "output_expired" },
+      error: { code: "output_burnt" },
       completed_at: completedAt,
       replayed: true,
     });

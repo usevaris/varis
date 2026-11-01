@@ -47,7 +47,7 @@ create table public.invocations (
 
   -- Whether finish_invocation stored this call's output. A success without a
   -- stored output (too large, or from before storage) replays as "not kept";
-  -- one whose stored output is gone replays as 410 output_expired.
+  -- one whose stored output is gone replays as 410 output_burnt.
   output_stored boolean not null default false,
   provider_completed_at timestamptz,
   completed_at timestamptz,

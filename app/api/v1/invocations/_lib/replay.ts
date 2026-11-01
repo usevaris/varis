@@ -144,7 +144,7 @@ async function replaySuccess(row: InvocationRow): Promise<InvokeServiceResult> {
     return fail(
       row.request_id,
       410,
-      "output_expired",
+      "output_burnt",
       `This call completed at ${completedAt}. Its output has been deleted: ` +
         `Varis keeps an output for an hour after it's first returned, or ` +
         `24 hours if it's never read. To run the call again, use a new ` +

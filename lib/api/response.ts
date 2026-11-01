@@ -20,7 +20,7 @@ export type ErrorCode =
   | "not_found"
   | "conflict"
   | "invocation_in_progress"
-  | "output_expired"
+  | "output_burnt"
   | "service_not_invocable"
   | "insufficient_funds"
   | "rate_limited"
