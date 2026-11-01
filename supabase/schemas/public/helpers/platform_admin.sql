@@ -370,7 +370,10 @@ returns table (
   provider_error bigint,
   timeout bigint,
   schema_violation bigint,
-  gateway_error bigint
+  gateway_error bigint,
+  provider_stopped_reporting bigint,
+  deadline_exceeded bigint,
+  output_too_large bigint
 )
 language plpgsql
 stable
@@ -404,7 +407,10 @@ begin
     count(c.bucket) filter (where c.call_failure = 'provider_error'),
     count(c.bucket) filter (where c.call_failure = 'timeout'),
     count(c.bucket) filter (where c.call_failure = 'schema_violation'),
-    count(c.bucket) filter (where c.call_failure = 'gateway_error')
+    count(c.bucket) filter (where c.call_failure = 'gateway_error'),
+    count(c.bucket) filter (where c.call_failure = 'provider_stopped_reporting'),
+    count(c.bucket) filter (where c.call_failure = 'deadline_exceeded'),
+    count(c.bucket) filter (where c.call_failure = 'output_too_large')
   from buckets as b
   left join calls as c on c.bucket = b.bucket
   group by b.bucket

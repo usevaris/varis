@@ -10,7 +10,10 @@ export type FailureReason =
   | "provider_error"
   | "timeout"
   | "schema_violation"
-  | "gateway_error";
+  | "gateway_error"
+  | "provider_stopped_reporting"
+  | "deadline_exceeded"
+  | "output_too_large";
 
 /**
  * The reasons a provider is answerable for. gateway_error is Varis failing
@@ -65,6 +68,8 @@ export interface InvocationDetail {
   price_credits: number;
   status: InvocationStatus;
   failure_reason: FailureReason | null;
+  /** Set by the provider while an accepted call runs. */
+  progress_percent: number | null;
   provider_status_code: number | null;
   created_at: string;
   provider_started_at: string | null;
@@ -94,7 +99,7 @@ async function fetchInvocationDetail(
     .from("invocations")
     .select(
       `id, request_id, idempotency_key, price_credits, status, failure_reason,
-       provider_status_code, created_at, provider_started_at,
+       progress_percent, provider_status_code, created_at, provider_started_at,
        provider_completed_at, completed_at, service_id, provider_owner_id,
        agent_id,
        service:services (

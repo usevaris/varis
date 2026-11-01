@@ -73,6 +73,7 @@ export interface ServiceRequestRow {
   id: string;
   price_credits: number;
   status: InvocationStatus;
+  progress_percent: number | null;
   provider_status_code: number | null;
   provider_started_at: string | null;
   provider_completed_at: string | null;
@@ -139,8 +140,8 @@ async function fetchServiceRequests(
   const { data, error } = await supabase
     .from("invocations")
     .select(
-      `id, price_credits, status, provider_status_code, provider_started_at,
-       provider_completed_at`,
+      `id, price_credits, status, progress_percent, provider_status_code,
+       provider_started_at, provider_completed_at`,
     )
     .eq("service_id", serviceId)
     .order("created_at", { ascending: false })

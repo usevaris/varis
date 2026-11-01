@@ -46,7 +46,12 @@ const columns: DataTableColumn<AgentRequestRow>[] = [
     key: "status",
     header: "Status",
     width: "0.8fr",
-    render: (row) => <InvocationStatusCell status={row.status} />,
+    render: (row) => (
+      <InvocationStatusCell
+        status={row.status}
+        progressPercent={row.progress_percent}
+      />
+    ),
   },
   {
     key: "created",

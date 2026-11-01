@@ -189,6 +189,20 @@ export const FAILURE_REASONS: ProviderFailureReason[] = [
   "provider_error",
   "timeout",
   "schema_violation",
+  "provider_stopped_reporting",
+  "deadline_exceeded",
+  "output_too_large",
+];
+
+/**
+ * Shown even at zero, because every service can hit them. The rest only
+ * happen to long-running calls or large outputs, so they appear once they
+ * have happened.
+ */
+export const ALWAYS_SHOWN_FAILURE_REASONS: ProviderFailureReason[] = [
+  "provider_error",
+  "timeout",
+  "schema_violation",
 ];
 
 /** Which side of the call an owner is being counted on. */
@@ -271,7 +285,7 @@ export function providerActivityQuery(
 export const failureBreakdownQueryKey = (ownerId: string) =>
   ["dashboard", ownerId, "failures"] as const;
 
-/** Three filtered counts. A group-by would need SQL, which this layer has not. */
+/** One filtered count per reason. A group-by would need SQL, which this layer has not. */
 async function fetchFailureBreakdown(
   ownerId: string,
 ): Promise<FailureBreakdown> {

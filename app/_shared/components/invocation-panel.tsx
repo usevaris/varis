@@ -30,6 +30,9 @@ const FAILURE_LABELS: Record<FailureReason, string> = {
   timeout: "Timeout",
   schema_violation: "Schema violation",
   gateway_error: "Varis error",
+  provider_stopped_reporting: "Stopped reporting",
+  deadline_exceeded: "Deadline exceeded",
+  output_too_large: "Output too large",
 };
 
 function SectionHeading({ children }: { children: ReactNode }) {
@@ -108,7 +111,10 @@ function InvocationDetails({ invocation }: { invocation: InvocationDetail }) {
 
       <Section title="Result">
         <MetadataItem label="Status">
-          <InvocationStatusCell status={invocation.status} />
+          <InvocationStatusCell
+            status={invocation.status}
+            progressPercent={invocation.progress_percent}
+          />
         </MetadataItem>
         <MetadataItem label="Provider status code">
           {statusCode(invocation)}
