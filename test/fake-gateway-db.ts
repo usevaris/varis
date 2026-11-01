@@ -305,6 +305,36 @@ const RPC: Record<string, (args: Row) => ReturnType<typeof rpcResult>> = {
     return rpcResult({ ...invocation });
   },
 
+  // The invocation a token belongs to, or no row. Deleting a token from
+  // db.notificationTokens stands in for its expiry.
+  authenticate_invocation_notification(args) {
+    const id = args.arg_invocation_id as string;
+    const token = db.notificationTokens[id];
+    const invocation = findInvocation(id);
+    if (!token || !invocation || sha256(token) !== args.arg_token_hash) {
+      return rpcResult([]);
+    }
+    return rpcResult([{ ...invocation }]);
+  },
+
+  // A processing row takes the report, and is accepted if it wasn't; the row
+  // comes back in any state.
+  record_invocation_progress(args) {
+    const invocation = findInvocation(args.arg_invocation_id)!;
+    if (invocation.status === "processing") {
+      const now = new Date().toISOString();
+      invocation.last_provider_notification_at = now;
+      invocation.provider_accepted_at ??= now;
+      invocation.progress_percent = args.arg_progress_percent ??
+        invocation.progress_percent;
+      invocation.estimated_completion_at = args.arg_estimated_completion_at ??
+        invocation.estimated_completion_at;
+      invocation.provider_message = args.arg_provider_message ??
+        invocation.provider_message;
+    }
+    return rpcResult({ ...invocation });
+  },
+
   // Each read counts: the first cuts the output's life to an hour.
   read_invocation_output(args) {
     const output = db.outputs[args.arg_invocation_id as string];

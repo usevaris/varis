@@ -19,6 +19,7 @@
 //   invoke         agent ID           app/api/v1/invocations/_lib/create.ts
 //                                     app/api/v1/invocations/[invocation_id]/_lib/retrieve.ts
 //   mcp            agent ID           app/api/v1/mcp/_lib/auth.ts
+//   notification   invocation ID      app/api/v1/invocations/[invocation_id]/notifications/_lib/receive.ts
 //   deviceCode     ip:<hmac of IP>    app/api/v1/cli/device/_lib/code.ts
 //   deviceToken    ip:<hmac of IP>    app/api/v1/cli/device/_lib/token.ts
 //   fundPage       ip:<hmac of IP>    app/fund/[token]/page.tsx
@@ -54,6 +55,8 @@ import { apiError } from "@/lib/api/response";
  * - oauthAuthorise: per IP. Each request fetches a client's metadata
  *   document, so this also caps how often Varis can be made to fetch one.
  *   A user connects a client a few times; 30 a minute is generous.
+ * - notification: per invocation. The SDK reports every 30 seconds; 120 a
+ *   minute stops a provider's loop without touching a working one.
  * - grantCoupon: per user. Codes are 8 characters of base32, so guessing
  *   is already hopeless; this keeps it that way. Someone with a real code
  *   needs one try, two with a typo.
@@ -61,6 +64,7 @@ import { apiError } from "@/lib/api/response";
 export const RATE_LIMITS = {
   invoke: { limit: 120, windowSeconds: 60 },
   mcp: { limit: 300, windowSeconds: 60 },
+  notification: { limit: 120, windowSeconds: 60 },
   deviceCode: { limit: 10, windowSeconds: 600 },
   deviceToken: { limit: 60, windowSeconds: 60 },
   fundPage: { limit: 60, windowSeconds: 60 },
