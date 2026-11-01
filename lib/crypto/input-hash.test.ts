@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { hashInput, toCanonicalJson } from "./input-hash";
+import { hashInput, inputMatchesHash, toCanonicalJson } from "./input-hash";
 
 const TEST_KEY = Buffer.alloc(32, 1).toString("base64");
 
 beforeAll(() => {
-  process.env.INVOCATION_DATA_KEY = TEST_KEY;
+  process.env.INVOCATION_DATA_KEY_V1 = TEST_KEY;
 });
 
 describe("toCanonicalJson", () => {
@@ -43,11 +43,23 @@ describe("hashInput", () => {
 
   it("depends on the key", () => {
     const withTestKey = hashInput({ a: 1 });
-    process.env.INVOCATION_DATA_KEY = Buffer.alloc(32, 2).toString("base64");
+    process.env.INVOCATION_DATA_KEY_V1 = Buffer.alloc(32, 2).toString("base64");
     try {
       expect(hashInput({ a: 1 })).not.toBe(withTestKey);
     } finally {
-      process.env.INVOCATION_DATA_KEY = TEST_KEY;
+      process.env.INVOCATION_DATA_KEY_V1 = TEST_KEY;
+    }
+  });
+
+  it("matches a fingerprint written under an older key version", () => {
+    const beforeRotation = hashInput({ a: 1 });
+    process.env.INVOCATION_DATA_KEY_V2 = Buffer.alloc(32, 3).toString("base64");
+    try {
+      expect(hashInput({ a: 1 })).not.toBe(beforeRotation);
+      expect(inputMatchesHash({ a: 1 }, beforeRotation)).toBe(true);
+      expect(inputMatchesHash({ a: 2 }, beforeRotation)).toBe(false);
+    } finally {
+      delete process.env.INVOCATION_DATA_KEY_V2;
     }
   });
 });
