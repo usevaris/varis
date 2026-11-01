@@ -6,6 +6,9 @@
 --
 -- A free invocation held nothing, so there is nothing to settle and no
 -- earning: a provider earns zero on a call they priced at zero.
+--
+-- Called only by finish_invocation, which locks the invocation first and
+-- never settles a row twice. service_role has no execute right.
 create or replace function public.settle_invocation (
   arg_invocation_id text
 )
@@ -67,8 +70,7 @@ begin
 end;
 $$;
 
-revoke all on function public.settle_invocation (text) from public, anon, authenticated;
-grant execute on function public.settle_invocation (text) to service_role;
+revoke all on function public.settle_invocation (text) from public, anon, authenticated, service_role;
 
 comment on function public.settle_invocation is
   'Settles the hold and writes the provider earning, the full price, in one statement.';

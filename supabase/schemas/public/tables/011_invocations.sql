@@ -22,7 +22,7 @@ create table public.invocations (
   -- then begin_invocation frees it for a new call.
   idempotency_key text,
 
-  -- HMAC-SHA256 of the canonical JSON input, keyed from INVOCATION_DATA_KEY
+  -- HMAC-SHA256 of the canonical JSON input, keyed from INVOCATION_DATA_KEY_V<n>
   -- (see lib/crypto/input-hash.ts). A same-key retry with a different input is a
   -- conflict, not a replay. Null on rows from before the fingerprint, which
   -- match any input.
@@ -39,6 +39,16 @@ create table public.invocations (
 
   created_at timestamptz not null default now(),
   provider_started_at timestamptz,
+  -- When the provider said it accepted the call and will finish later (a
+  -- `202 started`). Once set, the route's own answer isn't the result:
+  -- finish_invocation(arg_keep_if_accepted) leaves the row running. Set from
+  -- WP4; null on every sync call.
+  provider_accepted_at timestamptz,
+
+  -- Whether finish_invocation stored this call's output. A success without a
+  -- stored output (too large, or from before storage) replays as "not kept";
+  -- one whose stored output is gone replays as 410 output_expired.
+  output_stored boolean not null default false,
   provider_completed_at timestamptz,
   completed_at timestamptz,
 

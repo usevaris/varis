@@ -18,6 +18,17 @@ select cron.schedule_in_database(
   true
 );
 
+-- Deletes expired invocation outputs and releases idempotency keys 48 hours
+-- after their call ended. See public.prune_invocation_data.
+select cron.schedule_in_database(
+  'prune-invocation-data',
+  '23 * * * *',
+  'select public.prune_invocation_data()',
+  'postgres',
+  null,
+  true
+);
+
 -- Deletes rate-limit windows older than a day. Windows last at most an hour,
 -- so nothing live is touched. See private.rate_limit_windows.
 select cron.schedule_in_database(

@@ -9,7 +9,7 @@
 
 begin;
 
-select plan (39);
+select plan (61);
 
 -- Structure ------------------------------------------------------------------
 
@@ -37,6 +37,31 @@ select has_function (
   'public', 'find_invocation_by_key',
   array['text', 'text'],
   'find_invocation_by_key exists'
+);
+
+select has_function (
+  'public', 'finish_invocation',
+  array['text', 'text', 'text', 'integer', 'timestamptz', 'timestamptz', 'text', 'smallint', 'boolean', 'boolean'],
+  'finish_invocation exists'
+);
+
+select has_function (
+  'public', 'read_invocation_output', array['text'], 'read_invocation_output exists'
+);
+
+select has_function (
+  'public', 'prune_invocation_data', array[]::text[], 'prune_invocation_data exists'
+);
+
+select ok (
+  not has_function_privilege ('service_role', 'public.settle_invocation(text)', 'execute')
+  and not has_function_privilege ('service_role', 'public.fail_invocation_credits(text)', 'execute')
+  and not has_function_privilege (
+    'service_role',
+    'public.complete_invocation(text, text, text, integer, timestamptz, timestamptz)',
+    'execute'
+  ),
+  'the gateway can only end a call through finish_invocation'
 );
 
 select ok (
@@ -336,6 +361,177 @@ select throws_ok (
   '23514'::text,
   null::text,
   'a failed row without a failure reason violates the pairing check'
+);
+
+-- finish_invocation ----------------------------------------------------------
+
+select public.begin_invocation (
+  'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-finish', 'req-finish', 'hash-a'
+);
+
+select is (
+  (select status from public.finish_invocation (
+    (select id from public.invocations where request_id = 'req-finish'),
+    'success', null, 200, now() - interval '2 seconds', now(),
+    'ciphertext-finish', 1::smallint, false, true
+  )),
+  'success',
+  'a success finishes the row'
+);
+
+select ok (
+  (select output_stored from public.invocations where request_id = 'req-finish'),
+  'and marks its output stored'
+);
+
+select is (
+  (select array_agg (t.transaction_type || ':' || t.status order by t.transaction_type)
+    from public.transactions as t
+    where t.invocation_id = (select id from public.invocations where request_id = 'req-finish')),
+  array['earning:settled', 'invocation:settled'],
+  'and writes exactly one settlement and one earning'
+);
+
+select is (
+  (select o.expires_at from private.invocation_outputs as o
+    where o.invocation_id = (select id from public.invocations where request_id = 'req-finish')),
+  now() + interval '24 hours',
+  'and keeps an output nobody has read for 24 hours'
+);
+
+select is (
+  (select row (ciphertext, key_version)::text from public.read_invocation_output (
+    (select id from public.invocations where request_id = 'req-finish')
+  )),
+  row ('ciphertext-finish'::text, 1::smallint)::text,
+  'read_invocation_output returns the stored output'
+);
+
+select is (
+  (select row (o.read_at, o.expires_at)::text from private.invocation_outputs as o
+    where o.invocation_id = (select id from public.invocations where request_id = 'req-finish')),
+  row (now(), now() + interval '1 hour')::text,
+  'and the first read cuts its life to an hour'
+);
+
+select public.begin_invocation (
+  'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-delivered', 'req-delivered', 'hash-a'
+);
+
+select public.finish_invocation (
+  (select id from public.invocations where request_id = 'req-delivered'),
+  'success', null, 200, now(), now(), 'ciphertext-delivered', 1::smallint, true, true
+);
+
+select is (
+  (select row (o.read_at, o.expires_at)::text from private.invocation_outputs as o
+    where o.invocation_id = (select id from public.invocations where request_id = 'req-delivered')),
+  row (now(), now() + interval '1 hour')::text,
+  'an output returned as it is stored counts as read, and is kept an hour'
+);
+
+-- A duplicate, or the loser of a race, changes nothing.
+select is (
+  (select status from public.finish_invocation (
+    (select id from public.invocations where request_id = 'req-finish'),
+    'failed', 'timeout', null, null, null, null, null, false, false
+  )),
+  'success',
+  'finishing again returns the row unchanged'
+);
+
+select is (
+  (select count (*)::integer from public.transactions
+    where invocation_id = (select id from public.invocations where request_id = 'req-finish')),
+  2,
+  'and writes no transaction'
+);
+
+-- A provider that accepted the call before answering: its answer isn't the
+-- result unless it's a failure.
+
+select public.begin_invocation (
+  'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-accepted', 'req-accepted', 'hash-a'
+);
+
+update public.invocations
+set provider_accepted_at = now()
+where request_id = 'req-accepted';
+
+select is (
+  (select status from public.finish_invocation (
+    (select id from public.invocations where request_id = 'req-accepted'),
+    'success', null, 200, now(), now(), 'ciphertext-queued', 1::smallint, false, true
+  )),
+  'processing',
+  'an accepted call keeps running when the route answers 2xx'
+);
+
+select is (
+  (select row (t.status, (select count (*) from private.invocation_outputs as o
+      where o.invocation_id = t.invocation_id))::text
+    from public.transactions as t
+    where t.invocation_id = (select id from public.invocations where request_id = 'req-accepted')),
+  row ('hold'::text, 0::bigint)::text,
+  'with its hold open and nothing stored'
+);
+
+select is (
+  (select row (status, failure_reason)::text from public.finish_invocation (
+    (select id from public.invocations where request_id = 'req-accepted'),
+    'failed', 'provider_error', 500, now(), now(), null, null, false, false
+  )),
+  row ('failed'::text, 'provider_error'::text)::text,
+  'but a failing answer ends it'
+);
+
+select is (
+  (select status from public.transactions
+    where invocation_id = (select id from public.invocations where request_id = 'req-accepted')),
+  'failed',
+  'and releases the hold'
+);
+
+-- Expiry and pruning ---------------------------------------------------------
+
+update private.invocation_outputs
+set expires_at = now() - interval '1 second'
+where invocation_id = (select id from public.invocations where request_id = 'req-finish');
+
+select is (
+  (select count (*)::integer from public.read_invocation_output (
+    (select id from public.invocations where request_id = 'req-finish')
+  )),
+  0,
+  'an expired output is no longer returned'
+);
+
+update public.invocations
+set completed_at = now() - interval '49 hours'
+where request_id = 'req-accepted';
+
+select cmp_ok (
+  public.prune_invocation_data (), '>=', 2,
+  'the pruner reports what it touched'
+);
+
+select is (
+  (select count (*)::integer from private.invocation_outputs as o
+    where o.invocation_id = (select id from public.invocations where request_id = 'req-finish')),
+  0,
+  'the pruner deletes the expired output'
+);
+
+select is (
+  (select idempotency_key from public.invocations where request_id = 'req-accepted'),
+  null::text,
+  'and releases a key 48 hours past its call'
+);
+
+select is (
+  (select idempotency_key from public.invocations where request_id = 'req-finish'),
+  'idem-finish',
+  'but keeps a recent key'
 );
 
 -- Key release ----------------------------------------------------------------

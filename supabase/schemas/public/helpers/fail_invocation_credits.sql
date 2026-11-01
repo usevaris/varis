@@ -5,8 +5,8 @@
 --
 -- No earning row is written: nothing was delivered.
 --
--- Idempotent on an already-failed row, because the gateway can retry this path
--- after a dropped connection.
+-- Idempotent on an already-failed row. Called only by finish_invocation, which
+-- locks the invocation first; service_role has no execute right.
 create or replace function public.fail_invocation_credits (
   arg_invocation_id text
 )
@@ -47,8 +47,7 @@ begin
 end;
 $$;
 
-revoke all on function public.fail_invocation_credits (text) from public, anon, authenticated;
-grant execute on function public.fail_invocation_credits (text) to service_role;
+revoke all on function public.fail_invocation_credits (text) from public, anon, authenticated, service_role;
 
 comment on function public.fail_invocation_credits is
   'Releases a hold for a failed invocation. The row stays, marked failed. No earning is written.';
