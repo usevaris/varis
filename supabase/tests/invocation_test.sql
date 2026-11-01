@@ -79,7 +79,7 @@ select has_function (
 
 select has_function (
   'public', 'expire_stale_invocations',
-  array['interval'],
+  array[]::text[],
   'expire_stale_invocations exists'
 );
 
@@ -576,9 +576,9 @@ select is (
 
 -- expire_stale_invocations ---------------------------------------------------
 --
--- A crash between begin_invocation and complete_invocation leaves a row in
--- processing forever. Without this sweeper, weekend 5 turns that into a hold
--- pinned against a real balance.
+-- A crash between begin_invocation and finish_invocation leaves a row in
+-- processing forever, with its hold pinned against a real balance.
+-- expire_stale_invocations_test.sql covers the other cases.
 
 select public.begin_invocation (
   'var_agnt_testagent00001', 'var_serv_testservice001', 'idem-stale', 'req-stale', 'hash-a'
@@ -589,7 +589,7 @@ set created_at = now() - interval '1 hour'
 where request_id = 'req-stale';
 
 select is (
-  public.expire_stale_invocations ('00:05:00'),
+  public.expire_stale_invocations (),
   1,
   'one abandoned invocation is expired'
 );
@@ -601,7 +601,7 @@ select is (
 );
 
 select is (
-  public.expire_stale_invocations ('00:05:00'),
+  public.expire_stale_invocations (),
   0,
   'expiring again is a no-op'
 );

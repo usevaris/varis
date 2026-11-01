@@ -46,4 +46,4 @@ create index invocation_outputs_expires_at_idx
 alter table private.invocation_outputs enable row level security;
 
 comment on table private.invocation_outputs is
-  'Successful invocation outputs, encrypted in application code, kept 24 hours after the invocation finishes.';
+  'Successful invocation outputs, encrypted in application code, kept an hour after first read, or 24 hours if never read.';

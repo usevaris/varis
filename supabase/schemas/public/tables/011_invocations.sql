@@ -41,9 +41,23 @@ create table public.invocations (
   provider_started_at timestamptz,
   -- When the provider said it accepted the call and will finish later (a
   -- `202 started`). Once set, the route's own answer isn't the result:
-  -- finish_invocation(arg_keep_if_accepted) leaves the row running. Set from
-  -- WP4; null on every sync call.
+  -- finish_invocation(arg_keep_if_accepted) leaves the row running. Null on
+  -- every sync call.
   provider_accepted_at timestamptz,
+
+  -- An accepted call's progress, from the provider's notifications. The
+  -- sweeper fails an accepted call with provider_stopped_reporting once
+  -- coalesce(last_provider_notification_at, provider_accepted_at) is 300
+  -- seconds old.
+  last_provider_notification_at timestamptz,
+  progress_percent smallint,
+  estimated_completion_at timestamptz,
+  -- Plain text the provider chose, shown to agents as provider_message.
+  provider_message text,
+
+  -- The ceiling: the sweeper fails a call still running past it with
+  -- deadline_exceeded. Multi-day jobs aren't supported.
+  deadline_at timestamptz not null default now() + interval '24 hours',
 
   -- Whether finish_invocation stored this call's output. A success without a
   -- stored output (too large, or from before storage) replays as "not kept";
@@ -59,8 +73,17 @@ create table public.invocations (
   constraint invocations_failure_reason_check check (
     failure_reason is null
     or failure_reason in (
-      'provider_error', 'timeout', 'schema_violation', 'gateway_error'
+      'provider_error', 'timeout', 'schema_violation', 'gateway_error',
+      'provider_stopped_reporting', 'deadline_exceeded'
     )
+  ),
+
+  constraint invocations_progress_percent_check check (
+    progress_percent between 0 and 100
+  ),
+
+  constraint invocations_provider_message_length_check check (
+    char_length(provider_message) <= 160
   ),
 
   -- A failure always states why. A success never does.
