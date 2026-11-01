@@ -3,15 +3,18 @@
 // transaction and ignores a report on a call already over.
 //
 // A completed result is checked against the service's output schema, as a
-// sync answer is. Its output is stored for 24 hours, waiting for its first
-// read; one larger than 4 MB of JSON isn't stored.
+// sync answer is, and must be at most 4 MB of JSON. Its output is stored for
+// 24 hours, waiting for its first read.
 
 import {
   describeErrors,
   type ServiceValidators,
   validatorsFor,
 } from "@/lib/gateway/validators";
-import { encryptOutput } from "@/lib/crypto/output-encryption";
+import {
+  encryptOutput,
+  isOutputTooLarge,
+} from "@/lib/crypto/output-encryption";
 import type {
   FailureReason,
   InvocationRow,
@@ -29,6 +32,14 @@ export async function recordCompletion(
 ): Promise<Response> {
   const { invocation, requestId } = context;
   if (invocation.status !== "processing") return endedAnswer(invocation, requestId);
+
+  if (isOutputTooLarge(JSON.stringify(result))) {
+    console.warn("[notifications] completed result is too large", {
+      requestId,
+      invocationId: invocation.id,
+    });
+    return await endWith(context, { status: "failed", reason: "output_too_large" });
+  }
 
   const validateOutput = await loadOutputValidator(context);
   if (validateOutput === "unavailable") return internalErrorAnswer(requestId);
@@ -117,6 +128,14 @@ async function endWith(
       code: "schema_violation",
       message: "result does not match the service's output schema.",
       details: ending.details,
+    });
+  }
+  if (ending.status === "failed" && ending.reason === "output_too_large") {
+    return answer(413, requestId, false, {
+      code: "provider_error",
+      message: "result is larger than 4 MB of JSON. Return a large result " +
+        "as a URL to your own storage instead.",
+      failure_reason: "output_too_large",
     });
   }
   return answer(200, requestId, false);

@@ -74,7 +74,7 @@ create table public.invocations (
     failure_reason is null
     or failure_reason in (
       'provider_error', 'timeout', 'schema_violation', 'gateway_error',
-      'provider_stopped_reporting', 'deadline_exceeded'
+      'provider_stopped_reporting', 'deadline_exceeded', 'output_too_large'
     )
   ),
 

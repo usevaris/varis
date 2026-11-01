@@ -349,14 +349,27 @@ describe("stored outputs", () => {
     });
   });
 
-  it("returns an output too large to store once, then says it wasn't kept", async () => {
+  it("fails an output over 4 MB as output_too_large, and refunds", async () => {
     const large = { temp_c: 31, padding: "x".repeat(4 * 1024 * 1024) };
     fetchMock.mockResolvedValueOnce(Response.json(large));
+    const before = db.balances[CONSUMER];
 
-    const first = await call();
+    const result = await call();
 
-    expect(first).toMatchObject({ ok: true, output: large });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.status).toBe(502);
+    expect(result.error.code).toBe("provider_error");
+    expect(db.invocations[0].failure_reason).toBe("output_too_large");
+    expect(db.balances[CONSUMER]).toBe(before);
     expect(db.outputs).toEqual({});
+  });
+
+  it("says a success from before output storage wasn't kept", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    await call();
+    db.invocations[0].output_stored = false;
+    db.outputs = {};
 
     const replay = await call();
 

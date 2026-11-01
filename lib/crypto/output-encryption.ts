@@ -16,19 +16,32 @@ import {
  * Stored format: base64 of iv (12 bytes) || auth tag (16 bytes) || ciphertext.
  */
 
-/** Outputs larger than this, as JSON, aren't stored. */
-export const MAX_STORED_OUTPUT_BYTES = 4 * 1024 * 1024;
+/**
+ * The largest output Varis delivers, as JSON. Vercel caps a function's
+ * request and response bodies at 4.5 MB, so a larger output couldn't reach
+ * the agent, or arrive in a notification. The gateway fails a call whose
+ * output is over this with output_too_large and refunds it; large results
+ * travel as a URL to the provider's own storage instead.
+ */
+export const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
+
+/** Whether an output, as the JSON text it travels as, is over the limit. */
+export function isOutputTooLarge(json: string): boolean {
+  return Buffer.byteLength(json, "utf8") > MAX_OUTPUT_BYTES;
+}
 
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
 export type EncryptedOutput = { ciphertext: string; keyVersion: number };
 
-/** The output encrypted for storage, or null when it's too large to keep. */
+/**
+ * The output encrypted for storage, or null when it's too large to keep. The
+ * gateway fails such a call before it gets here; the check stays as a guard.
+ */
 export function encryptOutput(value: unknown): EncryptedOutput | null {
   const plaintext = Buffer.from(JSON.stringify(value), "utf8");
-  // TODO: Known limitation to work on in the future.
-  if (plaintext.length > MAX_STORED_OUTPUT_BYTES) return null;
+  if (plaintext.length > MAX_OUTPUT_BYTES) return null;
 
   const keyVersion = currentInvocationKeyVersion();
   const iv = randomBytes(IV_BYTES);

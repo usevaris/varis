@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
   decryptOutput,
   encryptOutput,
-  MAX_STORED_OUTPUT_BYTES,
+  MAX_OUTPUT_BYTES,
 } from "./output-encryption";
 
 const TEST_KEY = Buffer.alloc(32, 1).toString("base64");
@@ -68,8 +68,8 @@ describe("output encryption", () => {
 
   it("doesn't store an output larger than 4 MB of JSON", () => {
     // JSON adds the two quotes, so this is one byte over.
-    const justOver = "x".repeat(MAX_STORED_OUTPUT_BYTES - 1);
-    const justUnder = "x".repeat(MAX_STORED_OUTPUT_BYTES - 2);
+    const justOver = "x".repeat(MAX_OUTPUT_BYTES - 1);
+    const justUnder = "x".repeat(MAX_OUTPUT_BYTES - 2);
 
     expect(encryptOutput(justOver)).toBeNull();
     expect(encryptOutput(justUnder)).not.toBeNull();

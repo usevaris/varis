@@ -319,6 +319,23 @@ describe("POST /api/v1/invocations/{invocation_id}/notifications", () => {
       expect(db.balances[CONSUMER]).toBe(held + chargeCredits(PRICE));
     });
 
+    it("fails a result over 4 MB with 413 and output_too_large, and refunds", async () => {
+      const held = db.balances[CONSUMER];
+
+      const response = await notify({
+        status: "completed",
+        result: { temp_c: 31, padding: "x".repeat(4 * 1024 * 1024) },
+      });
+
+      expect(response.status).toBe(413);
+      expect(await response.json()).toMatchObject({
+        continue: false,
+        error: { code: "provider_error", failure_reason: "output_too_large" },
+      });
+      expect(db.invocations[0].failure_reason).toBe("output_too_large");
+      expect(db.balances[CONSUMER]).toBe(held + chargeCredits(PRICE));
+    });
+
     it("asks the SDK to retry when Varis can't record it", async () => {
       db.rpcErrors.finish_invocation = { message: "deadlock detected" };
 

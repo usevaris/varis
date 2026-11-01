@@ -8,6 +8,7 @@ import { VARIS_API_BASE_URL } from "@/lib/constants";
 import { signRequest } from "@/lib/crypto/signing";
 import { toQueryString } from "@/lib/gateway/query-string";
 import { resolvesToPublicAddress } from "@/lib/gateway/endpoint-address";
+import { isOutputTooLarge } from "@/lib/crypto/output-encryption";
 import type { FailureReason } from "./errors";
 
 /** How long the provider has to answer, body included. */
@@ -187,6 +188,21 @@ export async function callProvider(args: {
           : "provider_error";
       return {
         outcome: { status: "failed", reason },
+        providerStatusCode,
+        startedAt,
+        completedAt: new Date(),
+      };
+    }
+
+    // Checked before parsing: Varis couldn't deliver it, whatever its shape.
+    if (isOutputTooLarge(text)) {
+      console.warn("[gateway] provider output is too large", {
+        requestId,
+        invocationId,
+        bytes: Buffer.byteLength(text, "utf8"),
+      });
+      return {
+        outcome: { status: "failed", reason: "output_too_large" },
         providerStatusCode,
         startedAt,
         completedAt: new Date(),

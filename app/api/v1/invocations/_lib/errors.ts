@@ -31,7 +31,10 @@ export type FailureReason =
   // An accepted call that stopped reporting for 300 seconds.
   | "provider_stopped_reporting"
   // A call still running 24 hours after it began.
-  | "deadline_exceeded";
+  | "deadline_exceeded"
+  // An output over 4 MB of JSON, more than Varis can deliver. Large results
+  // travel as a URL instead.
+  | "output_too_large";
 
 export type InvocationRow = {
   id: string;
@@ -85,6 +88,12 @@ export const FAILURE_RESPONSES: Record<
     code: "timeout",
     message:
       "The provider didn't finish within 24 hours. You weren't charged. The provider has been told to stop the job.",
+  },
+  output_too_large: {
+    status: 502,
+    code: "provider_error",
+    message:
+      "The provider returned an output larger than Varis can deliver. You weren't charged.",
   },
 };
 
@@ -177,8 +186,7 @@ export type InvokeFailure = {
  *
  * A replayed success carries its output while it's kept: an hour after it was
  * first returned, or 24 hours after the call finished if nobody read it.
- * Without one, outputKept is false: the output was too large to store, or the
- * call predates storage.
+ * Without one, outputKept is false: the call predates storage.
  *
  * A call still running is inProgress, with what the provider last reported
  * and when to ask again. It's neither a success nor a failure yet.

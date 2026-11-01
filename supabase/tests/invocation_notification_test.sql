@@ -6,7 +6,7 @@
 
 begin;
 
-select plan (28);
+select plan (29);
 
 -- Structure ------------------------------------------------------------------
 
@@ -280,6 +280,14 @@ select is (
   (select status from public.accept_invocation (pg_temp.call ('a'), null, null)),
   'success',
   'accepting a finished call returns it as it is'
+);
+
+select is (
+  (select status || '/' || failure_reason from public.finish_invocation (
+    pg_temp.call ('b'), 'failed', 'output_too_large', null, null, now(), null, null, false, false
+  )),
+  'failed/output_too_large',
+  'an output too large to deliver fails the call'
 );
 
 -- Pruning --------------------------------------------------------------------

@@ -25,8 +25,7 @@ export type FinalResult = Omit<ProviderResult, "outcome"> & { outcome: Outcome }
  * reported here; the agent still gets the true outcome.
  *
  * This response is the output's first read, so it's kept for an hour, for a
- * retry after a lost response. One too large to store is still returned this
- * once.
+ * retry after a lost response.
  */
 export async function finishInvocation(
   context: InvokeContext,
