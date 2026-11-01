@@ -273,8 +273,42 @@ export function internalError(
   );
 }
 
-/** The one place an invocation outcome becomes an HTTP response. */
-export function invokeResultToResponse(result: InvokeServiceResult): Response {
+/**
+ * A failed credential check as an invocation outcome, so the REST routes
+ * answer it in the same shape as every other error.
+ */
+export function agentAuthFailure(
+  requestId: string,
+  auth: { status: number; message: string },
+): InvokeFailure {
+  const code = auth.status === 403
+    ? "forbidden"
+    : auth.status === 500
+    ? "internal_error"
+    : "unauthorized";
+  return fail(requestId, auth.status, code, auth.message);
+}
+
+/**
+ * The one place an invocation outcome becomes an HTTP response.
+ *
+ * A response about an invocation also names it in `X-Varis-Invocation-Id`.
+ * `POST /v1/invoke` passes its `idempotencyKey`, echoed in `Idempotency-Key`,
+ * so a client that let its library choose the key can still retry with it.
+ */
+export function invokeResultToResponse(
+  result: InvokeServiceResult,
+  { idempotencyKey }: { idempotencyKey?: string } = {},
+): Response {
+  const response = invokeResultToBody(result);
+  if (result.invocationId) {
+    response.headers.set("X-Varis-Invocation-Id", result.invocationId);
+    if (idempotencyKey) response.headers.set("Idempotency-Key", idempotencyKey);
+  }
+  return response;
+}
+
+function invokeResultToBody(result: InvokeServiceResult): Response {
   if (result.ok) {
     if (result.replayed) {
       return apiSuccess(

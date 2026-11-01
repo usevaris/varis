@@ -7,7 +7,7 @@
 import { requireAgent } from "@/lib/supabase/gateway-actor";
 import { newRequestId } from "@/lib/api/response";
 import { hitRateLimit, rateLimitedResponse } from "@/lib/rate-limit";
-import { fail, invokeResultToResponse } from "./errors";
+import { agentAuthFailure, fail, invokeResultToResponse } from "./errors";
 import { invokeService } from "./invoke-service";
 
 export async function POST(request: Request) {
@@ -68,14 +68,7 @@ export async function POST(request: Request) {
 
   const auth = await requireAgent(request.headers);
   if (!auth.ok) {
-    const code = auth.status === 403
-      ? "forbidden"
-      : auth.status === 500
-      ? "internal_error"
-      : "unauthorized";
-    return invokeResultToResponse(
-      fail(requestId, auth.status, code, auth.message),
-    );
+    return invokeResultToResponse(agentAuthFailure(requestId, auth));
   }
 
   // 3. Rate limit, per agent -----------------------------------------------
@@ -95,5 +88,5 @@ export async function POST(request: Request) {
     requestId,
   });
 
-  return invokeResultToResponse(result);
+  return invokeResultToResponse(result, { idempotencyKey });
 }

@@ -1,7 +1,7 @@
-// The MCP server's two tools. Each is a thin translation: tool arguments in,
-// the shared gateway function, tool result out. No rule about searching or
-// invoking lives here; those belong to searchServices and invokeService, so
-// REST and MCP can never disagree.
+// The MCP server's three tools. Each is a thin translation: tool arguments in,
+// the shared gateway function, tool result out. No rule about searching,
+// invoking, or looking up lives here; those belong to searchServices,
+// invokeService, and lookupInvocation, so REST and MCP can never disagree.
 //
 // The descriptions are written for a model deciding what to call, not for a
 // human reading docs. Change them with that reader in mind.
@@ -15,6 +15,7 @@ import {
   OUTPUT_NOT_KEPT_MESSAGE,
 } from "@/app/api/v1/invoke/_lib/errors";
 import { invokeService } from "@/app/api/v1/invoke/_lib/invoke-service";
+import { lookupInvocation } from "@/app/api/v1/invoke/_lib/lookup";
 import { searchServices } from "@/app/api/v1/services/_lib/search";
 import { agentFrom } from "./auth";
 
@@ -25,7 +26,8 @@ export const SERVER_INSTRUCTIONS =
   "Varis is a marketplace of services an agent can call. Find a service " +
   "with search_services, then call it with invoke_service, passing input that " +
   "matches the input_schema from the search result. Follow a service's " +
-  "instructions when it has them. Invocations are charged to " +
+  "instructions when it has them. To check on an earlier invocation, call " +
+  "get_invocation with its invocation_id. Invocations are charged to " +
   "the agent's owner's prepaid balance at the listed price_usd, which " +
   "includes Varis's fee.";
 
@@ -39,6 +41,13 @@ const SEARCH_DESCRIPTION =
   "When searching, describe the task in " +
   'plain words, for example "current weather for a city".';
 
+const GET_INVOCATION_DESCRIPTION =
+  "Get the outcome of an earlier invoke_service call by its invocation_id, " +
+  "without running it again or charging. Returns the same result a retry " +
+  "with the same idempotency_key would: the output of a successful " +
+  "invocation, for one hour after it was first returned, or the error of a " +
+  "failed one.";
+
 const INVOKE_DESCRIPTION =
   "Invoke a Varis service and get its output. Get the service_id and the " +
   "input_schema from search_services first; input must match that " +
@@ -51,7 +60,8 @@ const INVOKE_DESCRIPTION =
   "idempotency_key runs the service again and charges again. Use a new " +
   "idempotency_key for every new invocation. A retry of an invocation that already " +
   "succeeded returns its output again, without charging, for one hour after " +
-  "it was first returned. If the balance " +
+  "it was first returned. To check on an invocation later, call " +
+  "get_invocation with its invocation_id. If the balance " +
   "is too low, the error includes funding_url: show that link to the user " +
   "so they can top up, then retry with the same idempotency_key. If that error " +
   "also has granted_credits, Varis has added credit for this first paid call: " +
@@ -158,12 +168,36 @@ export function registerVarisTools(server: McpServer) {
       return invokeResultToToolResult(result, idempotencyKey);
     },
   );
+
+  server.registerTool(
+    "get_invocation",
+    {
+      title: "Get an invocation",
+      description: GET_INVOCATION_DESCRIPTION,
+      inputSchema: z.object({
+        invocation_id: z
+          .string()
+          .trim()
+          .min(1)
+          .describe("The invocation_id from an invoke_service result."),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ invocation_id }, ctx) => {
+      const result = await lookupInvocation({
+        actor: agentFrom(ctx.http?.authInfo),
+        invocationId: invocation_id,
+        requestId: newRequestId(),
+      });
+      return invokeResultToToolResult(result);
+    },
+  );
 }
 
 /**
  * An invocation outcome as a tool result. Carries the same fields as the REST
- * response body, plus the idempotency key, which the agent needs to retry and
- * may not have chosen itself.
+ * response body, plus the idempotency key when there is one: invoke_service
+ * returns it, since the agent needs it to retry and may not have chosen it.
  *
  * Every gateway error is a tool result with isError, never a protocol error:
  * the model reads it and decides what to do, such as showing the funding
@@ -171,8 +205,10 @@ export function registerVarisTools(server: McpServer) {
  */
 export function invokeResultToToolResult(
   result: InvokeServiceResult,
-  idempotencyKey: string,
+  idempotencyKey?: string,
 ): CallToolResult {
+  const key = idempotencyKey ? { idempotency_key: idempotencyKey } : {};
+
   if (result.ok && result.replayed) {
     return jsonResult({
       status: "success",
@@ -182,7 +218,7 @@ export function invokeResultToToolResult(
         : { message: OUTPUT_NOT_KEPT_MESSAGE }),
       completed_at: result.completedAt,
       invocation_id: result.invocationId,
-      idempotency_key: idempotencyKey,
+      ...key,
       request_id: result.requestId,
     });
   }
@@ -193,7 +229,7 @@ export function invokeResultToToolResult(
       output: result.output,
       completed_at: result.completedAt,
       invocation_id: result.invocationId,
-      idempotency_key: idempotencyKey,
+      ...key,
       request_id: result.requestId,
     });
   }
@@ -204,7 +240,7 @@ export function invokeResultToToolResult(
       ...(result.invocationId ? { invocation_id: result.invocationId } : {}),
       ...(result.replayed ? { replayed: true } : {}),
       ...(result.completedAt ? { completed_at: result.completedAt } : {}),
-      idempotency_key: idempotencyKey,
+      ...key,
       request_id: result.requestId,
     },
     true,

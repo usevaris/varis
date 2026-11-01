@@ -142,14 +142,15 @@ describe("POST /api/v1/mcp", () => {
 
     it("accepts an OAuth access token", async () => {
       const result = await resultOf(await rpc("tools/list", {}, OAUTH_TOKEN));
-      expect(result.tools).toHaveLength(2);
+      expect(result.tools).toHaveLength(3);
     });
   });
 
-  it("lists exactly search_services and invoke_service", async () => {
+  it("lists exactly search_services, invoke_service, and get_invocation", async () => {
     const result = await resultOf(await rpc("tools/list"));
 
     expect(result.tools.map((t: { name: string }) => t.name).sort()).toEqual([
+      "get_invocation",
       "invoke_service",
       "search_services",
     ]);
@@ -212,6 +213,48 @@ describe("POST /api/v1/mcp", () => {
       idempotency_key: "idem-1",
     });
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("get_invocation returns an earlier invocation's output without charging", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    await callTool("invoke_service", {
+      service_id: SERVICE_ID,
+      input: { city: "Lagos" },
+      idempotency_key: "idem-1",
+    });
+    const before = db.balances[CONSUMER];
+
+    const { result, body } = await callTool("get_invocation", {
+      invocation_id: "var_invk_00000000000001",
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(body).toMatchObject({
+      status: "success",
+      replayed: true,
+      output: { temp_c: 31 },
+      invocation_id: "var_invk_00000000000001",
+    });
+    expect(body).not.toHaveProperty("idempotency_key");
+    expect(db.balances[CONSUMER]).toBe(before);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("get_invocation reports another owner's invocation as not found", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    await callTool("invoke_service", {
+      service_id: SERVICE_ID,
+      input: { city: "Lagos" },
+      idempotency_key: "idem-1",
+    });
+    db.invocations[0].agent_owner_id = "var_ownr_someoneelse0001";
+
+    const { result, body } = await callTool("get_invocation", {
+      invocation_id: "var_invk_00000000000001",
+    });
+
+    expect(result.isError).toBe(true);
+    expect(body.error.code).toBe("not_found");
   });
 
   it("invoke_service generates an idempotency key when none is given", async () => {

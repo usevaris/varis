@@ -6,7 +6,7 @@
 //   }));
 //
 // It mirrors only what the callers depend on: credential lookup, the service
-// row, and the ledger's find, allowed, begin (with its hold), finish cycle,
+// and invocation rows, and the ledger's find, allowed, begin (with its hold), finish cycle,
 // with stored outputs.
 // Whether the SQL is correct is the pgTAP suite's job.
 //
@@ -237,6 +237,7 @@ const RPC: Record<string, (args: Row) => ReturnType<typeof rpcResult>> = {
       input_hash: args.arg_input_hash,
       request_id: args.arg_request_id,
       owner_id: agent.owner_id,
+      agent_owner_id: agent.owner_id,
       price_credits: priceCredits,
       status: "processing",
       failure_reason: null,
@@ -342,6 +343,10 @@ export function fakeAdmin() {
               if (table === "services") {
                 const service = db.services.find((s) => s[column] === value);
                 return { data: service ? { ...service } : null, error: null };
+              }
+              if (table === "invocations") {
+                const row = db.invocations.find((r) => r[column] === value);
+                return { data: row ? { ...row } : null, error: null };
               }
               throw new Error(`unexpected table ${table}`);
             },
