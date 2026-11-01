@@ -10,6 +10,7 @@ vi.hoisted(() => {
   ).toString("base64");
   process.env.VARIS_SIGNING_KEY_ID = "test-key";
   process.env.FUNDING_LINK_SECRET = "test-funding-secret";
+  process.env.INVOCATION_DATA_KEY = Buffer.alloc(32, 1).toString("base64");
 });
 
 vi.mock("@/lib/supabase/admin", async () => ({
@@ -221,7 +222,8 @@ describe("invokeService", () => {
         expect.objectContaining({ message: expect.stringContaining("city") }),
       ]),
     });
-    expect(db.rpcCalls).toEqual([]);
+    // Only the replay lookup, which runs before anything is checked.
+    expect(db.rpcCalls).toEqual(["find_invocation_by_key"]);
     expect(fetchMock).not.toHaveBeenCalled();
 
     const response = invokeResultToResponse(result);
@@ -229,6 +231,116 @@ describe("invokeService", () => {
     const body = await response.json();
     expect(body.error.code).toBe("input_schema_violation");
     expect(body.error.details.length).toBeGreaterThan(0);
+  });
+});
+
+describe("replays and conflicts", () => {
+  it("rejects the same key with a different input, without calling the provider", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    await call({ city: "Lagos" });
+
+    const result = await call({ city: "Abuja" });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.status).toBe(409);
+    expect(result.error).toEqual({
+      code: "conflict",
+      message:
+        "This idempotency key was already used for a different service or input.",
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(db.invocations).toHaveLength(1);
+  });
+
+  it("replays the same input with its keys in another order", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    await call({ city: "Lagos", units: "metric" });
+
+    const result = await call({ units: "metric", city: "Lagos" });
+
+    expect(result).toMatchObject({ ok: true, replayed: true });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("replays a row without a stored hash for any input", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    await call({ city: "Lagos" });
+    db.invocations[0].input_hash = null;
+
+    const result = await call({ city: "Abuja" });
+
+    expect(result).toMatchObject({ ok: true, replayed: true });
+  });
+
+  it("replays before the funding check: an empty balance still gets the outcome", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    await call();
+    db.balances[CONSUMER] = 0;
+    db.grantedOwners.add(CONSUMER);
+    db.rpcCalls = [];
+
+    const result = await call();
+
+    expect(result).toMatchObject({ ok: true, replayed: true });
+    expect(db.rpcCalls).toEqual(["find_invocation_by_key"]);
+  });
+
+  it("leaves no row when the hold loses a race, so a same-key retry starts clean", async () => {
+    // The pre-check sees enough; the hold inside begin_invocation doesn't.
+    db.rpcErrors.begin_invocation = {
+      message: "insufficient_funds",
+      details: "25",
+    } as never;
+
+    const first = await call();
+
+    expect(first.ok).toBe(false);
+    if (first.ok) return;
+    expect(first.status).toBe(402);
+    expect(first.error).toMatchObject({ shortfall_credits: 25 });
+    expect(db.invocations).toHaveLength(0);
+
+    delete db.rpcErrors.begin_invocation;
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    const retry = await call();
+
+    expect(retry).toMatchObject({ ok: true, output: { temp_c: 31 } });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+});
+
+describe("gateway_error", () => {
+  it("fails a call the gateway couldn't send, refunds it, and blames Varis", async () => {
+    // A declared GET field that accepts any value, given an object: it passes
+    // the schema but can't be flattened into a query string, so callProvider
+    // throws before any request leaves.
+    db.services[0].method = "GET";
+    db.services[0].input_schema = { type: "object", properties: { city: {} } };
+    db.services[0].content_hash = "hash-any-city";
+    const before = db.balances[CONSUMER];
+
+    const result = await call({ city: { nested: true } });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.status).toBe(500);
+    expect(result.error).toEqual({
+      code: "internal_error",
+      message:
+        "Something went wrong on Varis's side before the provider was called. You weren't charged.",
+    });
+    expect(result.invocationId).toBe("var_invk_00000000000001");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(db.invocations[0]).toMatchObject({
+      status: "failed",
+      failure_reason: "gateway_error",
+    });
+    expect(db.balances[CONSUMER]).toBe(before);
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ where: "gateway.sign_request" }),
+    );
   });
 });
 

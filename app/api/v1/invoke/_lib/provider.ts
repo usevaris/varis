@@ -23,8 +23,9 @@ export type ProviderResult = {
     | { status: "success"; payload: unknown }
     | { status: "failed"; reason: FailureReason };
   providerStatusCode: number | null;
-  startedAt: Date;
-  completedAt: Date;
+  // Null only when the gateway failed before calling the provider.
+  startedAt: Date | null;
+  completedAt: Date | null;
 };
 
 function truncate(text: string) {

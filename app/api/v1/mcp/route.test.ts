@@ -10,6 +10,7 @@ vi.hoisted(() => {
   ).toString("base64");
   process.env.VARIS_SIGNING_KEY_ID = "test-key";
   process.env.FUNDING_LINK_SECRET = "test-funding-secret";
+  process.env.INVOCATION_DATA_KEY = Buffer.alloc(32, 1).toString("base64");
 });
 
 vi.mock("@/lib/supabase/admin", async () => ({

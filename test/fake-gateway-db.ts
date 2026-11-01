@@ -6,7 +6,8 @@
 //   }));
 //
 // It mirrors only what the callers depend on: credential lookup, the service
-// row, and the ledger's allowed, begin, hold, settle, fail, complete cycle.
+// row, and the ledger's find, allowed, begin (with its hold), settle, fail,
+// complete cycle.
 // Whether the SQL is correct is the pgTAP suite's job.
 //
 // app/api/v1/invoke/route.test.ts keeps its own, fuller copy.
@@ -142,6 +143,11 @@ function rpcResult(data: unknown, error: RpcError = null) {
   const result = { data, error };
   return {
     single: async () => result,
+    // A setof function: the first row, or null when there is none.
+    maybeSingle: async () => ({
+      data: Array.isArray(data) ? data[0] ?? null : data,
+      error,
+    }),
     then: (resolve: (v: typeof result) => unknown) => resolve(result),
   };
 }
@@ -149,6 +155,12 @@ function rpcResult(data: unknown, error: RpcError = null) {
 const findAgent = (id: unknown) => db.agents.find((a) => a.id === id);
 const findService = (id: unknown) => db.services.find((s) => s.id === id);
 const findInvocation = (id: unknown) => db.invocations.find((i) => i.id === id);
+const findByKey = (args: Row) =>
+  db.invocations.find(
+    (i) =>
+      i.agent_id === args.arg_agent_id &&
+      i.idempotency_key === args.arg_idempotency_key,
+  );
 
 const RPC: Record<string, (args: Row) => ReturnType<typeof rpcResult>> = {
   check_invocation_allowed(args) {
@@ -172,34 +184,57 @@ const RPC: Record<string, (args: Row) => ReturnType<typeof rpcResult>> = {
     return verdict(null);
   },
 
+  find_invocation_by_key(args) {
+    const existing = findByKey(args);
+    return rpcResult(existing ? [{ ...existing }] : []);
+  },
+
+  // Holds the credits for a new row in the same step. A failed hold leaves
+  // no row, as the rollback does in SQL.
   begin_invocation(args) {
-    const existing = db.invocations.find(
-      (i) =>
-        i.agent_id === args.arg_agent_id &&
-        i.idempotency_key === args.arg_idempotency_key,
-    );
-    if (existing) return rpcResult({ ...existing });
+    const existing = findByKey(args);
+    if (existing) {
+      if (
+        existing.service_id !== args.arg_service_id ||
+        (existing.input_hash !== null &&
+          existing.input_hash !== args.arg_input_hash)
+      ) {
+        return rpcResult(null, { message: "idempotency_key_reuse" });
+      }
+      return rpcResult({ ...existing });
+    }
+    const agent = findAgent(args.arg_agent_id)!;
+    const priceCredits = findService(args.arg_service_id)!
+      .price_credits as number;
+    const charge = chargeCredits(priceCredits);
+    if (priceCredits > 0) {
+      const perCall = agent.per_call_credit_limit as number | null;
+      if (perCall !== null && charge > perCall) {
+        return rpcResult(null, { message: "per_call_limit_exceeded" });
+      }
+      const available = db.balances[agent.owner_id as string] ?? 0;
+      if (charge > available) {
+        return rpcResult(null, {
+          message: "insufficient_funds",
+          details: String(charge - available),
+        });
+      }
+      db.balances[agent.owner_id as string] -= charge;
+    }
     const row = {
       id: `var_invk_${String(++db.seq).padStart(14, "0")}`,
       agent_id: args.arg_agent_id,
       service_id: args.arg_service_id,
       idempotency_key: args.arg_idempotency_key,
+      input_hash: args.arg_input_hash,
       request_id: args.arg_request_id,
-      owner_id: findAgent(args.arg_agent_id)!.owner_id,
-      price_credits: findService(args.arg_service_id)!.price_credits,
+      owner_id: agent.owner_id,
+      price_credits: priceCredits,
       status: "processing",
       failure_reason: null,
     };
     db.invocations.push(row);
     return rpcResult({ ...row });
-  },
-
-  hold_invocation_credits(args) {
-    const invocation = findInvocation(args.arg_invocation_id)!;
-    db.balances[invocation.owner_id as string] -= chargeCredits(
-      invocation.price_credits as number,
-    );
-    return rpcResult(null);
   },
 
   settle_invocation: () => rpcResult([]),

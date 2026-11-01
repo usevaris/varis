@@ -20,11 +20,19 @@ import { FUNDING_LINK_TTL_SECONDS } from "@/lib/payments/funding-link";
 /** Every code except insufficient_funds, which has its own shape. */
 type PlainErrorCode = Exclude<ErrorCode, "insufficient_funds">;
 
-export type FailureReason = "provider_error" | "timeout" | "schema_violation";
+export type FailureReason =
+  | "provider_error"
+  | "timeout"
+  | "schema_violation"
+  // Varis failed before or while calling the provider. Never the provider's
+  // fault, so provider metrics leave it out.
+  | "gateway_error";
 
 export type InvocationRow = {
   id: string;
   request_id: string;
+  service_id: string;
+  input_hash: string | null;
   status: "processing" | "success" | "failed";
   failure_reason: FailureReason | null;
 };
@@ -48,6 +56,12 @@ export const FAILURE_RESPONSES: Record<
     status: 502,
     code: "schema_violation",
     message: "The provider returned output that does not match its schema.",
+  },
+  gateway_error: {
+    status: 500,
+    code: "internal_error",
+    message:
+      "Something went wrong on Varis's side before the provider was called. You weren't charged.",
   },
 };
 
@@ -91,11 +105,12 @@ export const BEGIN_ERRORS: Record<
   idempotency_key_reuse: {
     status: 409,
     code: "conflict",
-    message: "This Idempotency-Key was already used for a different service.",
+    message:
+      "This idempotency key was already used for a different service or input.",
   },
 };
 
-/** Spend-limit codes from check_invocation_allowed. */
+/** Spend-limit codes from check_invocation_allowed and begin_invocation's hold. */
 export const LIMIT_MESSAGES: Record<string, string> = {
   per_call_limit_exceeded:
     "This call costs more than the agent's per-call limit allows.",

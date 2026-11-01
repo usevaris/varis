@@ -12,6 +12,7 @@ const { publicKeyPem } = vi.hoisted(() => {
   ).toString("base64");
   process.env.VARIS_SIGNING_KEY_ID = "test-key";
   process.env.FUNDING_LINK_SECRET = "test-funding-secret";
+  process.env.INVOCATION_DATA_KEY = Buffer.alloc(32, 1).toString("base64");
   return {
     publicKeyPem: publicKey.export({ type: "spki", format: "pem" }) as string,
   };
@@ -42,7 +43,7 @@ const db = vi.hoisted(() => ({
   fromCalls: [] as string[],
   failComplete: false,
   failSettle: false,
-  /** Set to a reason code to make hold_invocation_credits raise. */
+  /** Set to a reason code to make the hold inside begin_invocation raise. */
   holdRaises: null as string | null,
   /** What grant_first_invocation_credits returns: 0 once an owner has had one. */
   grantCredits: 0,
@@ -57,8 +58,26 @@ function rpcResult(
   const result = { data, error };
   return {
     single: async () => result,
+    // A setof function: the first row, or null when there is none.
+    maybeSingle: async () => ({
+      data: Array.isArray(data) ? data[0] ?? null : data,
+      error,
+    }),
     then: (resolve: (v: typeof result) => unknown) => resolve(result),
   };
+}
+
+function findByKey(args: Row) {
+  return db.invocations.find(
+    (i) =>
+      i.agent_id === args.arg_agent_id &&
+      i.idempotency_key === args.arg_idempotency_key,
+  );
+}
+
+function findInvocationByKey(args: Row) {
+  const existing = findByKey(args);
+  return rpcResult(existing ? [{ ...existing }] : [], null);
 }
 
 function beginInvocation(args: Row) {
@@ -71,13 +90,13 @@ function beginInvocation(args: Row) {
     return rpcResult(null, { message: "service_not_invocable" });
   }
 
-  const existing = db.invocations.find(
-    (i) =>
-      i.agent_id === args.arg_agent_id &&
-      i.idempotency_key === args.arg_idempotency_key,
-  );
+  const existing = findByKey(args);
   if (existing) {
-    if (existing.service_id !== args.arg_service_id) {
+    if (
+      existing.service_id !== args.arg_service_id ||
+      (existing.input_hash !== null &&
+        existing.input_hash !== args.arg_input_hash)
+    ) {
       return rpcResult(null, { message: "idempotency_key_reuse" });
     }
     return rpcResult({ ...existing }, null);
@@ -91,6 +110,7 @@ function beginInvocation(args: Row) {
     provider_owner_id: service.owner_id,
     request_id: args.arg_request_id,
     idempotency_key: args.arg_idempotency_key,
+    input_hash: args.arg_input_hash,
     price_credits: service.price_credits,
     status: "processing",
     failure_reason: null,
@@ -99,6 +119,9 @@ function beginInvocation(args: Row) {
     provider_completed_at: null,
     completed_at: null,
   };
+  // The hold commits with the row or not at all, as in SQL.
+  const holdError = holdInvocationCredits(row);
+  if (holdError) return rpcResult(null, holdError);
   db.invocations.push(row);
   return rpcResult({ ...row }, null);
 }
@@ -175,27 +198,21 @@ function checkInvocationAllowed(args: Row) {
   );
 }
 
-function holdInvocationCredits(args: Row) {
+/** The hold begin_invocation takes for a new row. Returns its error, if any. */
+function holdInvocationCredits(
+  invocation: Row,
+): { message: string; details?: string } | null {
   if (db.holdRaises) {
-    const price = chargeCredits(
-      db.invocations.find((i) => i.id === args.arg_invocation_id)
-        ?.price_credits as number,
-    );
-    return rpcResult(null, {
+    return {
       message: db.holdRaises,
       details: db.holdRaises === "insufficient_funds"
-        ? String(price)
+        ? String(chargeCredits(invocation.price_credits as number))
         : undefined,
-    });
+    };
   }
 
-  const invocation = db.invocations.find((i) =>
-    i.id === args.arg_invocation_id
-  );
-  if (!invocation) return rpcResult(null, { message: "invocation_not_found" });
-
   const price = invocation.price_credits as number;
-  if (price === 0) return rpcResult(null, null);
+  if (price === 0) return null;
 
   const fee = feeCredits(price);
   const id = `var_txn_${String(++db.seq).padStart(14, "0")}`;
@@ -210,7 +227,7 @@ function holdInvocationCredits(args: Row) {
     invocation_id: invocation.id,
   });
   db.balances[invocation.owner_id as string] -= price + fee;
-  return rpcResult(id, null);
+  return null;
 }
 
 function settleInvocation(args: Row) {
@@ -302,13 +319,11 @@ function fakeAdmin() {
     },
     rpc(name: string, args: Row) {
       db.rpcCalls.push({ name, args });
+      if (name === "find_invocation_by_key") return findInvocationByKey(args);
       if (name === "begin_invocation") return beginInvocation(args);
       if (name === "complete_invocation") return completeInvocation(args);
       if (name === "check_invocation_allowed") {
         return checkInvocationAllowed(args);
-      }
-      if (name === "hold_invocation_credits") {
-        return holdInvocationCredits(args);
       }
       if (name === "settle_invocation") return settleInvocation(args);
       if (name === "fail_invocation_credits") {
@@ -641,22 +656,21 @@ describe("POST /api/v1/invoke", () => {
   // The order is the whole design: nothing is charged before the row exists,
   // nothing is called before the credits are reserved, and money is final
   // before the row is.
-  it("runs the ledger in order: allowed, begin, hold, provider, settle, complete", async () => {
+  it("runs the ledger in order: find, allowed, begin with its hold, provider, settle, complete", async () => {
     providerReturns(200, { temp_c: 31 });
     await invoke();
 
     expect(rpcNames()).toEqual([
+      "find_invocation_by_key",
       "check_invocation_allowed",
       "begin_invocation",
-      "hold_invocation_credits",
       "settle_invocation",
       "complete_invocation",
     ]);
 
-    // The hold was taken before the provider was called.
-    const holdIndex = rpcNames().indexOf("hold_invocation_credits");
-    const settleIndex = rpcNames().indexOf("settle_invocation");
-    expect(holdIndex).toBeLessThan(settleIndex);
+    // begin_invocation took the hold, which settle then found.
+    expect(db.transactions.find((t) => t.transaction_type === "invocation"))
+      .toMatchObject({ status: "settled", credits: -CHARGE });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -717,6 +731,7 @@ describe("POST /api/v1/invoke", () => {
     expect(db.transactions).toHaveLength(0);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(rpcNames()).toEqual([
+      "find_invocation_by_key",
       "check_invocation_allowed",
       "grant_first_invocation_credits",
     ]);
@@ -759,7 +774,7 @@ describe("POST /api/v1/invoke", () => {
 
   // The pre-check holds no lock, so a concurrent call can take the credits
   // between the two. Rare, real, and the hold is the authoritative check.
-  it("returns 402 when the hold loses a race the pre-check passed", async () => {
+  it("returns 402 and leaves no row when the hold loses a race the pre-check passed", async () => {
     db.holdRaises = "insufficient_funds";
 
     const res = await invoke();
@@ -769,14 +784,19 @@ describe("POST /api/v1/invoke", () => {
     expect(json.error.code).toBe("insufficient_funds");
     expect(json.error.shortfall_credits).toBe(CHARGE);
 
-    // The row exists because begin_invocation already ran, and it is left
-    // processing for the sweeper: no failure_reason describes "could not fund
-    // it", and inventing one would corrupt the provider's success rate for a
-    // call the provider never saw.
-    expect(db.invocations).toHaveLength(1);
-    expect(db.invocations[0].status).toBe("processing");
+    // The hold rolls the row back with it: nothing in the provider's log, and
+    // a same-key retry after a top-up starts clean.
+    expect(db.invocations).toHaveLength(0);
+    expect(db.transactions).toHaveLength(0);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(rpcNames()).not.toContain("settle_invocation");
+
+    db.holdRaises = null;
+    providerReturns(200, { temp_c: 31 });
+    const retry = await invoke();
+
+    expect(retry.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("charges nothing and touches no ledger function for a free service", async () => {
@@ -789,8 +809,8 @@ describe("POST /api/v1/invoke", () => {
     expect(res.status).toBe(200);
     expect(db.transactions).toHaveLength(0);
     expect(db.balances[CONSUMER]).toBe(10_000);
-    // The functions are still called; they decide to write nothing.
-    expect(rpcNames()).toContain("hold_invocation_credits");
+    // begin_invocation still runs; its hold decides to write nothing.
+    expect(rpcNames()).toContain("begin_invocation");
   });
 
   // --- Provider failures ----------------------------------------------------
@@ -950,6 +970,7 @@ describe("POST /api/v1/invoke", () => {
       service_id: SERVICE_ID,
       request_id: "req_original",
       idempotency_key: "idem-1",
+      input_hash: null,
       price_credits: PRICE,
       status: "processing",
       failure_reason: null,
