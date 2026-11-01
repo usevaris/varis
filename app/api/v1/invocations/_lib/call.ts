@@ -11,11 +11,13 @@ export async function callProviderForInvocation(
   invocation: InvocationRow,
   { service, validators }: InvocableService,
   input: unknown,
+  notificationToken: string,
 ): Promise<ProviderResult> {
   try {
     return await callProvider({
       requestId: context.requestId,
       invocationId: invocation.id,
+      notificationToken,
       endpointUrl: service.endpoint_url,
       method: service.method,
       input,
@@ -34,11 +36,19 @@ export async function callProviderForInvocation(
       err,
       { invocationId: invocation.id },
     );
-    return {
-      outcome: { status: "failed", reason: "gateway_error" },
-      providerStatusCode: null,
-      startedAt: null,
-      completedAt: null,
-    };
+    return gatewayErrorResult();
   }
+}
+
+/**
+ * The outcome for a call Varis failed before the provider was called. The
+ * hold is released, and the provider's metrics never count it.
+ */
+export function gatewayErrorResult(): ProviderResult {
+  return {
+    outcome: { status: "failed", reason: "gateway_error" },
+    providerStatusCode: null,
+    startedAt: null,
+    completedAt: null,
+  };
 }

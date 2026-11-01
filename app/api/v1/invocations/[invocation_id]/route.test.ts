@@ -104,6 +104,25 @@ describe("GET /api/v1/invocations/{invocation_id}", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it("returns a running invocation's progress, with Retry-After", async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ status: "started", message: "Queued" }, { status: 202 }),
+    );
+    await invokeOnce();
+
+    const response = await lookUp();
+
+    expect(response.status).toBe(202);
+    expect(response.headers.get("Retry-After")).toBe("30");
+    expect(await response.json()).toMatchObject({
+      invocation_id: INVOCATION_ID,
+      status: "in_progress",
+      replayed: true,
+      provider_message: "Queued",
+      retry_after_seconds: 30,
+    });
+  });
+
   it("returns a failed invocation's error", async () => {
     fetchMock.mockResolvedValueOnce(new Response("boom", { status: 500 }));
     await invokeOnce();

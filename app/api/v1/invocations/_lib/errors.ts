@@ -16,6 +16,7 @@ import {
 } from "@/lib/api/response";
 import { formatCredits } from "@/lib/money";
 import { FUNDING_LINK_TTL_SECONDS } from "@/lib/payments/funding-link";
+import type { InvocationProgress } from "./progress";
 
 /** Every code except insufficient_funds, which has its own shape. */
 type PlainErrorCode = Exclude<ErrorCode, "insufficient_funds">;
@@ -26,7 +27,11 @@ export type FailureReason =
   | "schema_violation"
   // Varis failed before or while calling the provider. Never the provider's
   // fault, so provider metrics leave it out.
-  | "gateway_error";
+  | "gateway_error"
+  // An accepted call that stopped reporting for 300 seconds.
+  | "provider_stopped_reporting"
+  // A call still running 24 hours after it began.
+  | "deadline_exceeded";
 
 export type InvocationRow = {
   id: string;
@@ -37,6 +42,10 @@ export type InvocationRow = {
   failure_reason: FailureReason | null;
   completed_at: string | null;
   output_stored: boolean;
+  provider_accepted_at: string | null;
+  progress_percent: number | null;
+  estimated_completion_at: string | null;
+  provider_message: string | null;
 };
 
 /** Agent-facing mapping for each recorded failure reason. */
@@ -64,6 +73,18 @@ export const FAILURE_RESPONSES: Record<
     code: "internal_error",
     message:
       "Something went wrong on Varis's side before the provider was called. You weren't charged.",
+  },
+  provider_stopped_reporting: {
+    status: 502,
+    code: "provider_error",
+    message:
+      "The provider stopped responding while running this call. You weren't charged. The provider has been told to stop the job.",
+  },
+  deadline_exceeded: {
+    status: 504,
+    code: "timeout",
+    message:
+      "The provider didn't finish within 24 hours. You weren't charged. The provider has been told to stop the job.",
   },
 };
 
@@ -158,6 +179,9 @@ export type InvokeFailure = {
  * first returned, or 24 hours after the call finished if nobody read it.
  * Without one, outputKept is false: the output was too large to store, or the
  * call predates storage.
+ *
+ * A call still running is inProgress, with what the provider last reported
+ * and when to ask again. It's neither a success nor a failure yet.
  */
 export type InvokeServiceResult =
   | {
@@ -167,6 +191,7 @@ export type InvokeServiceResult =
     output: unknown;
     completedAt: string;
     replayed?: false;
+    inProgress?: false;
   }
   | {
     ok: true;
@@ -176,6 +201,7 @@ export type InvokeServiceResult =
     replayed: true;
     outputKept: true;
     output: unknown;
+    inProgress?: false;
   }
   | {
     ok: true;
@@ -184,8 +210,19 @@ export type InvokeServiceResult =
     completedAt: string;
     replayed: true;
     outputKept: false;
+    inProgress?: false;
   }
+  | InvokeInProgress
   | InvokeFailure;
+
+export type InvokeInProgress = {
+  ok: true;
+  inProgress: true;
+  requestId: string;
+  invocationId: string;
+  replayed?: true;
+  progress: InvocationProgress;
+};
 
 /** Shown when a replayed success has no stored output to return. */
 export const OUTPUT_NOT_KEPT_MESSAGE =
@@ -310,6 +347,7 @@ export function invokeResultToResponse(
 
 function invokeResultToBody(result: InvokeServiceResult): Response {
   if (result.ok) {
+    if (result.inProgress) return inProgressResponse(result);
     if (result.replayed) {
       return apiSuccess(
         {
@@ -347,4 +385,40 @@ function invokeResultToBody(result: InvokeServiceResult): Response {
     replayed: result.replayed,
     completedAt: result.completedAt,
   });
+}
+
+/**
+ * The 202 for a call still running. Retry-After paces the agent's polling;
+ * the body says what the provider last reported, once it accepted the call.
+ */
+function inProgressResponse(result: InvokeInProgress): Response {
+  const { progress } = result;
+  const response = apiSuccess(
+    {
+      invocation_id: result.invocationId,
+      status: "in_progress",
+      ...(result.replayed ? { replayed: true } : {}),
+      ...(progress.accepted ? progressFields(progress) : {}),
+      retry_after_seconds: progress.retryAfterSeconds,
+      instruction: `This call is still running. Retry POST /v1/invocations ` +
+        `with the same service_id, input, and Idempotency-Key, or call ` +
+        `GET /v1/invocations/${result.invocationId}, after ` +
+        `retry_after_seconds. Once returned, the output can be fetched ` +
+        `again for one hour.`,
+    },
+    result.requestId,
+    202,
+  );
+  response.headers.set("Retry-After", String(progress.retryAfterSeconds));
+  return response;
+}
+
+/** The provider's report on an accepted call, in the wire's field names. */
+export function progressFields(progress: InvocationProgress) {
+  return {
+    progress_percent: progress.progressPercent,
+    estimated_completion_at: progress.estimatedCompletionAt,
+    eta_in: progress.etaIn,
+    provider_message: progress.providerMessage,
+  };
 }

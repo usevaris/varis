@@ -120,6 +120,9 @@ function beginInvocation(args: Row) {
     provider_started_at: null,
     provider_completed_at: null,
     provider_accepted_at: null,
+    progress_percent: null,
+    estimated_completion_at: null,
+    provider_message: null,
     output_stored: false,
     completed_at: null,
   };
@@ -355,6 +358,20 @@ function fakeAdmin() {
         return checkInvocationAllowed(args);
       }
       if (name === "finish_invocation") return finishInvocation(args);
+      if (name === "issue_invocation_notification_token") {
+        return rpcResult(`var_nt_${"t".repeat(40)}`, null);
+      }
+      if (name === "accept_invocation") {
+        const row = db.invocations.find((r) => r.id === args.arg_invocation_id)!;
+        if (row.status === "processing" && !row.provider_accepted_at) {
+          Object.assign(row, {
+            provider_accepted_at: new Date().toISOString(),
+            estimated_completion_at: args.arg_estimated_completion_at,
+            provider_message: args.arg_provider_message,
+          });
+        }
+        return rpcResult({ ...row }, null);
+      }
       if (name === "read_invocation_output") {
         const output = db.outputs[args.arg_invocation_id as string];
         return rpcResult(output ? [output] : [], null);
@@ -686,7 +703,7 @@ describe("POST /api/v1/invocations", () => {
   // The order is the whole design: nothing is charged before the row exists,
   // nothing is called before the credits are reserved, and the money, the row,
   // and the output are final together.
-  it("runs the ledger in order: find, allowed, begin with its hold, provider, finish", async () => {
+  it("runs the ledger in order: find, allowed, begin with its hold, token, provider, finish", async () => {
     providerReturns(200, { temp_c: 31 });
     await invoke();
 
@@ -694,6 +711,7 @@ describe("POST /api/v1/invocations", () => {
       "find_invocation_by_key",
       "check_invocation_allowed",
       "begin_invocation",
+      "issue_invocation_notification_token",
       "finish_invocation",
     ]);
 
@@ -992,7 +1010,7 @@ describe("POST /api/v1/invocations", () => {
     });
   });
 
-  it("returns 409 when the original call is still in progress", async () => {
+  it("returns 202 with Retry-After when the original call is still in progress", async () => {
     db.invocations.push({
       id: "var_invk_inflight000001",
       agent_id: "var_agnt_00000000000001",
@@ -1008,9 +1026,18 @@ describe("POST /api/v1/invocations", () => {
     const res = await invoke();
     const json = await res.json();
 
-    expect(res.status).toBe(409);
-    expect(json.error.code).toBe("invocation_in_progress");
-    expect(json.request_id).toBe("req_original");
+    expect(res.status).toBe(202);
+    expect(res.headers.get("Retry-After")).toBe("30");
+    expect(json).toMatchObject({
+      invocation_id: "var_invk_inflight000001",
+      status: "in_progress",
+      replayed: true,
+      retry_after_seconds: 30,
+      request_id: "req_original",
+    });
+    expect(json.instruction).toContain("GET /v1/invocations/var_invk_inflight000001");
+    // Not accepted yet, so there's no progress to report.
+    expect(json).not.toHaveProperty("provider_message");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

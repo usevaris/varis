@@ -15,7 +15,12 @@
 //   checkFunding              funding.ts   nothing written, nothing charged
 //   beginInvocation           begin.ts     the row exists and the credits are
 //                                          held, in one transaction
+//   issueNotificationToken    notification-token.ts
+//                                          the provider's credential for
+//                                          reporting on this call
 //   callProviderForInvocation call.ts      the only outbound request
+//   acceptInvocation          accept.ts    a `202 started` answer: the call
+//                                          runs on, and the agent polls
 //   finishInvocation          finish.ts    money, row, and output are final,
 //                                          in one transaction
 //
@@ -32,8 +37,9 @@
 import { hashInput } from "@/lib/crypto/input-hash";
 import { adminClient } from "@/lib/supabase/admin";
 import type { AgentActor } from "@/lib/supabase/gateway-actor";
+import { acceptInvocation } from "./accept";
 import { beginInvocation } from "./begin";
-import { callProviderForInvocation } from "./call";
+import { callProviderForInvocation, gatewayErrorResult } from "./call";
 import { type InvokeContext, invokeContext, reportGatewayError } from "./context";
 import {
   internalError,
@@ -43,7 +49,8 @@ import {
 } from "./errors";
 import { checkFunding } from "./funding";
 import { finishedResult, finishInvocation } from "./finish";
-import { replayPreviousCall, replayResult } from "./replay";
+import { issueNotificationToken } from "./notification-token";
+import { inProgressResult, replayPreviousCall, replayResult } from "./replay";
 import { loadInvocableService } from "./service";
 
 /**
@@ -91,22 +98,36 @@ export async function invokeService({
     return await replayResult(invocation);
   }
 
-  const result = await callProviderForInvocation(
-    context,
-    invocation,
-    invocable,
-    input,
-  );
+  // Without a token the provider couldn't report back, so the call isn't
+  // made: it fails as gateway_error and the hold is released.
+  const notificationToken = await issueNotificationToken(context, invocation.id);
+  const result = notificationToken
+    ? await callProviderForInvocation(
+      context,
+      invocation,
+      invocable,
+      input,
+      notificationToken,
+    )
+    : gatewayErrorResult();
 
-  const finished = await finishInvocation(context, invocation.id, result);
-
-  // The provider accepted the call before answering: its answer isn't the
-  // result, and the call is still running.
-  if (finished?.status === "processing") {
-    return await replayResult(finished);
+  const { outcome } = result;
+  if (outcome.status === "started") {
+    return await acceptInvocation(context, invocation, outcome);
   }
 
-  return finishedResult(context, invocation.id, result.outcome, finished);
+  const finished = await finishInvocation(context, invocation.id, {
+    ...result,
+    outcome,
+  });
+
+  // A `started` notification accepted the call before this answer came: the
+  // answer isn't the result, and the call is still running (D26).
+  if (finished?.status === "processing") {
+    return inProgressResult(finished, { replayed: false });
+  }
+
+  return finishedResult(context, invocation.id, outcome, finished);
 }
 
 /** The keyed fingerprint stored with the row, so a retry can be matched. */

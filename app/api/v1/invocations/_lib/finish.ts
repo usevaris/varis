@@ -15,7 +15,10 @@ import {
 } from "./errors";
 import type { ProviderResult } from "./provider";
 
-type Outcome = ProviderResult["outcome"];
+/** Every first answer except `started`, which accepts the call instead. */
+type Outcome = Exclude<ProviderResult["outcome"], { status: "started" }>;
+
+export type FinalResult = Omit<ProviderResult, "outcome"> & { outcome: Outcome };
 
 /**
  * The finished row, or null when finish_invocation failed. The failure is
@@ -28,7 +31,7 @@ type Outcome = ProviderResult["outcome"];
 export async function finishInvocation(
   context: InvokeContext,
   invocationId: string,
-  { outcome, providerStatusCode, startedAt, completedAt }: ProviderResult,
+  { outcome, providerStatusCode, startedAt, completedAt }: FinalResult,
 ): Promise<InvocationRow | null> {
   const encrypted = outcome.status === "success"
     ? encryptOutput(outcome.payload)

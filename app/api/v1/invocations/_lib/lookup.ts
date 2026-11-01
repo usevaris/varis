@@ -14,7 +14,9 @@ import {
 import { replayResult } from "./replay";
 
 const INVOCATION_COLUMNS =
-  "id, request_id, service_id, input_hash, status, failure_reason, completed_at, output_stored, agent_owner_id";
+  "id, request_id, service_id, input_hash, status, failure_reason, completed_at, " +
+  "output_stored, provider_accepted_at, progress_percent, estimated_completion_at, " +
+  "provider_message, agent_owner_id";
 
 /**
  * The recorded outcome of one of the owner's invocations. Any agent of the

@@ -415,8 +415,8 @@ describe("stored outputs", () => {
   });
 
   it("leaves the call running when the provider accepted it before answering", async () => {
-    // A `started` notification lands while the gateway waits (WP4 sends it;
-    // here the row is marked by hand). The route's 200 isn't the result.
+    // A `started` notification lands while the gateway waits (WP5 records
+    // it; here the row is marked by hand). The route's 200 isn't the result.
     fetchMock.mockImplementationOnce(async () => {
       db.invocations[0].provider_accepted_at = new Date().toISOString();
       return Response.json({ queued: true, temp_c: 0 });
@@ -429,9 +429,8 @@ describe("stored outputs", () => {
     expect(db.outputs).toEqual({});
     // Still held: neither settled nor refunded until the call really ends.
     expect(db.balances[CONSUMER]).toBe(before - chargeCredits(PRICE));
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error.code).toBe("invocation_in_progress");
+    expect(result).toMatchObject({ ok: true, inProgress: true });
+    expect(result).not.toHaveProperty("replayed");
   });
 });
 
@@ -501,6 +500,161 @@ describe("error reporting", () => {
         requestId: "var_req_test",
         invocationId: "var_invk_00000000000001",
       },
+    );
+  });
+});
+
+describe("accepted calls", () => {
+  const started = (body: Record<string, unknown> = {}) =>
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ status: "started", ...body }, { status: 202 }),
+    );
+
+  it("sends the provider the invocation id and its notification token", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+
+    await call();
+
+    const headers = fetchMock.mock.calls[0][1].headers;
+    expect(headers["X-Varis-Invocation-Id"]).toBe("var_invk_00000000000001");
+    expect(headers["X-Varis-Notification-Token"])
+      .toBe(db.notificationTokens["var_invk_00000000000001"]);
+  });
+
+  it("answers 202 started with in progress, and keeps the hold", async () => {
+    started({ eta_seconds: 600, message: "Queued for rendering" });
+    const before = db.balances[CONSUMER];
+
+    const result = await call();
+
+    expect(result).toMatchObject({
+      ok: true,
+      inProgress: true,
+      invocationId: "var_invk_00000000000001",
+      progress: { accepted: true, providerMessage: "Queued for rendering" },
+    });
+    expect(result).not.toHaveProperty("replayed");
+    expect(db.invocations[0]).toMatchObject({ status: "processing" });
+    expect(db.invocations[0].provider_accepted_at).not.toBeNull();
+    expect(db.rpcCalls).not.toContain("finish_invocation");
+    // Held, neither settled nor refunded, until the call ends.
+    expect(db.balances[CONSUMER]).toBe(before - chargeCredits(PRICE));
+
+    const response = invokeResultToResponse(result);
+    expect(response.status).toBe(202);
+    expect(response.headers.get("Retry-After")).toBe("30");
+    const body = await response.json();
+    expect(body).toMatchObject({
+      invocation_id: "var_invk_00000000000001",
+      status: "in_progress",
+      provider_message: "Queued for rendering",
+      eta_in: "about 10 minutes",
+      progress_percent: null,
+      retry_after_seconds: 30,
+    });
+    expect(body.instruction).toContain("Retry POST /v1/invocations");
+  });
+
+  it("drops an invalid ETA and cuts a long message, without failing the call", async () => {
+    started({ eta_seconds: 90_000, message: "x".repeat(200) });
+
+    await call();
+
+    expect(db.invocations[0].estimated_completion_at).toBeNull();
+    expect(db.invocations[0].provider_message).toHaveLength(160);
+  });
+
+  it("fails a 202 without status started as provider_error", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ queued: true }, { status: 202 }));
+    const before = db.balances[CONSUMER];
+
+    const result = await call();
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.code).toBe("provider_error");
+    expect(db.invocations[0].failure_reason).toBe("provider_error");
+    expect(db.balances[CONSUMER]).toBe(before);
+  });
+
+  it("returns the recorded outcome when the call finished before it was accepted", async () => {
+    fetchMock.mockImplementationOnce(async () => {
+      Object.assign(db.invocations[0], {
+        status: "failed",
+        failure_reason: "provider_error",
+        completed_at: new Date().toISOString(),
+      });
+      return Response.json({ status: "started" }, { status: 202 });
+    });
+
+    const result = await call();
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.code).toBe("provider_error");
+  });
+
+  it("answers a same-key retry of a running call with its progress", async () => {
+    started({ eta_seconds: 600, message: "Queued" });
+    await call();
+
+    const retry = await call();
+
+    expect(retry).toMatchObject({
+      ok: true,
+      inProgress: true,
+      replayed: true,
+      progress: { accepted: true, providerMessage: "Queued" },
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("fails an accepted call whose route then answers non-2xx, and refunds it", async () => {
+    fetchMock.mockImplementationOnce(async () => {
+      db.invocations[0].provider_accepted_at = new Date().toISOString();
+      return new Response("boom", { status: 500 });
+    });
+    const before = db.balances[CONSUMER];
+
+    const result = await call();
+
+    expect(result.ok).toBe(false);
+    expect(db.invocations[0]).toMatchObject({
+      status: "failed",
+      failure_reason: "provider_error",
+    });
+    expect(db.balances[CONSUMER]).toBe(before);
+  });
+
+  it("keeps an accepted call running when its route doesn't answer in time", async () => {
+    fetchMock.mockImplementationOnce(async () => {
+      db.invocations[0].provider_accepted_at = new Date().toISOString();
+      throw Object.assign(new Error("The operation timed out."), {
+        name: "TimeoutError",
+      });
+    });
+
+    const result = await call();
+
+    expect(result).toMatchObject({ ok: true, inProgress: true });
+    expect(db.invocations[0].status).toBe("processing");
+  });
+
+  it("doesn't call the provider without a notification token, and refunds", async () => {
+    db.rpcErrors.issue_invocation_notification_token = { message: "boom" };
+    const before = db.balances[CONSUMER];
+
+    const result = await call();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.status).toBe(500);
+    expect(db.invocations[0].failure_reason).toBe("gateway_error");
+    expect(db.balances[CONSUMER]).toBe(before);
+    expect(reportError).toHaveBeenCalledWith(
+      { message: "boom" },
+      expect.objectContaining({ where: "gateway.issue_invocation_notification_token" }),
     );
   });
 });

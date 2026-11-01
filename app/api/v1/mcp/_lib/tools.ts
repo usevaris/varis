@@ -11,8 +11,10 @@ import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { newRequestId } from "@/lib/api/response";
 import {
+  type InvokeInProgress,
   type InvokeServiceResult,
   OUTPUT_NOT_KEPT_MESSAGE,
+  progressFields,
 } from "@/app/api/v1/invocations/_lib/errors";
 import { invokeService } from "@/app/api/v1/invocations/_lib/invoke-service";
 import { lookupInvocation } from "@/app/api/v1/invocations/_lib/lookup";
@@ -44,24 +46,25 @@ const SEARCH_DESCRIPTION =
 const GET_INVOCATION_DESCRIPTION =
   "Get the outcome of an earlier invoke_service call by its invocation_id, " +
   "without running it again or charging. Returns the same result a retry " +
-  "with the same idempotency_key would: the output of a successful " +
-  "invocation, for one hour after it was first returned, or the error of a " +
-  "failed one.";
+  "with the same idempotency_key would: the progress of one still running, " +
+  "the output of a successful one, for one hour after it was first " +
+  "returned, or the error of a failed one.";
 
 const INVOKE_DESCRIPTION =
   "Invoke a Varis service and get its output. Get the service_id and the " +
   "input_schema from search_services first; input must match that " +
   "input_schema exactly, or the invocation is rejected without being charged. " +
-  "Each invocation is charged the service's price_usd from search_services. If an invocation fails because of a " +
-  "network error, retry with the same idempotency_key: Varis then charges " +
-  "once and never runs the invocation twice. If an invocation times out, the " +
-  "service may still have finished. A retry with the same idempotency_key " +
-  "won't run it again or charge twice, but can't return its output yet. A new " +
-  "idempotency_key runs the service again and charges again. Use a new " +
-  "idempotency_key for every new invocation. A retry of an invocation that already " +
-  "succeeded returns its output again, without charging, for one hour after " +
-  "it was first returned. To check on an invocation later, call " +
-  "get_invocation with its invocation_id. If the balance " +
+  "Each invocation is charged the service's price_usd from search_services. " +
+  "Some services take longer: then the result has status in_progress and " +
+  "retry_after_seconds. After that many seconds, call get_invocation with " +
+  "the invocation_id, or call invoke_service again with the same service_id, " +
+  "input, and idempotency_key. Do the same after a network error or a " +
+  "timeout. A retry with the same idempotency_key and input never runs the " +
+  "invocation twice or charges twice; it returns the invocation's progress, " +
+  "its error, or its output, which can be fetched again for one hour after " +
+  "it was first returned. Idempotency keys are reserved for 48 hours. A new " +
+  "idempotency_key always starts a new, charged invocation, so use one for " +
+  "every new invocation. If the balance " +
   "is too low, the error includes funding_url: show that link to the user " +
   "so they can top up, then retry with the same idempotency_key. If that error " +
   "also has granted_credits, Varis has added credit for this first paid call: " +
@@ -201,13 +204,16 @@ export function registerVarisTools(server: McpServer) {
  *
  * Every gateway error is a tool result with isError, never a protocol error:
  * the model reads it and decides what to do, such as showing the funding
- * link.
+ * link. A call still running isn't an error: the result says when to ask
+ * again, and how.
  */
 export function invokeResultToToolResult(
   result: InvokeServiceResult,
   idempotencyKey?: string,
 ): CallToolResult {
   const key = idempotencyKey ? { idempotency_key: idempotencyKey } : {};
+
+  if (result.ok && result.inProgress) return inProgressToolResult(result, key);
 
   if (result.ok && result.replayed) {
     return jsonResult({
@@ -245,6 +251,26 @@ export function invokeResultToToolResult(
     },
     true,
   );
+}
+
+function inProgressToolResult(
+  result: InvokeInProgress,
+  key: { idempotency_key?: string },
+): CallToolResult {
+  const { progress } = result;
+  return jsonResult({
+    status: "in_progress",
+    ...(result.replayed ? { replayed: true } : {}),
+    ...(progress.accepted ? progressFields(progress) : {}),
+    retry_after_seconds: progress.retryAfterSeconds,
+    instruction: "This call is still running. Call get_invocation with this " +
+      "invocation_id, or call invoke_service again with the same " +
+      "service_id, input, and idempotency_key, after retry_after_seconds. " +
+      "Once returned, the output can be fetched again for one hour.",
+    invocation_id: result.invocationId,
+    ...key,
+    request_id: result.requestId,
+  });
 }
 
 /** JSON as text for every client, and as structuredContent for those that read it. */

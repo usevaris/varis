@@ -6,8 +6,8 @@
 //   }));
 //
 // It mirrors only what the callers depend on: credential lookup, the service
-// and invocation rows, and the ledger's find, allowed, begin (with its hold), finish cycle,
-// with stored outputs.
+// and invocation rows, and the ledger's find, allowed, begin (with its hold),
+// token, accept, and finish cycle, with stored outputs.
 // Whether the SQL is correct is the pgTAP suite's job.
 //
 // app/api/v1/invoke/route.test.ts keeps its own, fuller copy.
@@ -30,6 +30,8 @@ export const db = {
   balances: {} as Record<string, number>,
   /** Owners that have had their first-action grant. */
   grantedOwners: new Set<string>(),
+  /** invocation_id -> the raw notification token issued for it. */
+  notificationTokens: {} as Record<string, string>,
   rpcCalls: [] as string[],
   /** rpc name -> the error it returns instead of running. */
   rpcErrors: {} as Record<string, { message: string; code?: string }>,
@@ -136,6 +138,7 @@ export function resetDb() {
   }];
   db.invocations = [];
   db.outputs = {};
+  db.notificationTokens = {};
   db.balances = { [CONSUMER]: 10_000 };
   // A funded consumer has had its grant: tests of the first paid call clear
   // this.
@@ -242,11 +245,34 @@ const RPC: Record<string, (args: Row) => ReturnType<typeof rpcResult>> = {
       status: "processing",
       failure_reason: null,
       provider_accepted_at: null,
+      progress_percent: null,
+      estimated_completion_at: null,
+      provider_message: null,
       output_stored: false,
       completed_at: null,
     };
     db.invocations.push(row);
     return rpcResult({ ...row });
+  },
+
+  issue_invocation_notification_token(args) {
+    const token = `var_nt_${"t".repeat(39)}${db.seq}`;
+    db.notificationTokens[args.arg_invocation_id as string] = token;
+    return rpcResult(token);
+  },
+
+  // The first acceptance of a processing row counts; the row comes back in
+  // any state.
+  accept_invocation(args) {
+    const invocation = findInvocation(args.arg_invocation_id)!;
+    if (invocation.status === "processing" && !invocation.provider_accepted_at) {
+      Object.assign(invocation, {
+        provider_accepted_at: new Date().toISOString(),
+        estimated_completion_at: args.arg_estimated_completion_at,
+        provider_message: args.arg_provider_message,
+      });
+    }
+    return rpcResult({ ...invocation });
   },
 
   // Settles or releases, finishes the row, and stores the output, once.

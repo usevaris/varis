@@ -19,7 +19,6 @@ export type ErrorCode =
   | "forbidden"
   | "not_found"
   | "conflict"
-  | "invocation_in_progress"
   | "output_burnt"
   | "service_not_invocable"
   | "insufficient_funds"

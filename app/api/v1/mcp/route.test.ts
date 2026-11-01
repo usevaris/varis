@@ -240,6 +240,33 @@ describe("POST /api/v1/mcp", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it("reports a running invocation as in progress, not as an error", async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ status: "started", eta_seconds: 600 }, { status: 202 }),
+    );
+
+    const { result, body } = await callTool("invoke_service", {
+      service_id: SERVICE_ID,
+      input: { city: "Lagos" },
+      idempotency_key: "idem-1",
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(body).toMatchObject({
+      status: "in_progress",
+      eta_in: "about 10 minutes",
+      retry_after_seconds: 30,
+      invocation_id: "var_invk_00000000000001",
+      idempotency_key: "idem-1",
+    });
+    expect(body.instruction).toContain("Call get_invocation");
+
+    const { body: later } = await callTool("get_invocation", {
+      invocation_id: "var_invk_00000000000001",
+    });
+    expect(later).toMatchObject({ status: "in_progress", replayed: true });
+  });
+
   it("get_invocation reports another owner's invocation as not found", async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
     await callTool("invoke_service", {

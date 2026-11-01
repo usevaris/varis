@@ -12,8 +12,10 @@ import {
   FAILURE_RESPONSES,
   internalError,
   type InvocationRow,
+  type InvokeInProgress,
   type InvokeServiceResult,
 } from "./errors";
+import { progressOf } from "./progress";
 
 /**
  * The answer for a key already in use, or null when the key is new. Nothing
@@ -74,13 +76,7 @@ export async function replayResult(
   row: InvocationRow,
 ): Promise<InvokeServiceResult> {
   if (row.status === "processing") {
-    return fail(
-      row.request_id,
-      409,
-      "invocation_in_progress",
-      "A call with this Idempotency-Key is still in progress.",
-      { invocationId: row.id, replayed: true },
-    );
+    return inProgressResult(row, { replayed: true });
   }
 
   if (row.status === "failed" && row.failure_reason) {
@@ -92,6 +88,24 @@ export async function replayResult(
   }
 
   return await replaySuccess(row);
+}
+
+/**
+ * A running call, as the agent hears it. `replayed` is false only for the
+ * request that started the call.
+ */
+export function inProgressResult(
+  row: InvocationRow,
+  { replayed }: { replayed: boolean },
+): InvokeInProgress {
+  return {
+    ok: true,
+    inProgress: true,
+    requestId: row.request_id,
+    invocationId: row.id,
+    ...(replayed ? { replayed: true as const } : {}),
+    progress: progressOf(row),
+  };
 }
 
 async function replaySuccess(row: InvocationRow): Promise<InvokeServiceResult> {
