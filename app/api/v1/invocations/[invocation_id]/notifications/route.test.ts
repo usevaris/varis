@@ -363,6 +363,24 @@ describe("POST /api/v1/invocations/{invocation_id}/notifications", () => {
       expect((await agentView()).status).toBe(502);
     });
 
+    it("fails the call as output_too_large when the SDK says the result is too large", async () => {
+      const held = db.balances[CONSUMER];
+
+      const response = await notify({ status: "failed", reason: "output_too_large" });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ continue: false });
+      expect(db.invocations[0].failure_reason).toBe("output_too_large");
+      expect(db.balances[CONSUMER]).toBe(held + chargeCredits(PRICE));
+    });
+
+    it("refuses any other reason", async () => {
+      const response = await notify({ status: "failed", reason: "timeout" });
+
+      expect(response.status).toBe(400);
+      expect(db.invocations[0].status).toBe("processing");
+    });
+
     it("answers a report on a call that already succeeded with 200 and continue false", async () => {
       await notify({ status: "completed", result: { temp_c: 31 } });
 

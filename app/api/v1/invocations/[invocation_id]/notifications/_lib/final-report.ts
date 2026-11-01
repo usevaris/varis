@@ -38,7 +38,19 @@ export async function recordCompletion(
       requestId,
       invocationId: invocation.id,
     });
-    return await endWith(context, { status: "failed", reason: "output_too_large" });
+    return await endWith(context, {
+      status: "failed",
+      reason: "output_too_large",
+      rejection: {
+        status: 413,
+        error: {
+          code: "provider_error",
+          message: "result is larger than 4 MB of JSON. Return a large " +
+            "result as a URL to your own storage instead.",
+          failure_reason: "output_too_large",
+        },
+      },
+    });
   }
 
   const validateOutput = await loadOutputValidator(context);
@@ -56,16 +68,28 @@ export async function recordCompletion(
     return await endWith(context, {
       status: "failed",
       reason: "schema_violation",
-      details: describeErrors(validateOutput.errors),
+      rejection: {
+        status: 422,
+        error: {
+          code: "schema_violation",
+          message: "result does not match the service's output schema.",
+          details: describeErrors(validateOutput.errors),
+        },
+      },
     });
   }
 
   return await endWith(context, { status: "success", output: result });
 }
 
+/**
+ * The provider says the call failed. With `reason: "output_too_large"`, the
+ * SDK measured a result too large to send (D35), and the call fails for
+ * that reason; otherwise it's a provider_error.
+ */
 export async function recordFailure(
   context: NotificationContext,
-  { message }: Failed,
+  { message, reason }: Failed,
 ): Promise<Response> {
   const { invocation, requestId } = context;
   if (invocation.status !== "processing") return endedAnswer(invocation, requestId);
@@ -73,14 +97,27 @@ export async function recordFailure(
   console.warn("[notifications] provider reported failure", {
     requestId,
     invocationId: invocation.id,
+    reason,
     message,
   });
-  return await endWith(context, { status: "failed", reason: "provider_error" });
+  return await endWith(context, {
+    status: "failed",
+    reason: reason ?? "provider_error",
+  });
 }
 
+/**
+ * How the call ends. `rejection` is the answer when this report is what
+ * ended it, because the provider sent something Varis refused; without one,
+ * the answer is a plain 200.
+ */
 type Ending =
   | { status: "success"; output: unknown }
-  | { status: "failed"; reason: FailureReason; details?: ReturnType<typeof describeErrors> };
+  | {
+    status: "failed";
+    reason: FailureReason;
+    rejection?: { status: number; error: Parameters<typeof answer>[3] & object };
+  };
 
 /**
  * Ends the call and answers the provider. When finish_invocation hands back
@@ -123,20 +160,8 @@ async function endWith(
     (ending.status === "success" || ending.reason === data.failure_reason);
   if (!endedHere) return endedAnswer(data, requestId);
 
-  if (ending.status === "failed" && ending.reason === "schema_violation") {
-    return answer(422, requestId, false, {
-      code: "schema_violation",
-      message: "result does not match the service's output schema.",
-      details: ending.details,
-    });
-  }
-  if (ending.status === "failed" && ending.reason === "output_too_large") {
-    return answer(413, requestId, false, {
-      code: "provider_error",
-      message: "result is larger than 4 MB of JSON. Return a large result " +
-        "as a URL to your own storage instead.",
-      failure_reason: "output_too_large",
-    });
+  if (ending.status === "failed" && ending.rejection) {
+    return answer(ending.rejection.status, requestId, false, ending.rejection.error);
   }
   return answer(200, requestId, false);
 }

@@ -26,7 +26,12 @@ const notificationBody = z.discriminatedUnion("status", [
     message,
   }),
   z.object({ status: z.literal("completed"), result: z.unknown() }),
-  z.object({ status: z.literal("failed"), message }),
+  z.object({
+    status: z.literal("failed"),
+    message,
+    // Set by the SDK when it measured a result too large to send (D35).
+    reason: z.literal("output_too_large").optional(),
+  }),
 ]);
 
 export type NotificationBody = z.infer<typeof notificationBody>;
