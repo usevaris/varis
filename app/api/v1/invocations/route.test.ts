@@ -648,17 +648,20 @@ describe("POST /api/v1/invocations", () => {
     expect(row.provider_started_at).toEqual(expect.any(String));
     expect(row.provider_completed_at).toEqual(expect.any(String));
 
-    // Signed over "timestamp.method.pathAndQuery.rawBody" with the Varis key.
+    // Signed over "timestamp.invocationId.method.pathAndQuery.rawBody" with
+    // the Varis key (D18), naming the invocation in its own header too.
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(ENDPOINT);
     expect(init.method).toBe("POST");
     expect(init.body).toBe(JSON.stringify({ city: "Lagos" }));
     expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(init.headers["X-Varis-Key-Id"]).toBe("test-key");
+    const invocationId = init.headers["X-Varis-Invocation-Id"];
+    expect(invocationId).toBe(row.id);
     const valid = verify(
       null,
       Buffer.from(
-        `${init.headers["X-Varis-Timestamp"]}.POST./run.${init.body}`,
+        `${init.headers["X-Varis-Timestamp"]}.${invocationId}.POST./run.${init.body}`,
       ),
       createPublicKey(publicKeyPem),
       Buffer.from(init.headers["X-Varis-Signature"], "base64"),
@@ -690,7 +693,9 @@ describe("POST /api/v1/invocations", () => {
       verify(
         null,
         Buffer.from(
-          `${init.headers["X-Varis-Timestamp"]}.GET.${pathAndQuery}.`,
+          `${init.headers["X-Varis-Timestamp"]}.${
+            init.headers["X-Varis-Invocation-Id"]
+          }.GET.${pathAndQuery}.`,
         ),
         createPublicKey(publicKeyPem),
         Buffer.from(init.headers["X-Varis-Signature"], "base64"),

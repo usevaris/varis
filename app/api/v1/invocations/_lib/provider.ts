@@ -51,6 +51,7 @@ function truncate(text: string) {
  * it, so what is signed is exactly what goes on the wire.
  */
 function buildRequest(
+  invocationId: string,
   method: "GET" | "POST",
   endpointUrl: string,
   input: unknown,
@@ -71,6 +72,7 @@ function buildRequest(
     url,
     rawBody,
     signedHeaders: signRequest({
+      invocationId,
       method,
       pathAndQuery: `${url.pathname}${url.search}`,
       rawBody,
@@ -102,6 +104,7 @@ export async function callProvider(args: {
   const { requestId, invocationId, method } = args;
 
   const { url, rawBody, signedHeaders } = buildRequest(
+    invocationId,
     method,
     args.endpointUrl,
     args.input,

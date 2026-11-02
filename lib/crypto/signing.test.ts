@@ -34,24 +34,26 @@ function verifies(
 }
 
 const get: SignedRequest = {
+  invocationId: "var_invk_00000000000001",
   method: "GET",
   pathAndQuery: "/v1/weather?city=Lagos&units=metric",
   rawBody: "",
 };
 
 const post: SignedRequest = {
+  invocationId: "var_invk_00000000000001",
   method: "POST",
   pathAndQuery: "/v1/weather",
   rawBody: '{"city":"Lagos"}',
 };
 
 describe("signedString", () => {
-  it("joins timestamp, method, path and query, and body with dots", () => {
+  it("joins timestamp, invocation ID, method, path and query, and body with dots", () => {
     expect(signedString("1700000000", get)).toBe(
-      "1700000000.GET./v1/weather?city=Lagos&units=metric.",
+      "1700000000.var_invk_00000000000001.GET./v1/weather?city=Lagos&units=metric.",
     );
     expect(signedString("1700000000", post)).toBe(
-      '1700000000.POST./v1/weather.{"city":"Lagos"}',
+      '1700000000.var_invk_00000000000001.POST./v1/weather.{"city":"Lagos"}',
     );
   });
 });
@@ -82,6 +84,13 @@ describe("signRequest", () => {
   it("fails when the method is changed", () => {
     const headers = signRequest(post);
     expect(verifies(headers, { ...post, method: "GET" })).toBe(false);
+  });
+
+  it("fails when the request is passed off as another invocation's", () => {
+    const headers = signRequest(post);
+    expect(
+      verifies(headers, { ...post, invocationId: "var_invk_00000000000002" }),
+    ).toBe(false);
   });
 
   it("fails when the body is changed", () => {
