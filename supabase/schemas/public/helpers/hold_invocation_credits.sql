@@ -15,7 +15,7 @@
 --
 -- THE AUTHORITATIVE CHECK. check_invocation_allowed already rejected the
 -- common case without writing a row, but it holds no lock, so two concurrent
--- calls can both pass it. Everything below runs under `for update` on the
+-- calls can both pass it. Everything below runs under a row lock on the
 -- owner, which is what actually prevents a negative balance.
 --
 -- A raise here therefore means one of two things: a real race that the
@@ -62,7 +62,17 @@ begin
   -- Without it two concurrent invocations each read a balance that covers
   -- them, neither sees the other's hold, both pass, and the owner goes
   -- negative. Held until the surrounding transaction commits.
-  perform 1 from public.owners where id = let_invocation.agent_owner_id for update;
+  --
+  -- `for no key update`, not `for update`: the invocation's insert already
+  -- holds the foreign key's share lock on this row, in this transaction and
+  -- in every concurrent one. `for update` conflicts with that share lock, so
+  -- two calls each waited for the other's and deadlocked. `for no key
+  -- update` doesn't, yet still excludes another hold and the `for update`
+  -- that grants, top-ups, and payouts take. begin_invocation takes this lock
+  -- before its insert, so here it's normally held already.
+  perform 1 from public.owners
+  where id = let_invocation.agent_owner_id
+  for no key update;
 
   let_violation := private.agent_spend_limit_violation(
     let_invocation.agent_id, let_credits

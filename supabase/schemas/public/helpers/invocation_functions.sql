@@ -88,6 +88,15 @@ begin
     raise exception 'service_not_invocable' using errcode = 'P0001';
   end if;
 
+  -- A paid call locks the consumer's owner before anything else, in the
+  -- same mode hold_invocation_credits uses. Taken first, it orders this
+  -- call behind any other that holds or grants credits for the owner, so
+  -- none of them can wait on each other in a cycle (see the lock comment in
+  -- hold_invocation_credits).
+  if let_service.price_credits > 0 then
+    perform 1 from public.owners where id = let_agent.owner_id for no key update;
+  end if;
+
   -- Release the key if its invocation finished more than 48 hours ago, so
   -- the insert below can take it. find_invocation_by_key already treats such
   -- a row as released; this makes the index agree.
