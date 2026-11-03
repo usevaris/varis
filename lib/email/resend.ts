@@ -1,11 +1,13 @@
 import "server-only";
 import { Resend } from "resend";
+import { reportError } from "@/lib/error-reporting";
 
-// Sends email through the resend package. The SDK returns API errors as
-// { error } rather than throwing; it throws only on an aborted request, so
-// each call still sits in a try.
+// Resend, through the resend package: sending email, and adding new users as
+// contacts. The SDK returns API errors as { error } rather than throwing; it
+// throws only on an aborted request, so each call still sits in a try.
 //
 // https://resend.com/docs/api-reference/emails/send-email
+// https://resend.com/docs/api-reference/contacts/create-contact
 
 /** How long a Resend call may take before it's abandoned. */
 const RESEND_TIMEOUT_MS = 10_000;
@@ -64,6 +66,80 @@ export async function sendEmail(email: Email): Promise<SendResult> {
   } catch (error) {
     return { ok: false, error: String(error) };
   }
+}
+
+/** The Resend segment every new Varis user joins. */
+export const SIGNUP_SEGMENT_ID = "71bc0ddd-f92d-4b78-9aaf-8f33b2f51c5f";
+
+export type SignupContact = {
+  /** Supabase user ID. The only identifier sent to Sentry. */
+  userId: string;
+  email: string;
+  firstName?: string | null;
+  lastName?: string | null;
+};
+
+/**
+ * Adds a new user to Resend's contacts, in the sign-up segment. Never throws,
+ * and reports a failure to Sentry with the user ID only: a missed contact is
+ * never worth failing a sign-up.
+ *
+ * - A missing or blank name is left out, not sent as an empty string.
+ * - unsubscribed is never sent, so this can't resubscribe someone who opted
+ *   out.
+ * - Resend documents no duplicate-email behaviour, and the SDK has no error
+ *   code for it. A 409, or an error whose message says the contact already
+ *   exists, counts as already added and isn't reported.
+ */
+export async function addSignupContact(contact: SignupContact): Promise<void> {
+  const resend = resendClient();
+  if (!resend) return;
+
+  const firstName = contact.firstName?.trim();
+  const lastName = contact.lastName?.trim();
+
+  try {
+    const { error } = await resend.contacts.create(
+      {
+        email: contact.email,
+        ...(firstName && { firstName }),
+        ...(lastName && { lastName }),
+        segments: [{ id: SIGNUP_SEGMENT_ID }],
+      },
+      { signal: AbortSignal.timeout(RESEND_TIMEOUT_MS) },
+    );
+    if (!error || isDuplicateContact(error)) return;
+
+    // The message can echo the address back, so only the code and status
+    // leave this function.
+    console.error("[resend] contact not added", {
+      name: error.name,
+      statusCode: error.statusCode,
+    });
+    reportError(
+      new Error(
+        `Resend contacts.create failed: ${error.name} ${error.statusCode}`,
+      ),
+      { where: "email.add_signup_contact", userId: contact.userId },
+    );
+  } catch (error) {
+    console.error("[resend] contact not added", { error: String(error) });
+    reportError(
+      new Error(`Resend contacts.create threw: ${errorName(error)}`),
+      { where: "email.add_signup_contact", userId: contact.userId },
+    );
+  }
+}
+
+function isDuplicateContact(error: {
+  message: string;
+  statusCode: number | null;
+}): boolean {
+  return error.statusCode === 409 || /already exists/i.test(error.message);
+}
+
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : typeof error;
 }
 
 /** A client, or null when the API key is unset or a placeholder, as in tests. */

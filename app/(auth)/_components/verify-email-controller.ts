@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth/email-code";
 import { DEFAULT_SIGNED_IN_PATH, safeNextPath } from "@/lib/auth/next-path";
 import { browserClient } from "@/lib/supabase/client";
+import { addNewSignupToResendAction } from "../actions";
 
 /**
  * The email-code step shown after sign-up, and at sign-in for an account
@@ -58,6 +59,9 @@ export default function VerifyEmailController(email: string) {
       setCode("");
       return;
     }
+
+    // A failed call costs a Resend contact, never the sign-in.
+    await addNewSignupToResendAction().catch(() => {});
 
     // Read at submit rather than with useSearchParams, which would need a
     // Suspense boundary around the whole form.
