@@ -1,11 +1,14 @@
 import "server-only";
+import { Resend } from "resend";
 
-// Sends email through Resend's HTTP API. fetch rather than the resend
-// package: one endpoint, and one dependency fewer.
+// Sends email through the resend package. The SDK returns API errors as
+// { error } rather than throwing; it throws only on an aborted request, so
+// each call still sits in a try.
 //
 // https://resend.com/docs/api-reference/emails/send-email
 
-const RESEND_API_URL = "https://api.resend.com/emails";
+/** How long a Resend call may take before it's abandoned. */
+const RESEND_TIMEOUT_MS = 10_000;
 
 export type Email = {
   from: string;
@@ -21,7 +24,10 @@ export type Email = {
   idempotencyKey?: string;
 };
 
-export type SendResult = { ok: true; id: string } | { ok: false; error: string };
+export type SendResult = { ok: true; id: string } | {
+  ok: false;
+  error: string;
+};
 
 /**
  * Sends one email. Never throws: a failed send is returned, for the caller to
@@ -29,40 +35,39 @@ export type SendResult = { ok: true; id: string } | { ok: false; error: string }
  * triggered it.
  */
 export async function sendEmail(email: Email): Promise<SendResult> {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey || apiKey.startsWith("re_stub")) {
-    return { ok: false, error: "RESEND_API_KEY is not set" };
-  }
+  const resend = resendClient();
+  if (!resend) return { ok: false, error: "RESEND_API_KEY is not set" };
 
   try {
-    const response = await fetch(RESEND_API_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        ...(email.idempotencyKey && { "Idempotency-Key": email.idempotencyKey }),
-      },
-      body: JSON.stringify({
+    const { data, error } = await resend.emails.send(
+      {
         from: email.from,
         to: [email.to],
         subject: email.subject,
         html: email.html,
         text: email.text,
-        ...(email.replyTo && { reply_to: email.replyTo }),
-      }),
-      signal: AbortSignal.timeout(10_000),
-    });
+        ...(email.replyTo && { replyTo: email.replyTo }),
+      },
+      {
+        ...(email.idempotencyKey && { idempotencyKey: email.idempotencyKey }),
+        signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
+      },
+    );
 
-    if (!response.ok) {
+    if (error) {
       return {
         ok: false,
-        error: `Resend answered ${response.status}: ${await response.text()}`,
+        error: `Resend answered ${error.statusCode}: ${error.name}: ${error.message}`,
       };
     }
-
-    const { id } = (await response.json()) as { id: string };
-    return { ok: true, id };
+    return { ok: true, id: data.id };
   } catch (error) {
     return { ok: false, error: String(error) };
   }
+}
+
+/** A client, or null when the API key is unset or a placeholder, as in tests. */
+function resendClient(): Resend | null {
+  const apiKey = process.env.RESEND_API_KEY;
+  return apiKey && !apiKey.startsWith("re_stub") ? new Resend(apiKey) : null;
 }
