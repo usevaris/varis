@@ -16,17 +16,39 @@ import {
 } from "@/lib/api/response";
 import { formatCredits } from "@/lib/money";
 import { FUNDING_LINK_TTL_SECONDS } from "@/lib/payments/funding-link";
+import type { InvocationProgress } from "./progress";
 
 /** Every code except insufficient_funds, which has its own shape. */
 type PlainErrorCode = Exclude<ErrorCode, "insufficient_funds">;
 
-export type FailureReason = "provider_error" | "timeout" | "schema_violation";
+export type FailureReason =
+  | "provider_error"
+  | "timeout"
+  | "schema_violation"
+  // Varis failed before or while calling the provider. Never the provider's
+  // fault, so provider metrics leave it out.
+  | "gateway_error"
+  // An accepted call that stopped reporting for 300 seconds.
+  | "provider_stopped_reporting"
+  // A call still running 24 hours after it began.
+  | "deadline_exceeded"
+  // An output over 4 MB of JSON, more than Varis can deliver. Large results
+  // travel as a URL instead.
+  | "output_too_large";
 
 export type InvocationRow = {
   id: string;
   request_id: string;
+  service_id: string;
+  input_hash: string | null;
   status: "processing" | "success" | "failed";
   failure_reason: FailureReason | null;
+  completed_at: string | null;
+  output_stored: boolean;
+  provider_accepted_at: string | null;
+  progress_percent: number | null;
+  estimated_completion_at: string | null;
+  provider_message: string | null;
 };
 
 /** Agent-facing mapping for each recorded failure reason. */
@@ -48,6 +70,30 @@ export const FAILURE_RESPONSES: Record<
     status: 502,
     code: "schema_violation",
     message: "The provider returned output that does not match its schema.",
+  },
+  gateway_error: {
+    status: 500,
+    code: "internal_error",
+    message:
+      "Something went wrong on Varis's side before the provider was called. You weren't charged.",
+  },
+  provider_stopped_reporting: {
+    status: 502,
+    code: "provider_error",
+    message:
+      "The provider stopped responding while running this call. You weren't charged. The provider has been told to stop the job.",
+  },
+  deadline_exceeded: {
+    status: 504,
+    code: "timeout",
+    message:
+      "The provider didn't finish within 24 hours. You weren't charged. The provider has been told to stop the job.",
+  },
+  output_too_large: {
+    status: 502,
+    code: "provider_error",
+    message:
+      "The provider returned an output larger than Varis can deliver. You weren't charged.",
   },
 };
 
@@ -91,11 +137,12 @@ export const BEGIN_ERRORS: Record<
   idempotency_key_reuse: {
     status: 409,
     code: "conflict",
-    message: "This Idempotency-Key was already used for a different service.",
+    message:
+      "This idempotency key was already used for a different service or input.",
   },
 };
 
-/** Spend-limit codes from check_invocation_allowed. */
+/** Spend-limit codes from check_invocation_allowed and begin_invocation's hold. */
 export const LIMIT_MESSAGES: Record<string, string> = {
   per_call_limit_exceeded:
     "This call costs more than the agent's per-call limit allows.",
@@ -128,6 +175,8 @@ export type InvokeFailure = {
   error: InvokeError;
   invocationId?: string;
   replayed?: true;
+  /** Set on output_burnt, so the agent knows when the call ran. */
+  completedAt?: string;
 };
 
 /**
@@ -135,7 +184,12 @@ export type InvokeFailure = {
  * it into an HTTP response with invokeResultToResponse; the MCP server turns
  * it into a tool result.
  *
- * A replayed success has no output: the provider payload is never stored.
+ * A replayed success carries its output while it's kept: an hour after it was
+ * first returned, or 24 hours after the call finished if nobody read it.
+ * Without one, outputKept is false: the call predates storage.
+ *
+ * A call still running is inProgress, with what the provider last reported
+ * and when to ask again. It's neither a success nor a failure yet.
  */
 export type InvokeServiceResult =
   | {
@@ -143,10 +197,50 @@ export type InvokeServiceResult =
     requestId: string;
     invocationId: string;
     output: unknown;
+    completedAt: string;
     replayed?: false;
+    inProgress?: false;
   }
-  | { ok: true; requestId: string; invocationId: string; replayed: true }
+  | {
+    ok: true;
+    requestId: string;
+    invocationId: string;
+    completedAt: string;
+    replayed: true;
+    outputKept: true;
+    output: unknown;
+    inProgress?: false;
+  }
+  | {
+    ok: true;
+    requestId: string;
+    invocationId: string;
+    completedAt: string;
+    replayed: true;
+    outputKept: false;
+    inProgress?: false;
+  }
+  | InvokeInProgress
   | InvokeFailure;
+
+export type InvokeInProgress = {
+  ok: true;
+  inProgress: true;
+  requestId: string;
+  invocationId: string;
+  replayed?: true;
+  progress: InvocationProgress;
+};
+
+/** Shown when a replayed success has no stored output to return. */
+export const OUTPUT_NOT_KEPT_MESSAGE =
+  "This call succeeded and was charged once. Its output wasn't cached, so it can't be returned again. Consider invoking the service again.";
+
+/** Tells a gateway step's failure from the value it returns otherwise. */
+export function isFailure<T>(value: T | InvokeFailure): value is InvokeFailure {
+  return typeof value === "object" && value !== null &&
+    (value as { ok?: unknown }).ok === false;
+}
 
 export function fail(
   requestId: string,
@@ -157,6 +251,7 @@ export function fail(
     details?: ErrorDetail[];
     invocationId?: string;
     replayed?: boolean;
+    completedAt?: string;
   },
 ): InvokeFailure {
   return {
@@ -170,6 +265,7 @@ export function fail(
     },
     ...(options?.invocationId ? { invocationId: options.invocationId } : {}),
     ...(options?.replayed ? { replayed: true as const } : {}),
+    ...(options?.completedAt ? { completedAt: options.completedAt } : {}),
   };
 }
 
@@ -223,57 +319,64 @@ export function internalError(
 }
 
 /**
- * The outcome recorded on the row a previous call with this Idempotency-Key
- * created. The request_id returned is the ORIGINAL one, which is how a caller
- * tells a replay from a fresh call.
- *
- * The provider payload is not stored, so a replayed success confirms the
- * outcome without repeating the output. A caller that needs the output again
- * has to keep it.
+ * A failed credential check as an invocation outcome, so the REST routes
+ * answer it in the same shape as every other error.
  */
-export function replayResult(row: InvocationRow): InvokeServiceResult {
-  if (row.status === "processing") {
-    return fail(
-      row.request_id,
-      409,
-      "invocation_in_progress",
-      "A call with this Idempotency-Key is still in progress.",
-      { invocationId: row.id, replayed: true },
-    );
-  }
-
-  if (row.status === "failed" && row.failure_reason) {
-    const failure = FAILURE_RESPONSES[row.failure_reason];
-    return fail(row.request_id, failure.status, failure.code, failure.message, {
-      invocationId: row.id,
-      replayed: true,
-    });
-  }
-
-  return {
-    ok: true,
-    requestId: row.request_id,
-    invocationId: row.id,
-    replayed: true,
-  };
+export function agentAuthFailure(
+  requestId: string,
+  auth: { status: number; message: string },
+): InvokeFailure {
+  const code = auth.status === 403
+    ? "forbidden"
+    : auth.status === 500
+    ? "internal_error"
+    : "unauthorized";
+  return fail(requestId, auth.status, code, auth.message);
 }
 
-/** The one place an invocation outcome becomes an HTTP response. */
-export function invokeResultToResponse(result: InvokeServiceResult): Response {
+/**
+ * The one place an invocation outcome becomes an HTTP response.
+ *
+ * A response about an invocation also names it in `X-Varis-Invocation-Id`.
+ * `POST /v1/invocations` passes its `idempotencyKey`, echoed in `Idempotency-Key`,
+ * so a client that let its library choose the key can still retry with it.
+ */
+export function invokeResultToResponse(
+  result: InvokeServiceResult,
+  { idempotencyKey }: { idempotencyKey?: string } = {},
+): Response {
+  const response = invokeResultToBody(result);
+  if (result.invocationId) {
+    response.headers.set("X-Varis-Invocation-Id", result.invocationId);
+    if (idempotencyKey) response.headers.set("Idempotency-Key", idempotencyKey);
+  }
+  return response;
+}
+
+function invokeResultToBody(result: InvokeServiceResult): Response {
   if (result.ok) {
+    if (result.inProgress) return inProgressResponse(result);
     if (result.replayed) {
-      return Response.json(
+      return apiSuccess(
         {
-          request_id: result.requestId,
           invocation_id: result.invocationId,
           status: "success",
           replayed: true,
+          ...(result.outputKept
+            ? { output: result.output }
+            : { message: OUTPUT_NOT_KEPT_MESSAGE }),
+          completed_at: result.completedAt,
         },
-        { status: 200, headers: { "X-Varis-Request-Id": result.requestId } },
+        result.requestId,
       );
     }
     return apiSuccess(
-      { invocation_id: result.invocationId, output: result.output },
+      {
+        invocation_id: result.invocationId,
+        status: "success",
+        output: result.output,
+        completed_at: result.completedAt,
+      },
       result.requestId,
     );
   }
@@ -288,5 +391,42 @@ export function invokeResultToResponse(result: InvokeServiceResult): Response {
     details: error.details,
     invocationId: result.invocationId,
     replayed: result.replayed,
+    completedAt: result.completedAt,
   });
+}
+
+/**
+ * The 202 for a call still running. Retry-After paces the agent's polling;
+ * the body says what the provider last reported, once it accepted the call.
+ */
+function inProgressResponse(result: InvokeInProgress): Response {
+  const { progress } = result;
+  const response = apiSuccess(
+    {
+      invocation_id: result.invocationId,
+      status: "in_progress",
+      ...(result.replayed ? { replayed: true } : {}),
+      ...(progress.accepted ? progressFields(progress) : {}),
+      retry_after_seconds: progress.retryAfterSeconds,
+      instruction: `This call is still running. Retry POST /v1/invocations ` +
+        `with the same service_id, input, and Idempotency-Key, or call ` +
+        `GET /v1/invocations/${result.invocationId}, after ` +
+        `retry_after_seconds. Once returned, the output can be fetched ` +
+        `again for one hour.`,
+    },
+    result.requestId,
+    202,
+  );
+  response.headers.set("Retry-After", String(progress.retryAfterSeconds));
+  return response;
+}
+
+/** The provider's report on an accepted call, in the wire's field names. */
+export function progressFields(progress: InvocationProgress) {
+  return {
+    progress_percent: progress.progressPercent,
+    estimated_completion_at: progress.estimatedCompletionAt,
+    eta_in: progress.etaIn,
+    provider_message: progress.providerMessage,
+  };
 }

@@ -6,7 +6,7 @@ import { AlertTriangle, BookOpen, Cpu } from "lucide-react";
  * decorative; each tile's text says what it shows.
  *
  * Every call here finishes well inside the gateway's 30-second limit
- * (PROVIDER_TIMEOUT_MS in app/api/v1/invoke/_lib/provider.ts).
+ * (PROVIDER_TIMEOUT_MS in app/api/v1/invocations/_lib/provider.ts).
  */
 
 /* -------------------------------------------------------------------------- */

@@ -64,6 +64,10 @@ export interface InvocationsDay {
   provider_error: number;
   timeout: number;
   schema_violation: number;
+  gateway_error: number;
+  provider_stopped_reporting: number;
+  deadline_exceeded: number;
+  output_too_large: number;
 }
 
 export interface TopService {

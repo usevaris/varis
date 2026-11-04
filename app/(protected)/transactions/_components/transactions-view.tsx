@@ -1,6 +1,7 @@
 "use client";
 
 import { NoteCard } from "@/app/_shared/components/note-card";
+import { TransactionStatusIndicator } from "@/app/_shared/components/transaction-status";
 import { type ReactNode, useCallback, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -37,15 +38,9 @@ const columns: DataTableColumn<TransactionRow>[] = [
     width: "1fr",
     render: (row) => (
       <p className="text-sm flex items-center text-fg">
-        <span
-          className={`mr-2 h-2 w-2 ${
-            row.status === "hold"
-              ? "bg-warning"
-              : row.status === "settled"
-              ? "bg-success"
-              : "bg-danger"
-          }`}
-        />{" "}
+        <span className="mr-2 flex">
+          <TransactionStatusIndicator row={row} />
+        </span>{" "}
         {formatDateTime(row.created_at)}
       </p>
     ),

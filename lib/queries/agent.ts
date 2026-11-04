@@ -76,6 +76,7 @@ export interface ServiceCategory {
 export interface AgentRequestRow {
   id: string;
   status: InvocationStatus;
+  progress_percent: number | null;
   charge: { credits: number; status: "hold" | "settled" | "failed" } | null;
   created_at: string;
   service: { name: string } | null;
@@ -170,7 +171,7 @@ async function fetchAgentRequests(
   const { data, error } = await supabase
     .from("invocations")
     .select(
-      `id, status, created_at,
+      `id, status, progress_percent, created_at,
        charges:transactions ( credits, status ),
        service:services ( name ),
        provider:owners!invocations_provider_owner_id_fkey ( name )`,

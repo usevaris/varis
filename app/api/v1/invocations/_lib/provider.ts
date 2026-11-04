@@ -8,6 +8,7 @@ import { VARIS_API_BASE_URL } from "@/lib/constants";
 import { signRequest } from "@/lib/crypto/signing";
 import { toQueryString } from "@/lib/gateway/query-string";
 import { resolvesToPublicAddress } from "@/lib/gateway/endpoint-address";
+import { isOutputTooLarge } from "@/lib/crypto/output-encryption";
 import type { FailureReason } from "./errors";
 
 /** How long the provider has to answer, body included. */
@@ -16,15 +17,24 @@ const PROVIDER_TIMEOUT_MS = 30_000;
 /** Provider error bodies are logged, never returned, and truncated to this. */
 const MAX_LOGGED_BODY_CHARS = 2_000;
 
+/** An ETA past this is dropped: every call ends within 24 hours. */
+const MAX_ETA_SECONDS = 86_400;
+
+/** A provider's message to agents is cut to this many characters. */
+const MAX_PROVIDER_MESSAGE_CHARS = 160;
+
 const USER_AGENT = `Varis-Gateway/1 (+${VARIS_API_BASE_URL})`;
 
 export type ProviderResult = {
   outcome:
     | { status: "success"; payload: unknown }
-    | { status: "failed"; reason: FailureReason };
+    | { status: "failed"; reason: FailureReason }
+    // The provider accepted the call and will report on it by notification.
+    | { status: "started"; etaSeconds: number | null; message: string | null };
   providerStatusCode: number | null;
-  startedAt: Date;
-  completedAt: Date;
+  // Null only when the gateway failed before calling the provider.
+  startedAt: Date | null;
+  completedAt: Date | null;
 };
 
 function truncate(text: string) {
@@ -41,6 +51,7 @@ function truncate(text: string) {
  * it, so what is signed is exactly what goes on the wire.
  */
 function buildRequest(
+  invocationId: string,
   method: "GET" | "POST",
   endpointUrl: string,
   input: unknown,
@@ -61,6 +72,7 @@ function buildRequest(
     url,
     rawBody,
     signedHeaders: signRequest({
+      invocationId,
       method,
       pathAndQuery: `${url.pathname}${url.search}`,
       rawBody,
@@ -81,6 +93,7 @@ function buildRequest(
 export async function callProvider(args: {
   requestId: string;
   invocationId: string;
+  notificationToken: string;
   endpointUrl: string;
   method: "GET" | "POST";
   input: unknown;
@@ -91,6 +104,7 @@ export async function callProvider(args: {
   const { requestId, invocationId, method } = args;
 
   const { url, rawBody, signedHeaders } = buildRequest(
+    invocationId,
     method,
     args.endpointUrl,
     args.input,
@@ -125,6 +139,10 @@ export async function callProvider(args: {
         Accept: "application/json",
         "User-Agent": USER_AGENT,
         "X-Varis-Request-Id": requestId,
+        "X-Varis-Invocation-Id": invocationId,
+        // Not signed: TLS protects it, and it only works against Varis, for
+        // this one invocation.
+        "X-Varis-Notification-Token": args.notificationToken,
         ...signedHeaders,
       },
       body: method === "POST" ? rawBody : undefined,
@@ -137,6 +155,25 @@ export async function callProvider(args: {
 
     providerStatusCode = response.status;
     const text = await response.text();
+
+    // A 202 is a promise to finish later, and only in Varis's own shape.
+    // Anything else in a 202 is a provider bug, not an output.
+    if (response.status === 202) {
+      const started = readStarted(text);
+      if (!started) {
+        console.warn("[gateway] provider returned 202 without status started", {
+          requestId,
+          invocationId,
+          body: truncate(text),
+        });
+      }
+      return {
+        outcome: started ?? { status: "failed", reason: "provider_error" },
+        providerStatusCode,
+        startedAt,
+        completedAt: new Date(),
+      };
+    }
 
     if (!response.ok) {
       console.warn("[gateway] provider returned non-2xx", {
@@ -154,6 +191,21 @@ export async function callProvider(args: {
           : "provider_error";
       return {
         outcome: { status: "failed", reason },
+        providerStatusCode,
+        startedAt,
+        completedAt: new Date(),
+      };
+    }
+
+    // Checked before parsing: Varis couldn't deliver it, whatever its shape.
+    if (isOutputTooLarge(text)) {
+      console.warn("[gateway] provider output is too large", {
+        requestId,
+        invocationId,
+        bytes: Buffer.byteLength(text, "utf8"),
+      });
+      return {
+        outcome: { status: "failed", reason: "output_too_large" },
         providerStatusCode,
         startedAt,
         completedAt: new Date(),
@@ -210,4 +262,34 @@ export async function callProvider(args: {
       completedAt: new Date(),
     };
   }
+}
+
+/**
+ * The `started` outcome from a 202 body of `{"status": "started"}`, or null.
+ * An invalid eta_seconds or message is dropped rather than failing the call:
+ * the provider did accept it.
+ */
+function readStarted(
+  text: string,
+): Extract<ProviderResult["outcome"], { status: "started" }> | null {
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof body !== "object" || body === null) return null;
+  const { status, eta_seconds: eta, message } = body as Record<string, unknown>;
+  if (status !== "started") return null;
+
+  return {
+    status: "started",
+    etaSeconds: Number.isInteger(eta) && (eta as number) >= 0 &&
+        (eta as number) <= MAX_ETA_SECONDS
+      ? eta as number
+      : null,
+    message: typeof message === "string" && message.length > 0
+      ? message.slice(0, MAX_PROVIDER_MESSAGE_CHARS)
+      : null,
+  };
 }

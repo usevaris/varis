@@ -19,7 +19,7 @@ export type ErrorCode =
   | "forbidden"
   | "not_found"
   | "conflict"
-  | "invocation_in_progress"
+  | "output_burnt"
   | "service_not_invocable"
   | "insufficient_funds"
   | "rate_limited"
@@ -59,6 +59,7 @@ export function apiError(
     details?: ErrorDetail[];
     invocationId?: string;
     replayed?: boolean;
+    completedAt?: string;
   },
 ): Response {
   return Response.json(
@@ -71,6 +72,7 @@ export function apiError(
       request_id: requestId,
       ...(options?.invocationId ? { invocation_id: options.invocationId } : {}),
       ...(options?.replayed ? { replayed: true } : {}),
+      ...(options?.completedAt ? { completed_at: options.completedAt } : {}),
     },
     { status, headers: { "X-Varis-Request-Id": requestId } },
   );

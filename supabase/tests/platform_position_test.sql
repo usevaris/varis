@@ -88,9 +88,8 @@ from let_fixtures;
 
 create temporary table let_call as
 select id from public.begin_invocation (
-  'var_agnt_positiontest01', 'var_serv_positiontest01', 'idem-position', 'req-position'
+  'var_agnt_positiontest01', 'var_serv_positiontest01', 'idem-position', 'req-position', null
 );
-select public.hold_invocation_credits ((select id from let_call));
 select public.settle_invocation ((select id from let_call));
 
 create temporary table let_spent as

@@ -161,8 +161,7 @@ declare
   let_invocation_id text;
 begin
   select i.id into let_invocation_id
-  from public.begin_invocation (arg_agent_id, arg_service_id, arg_key, 'req-' || arg_key) as i;
-  perform public.hold_invocation_credits (let_invocation_id);
+  from public.begin_invocation (arg_agent_id, arg_service_id, arg_key, 'req-' || arg_key, null) as i;
   perform public.complete_invocation (let_invocation_id, 'success');
   perform public.settle_invocation (let_invocation_id);
   return let_invocation_id;

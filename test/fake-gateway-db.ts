@@ -6,7 +6,8 @@
 //   }));
 //
 // It mirrors only what the callers depend on: credential lookup, the service
-// row, and the ledger's allowed, begin, hold, settle, fail, complete cycle.
+// and invocation rows, and the ledger's find, allowed, begin (with its hold),
+// token, accept, and finish cycle, with stored outputs.
 // Whether the SQL is correct is the pgTAP suite's job.
 //
 // app/api/v1/invoke/route.test.ts keeps its own, fuller copy.
@@ -20,10 +21,17 @@ export const db = {
   agents: [] as Row[],
   services: [] as Row[],
   invocations: [] as Row[],
+  /** invocation_id -> stored output, as finish_invocation writes it. */
+  outputs: {} as Record<
+    string,
+    { ciphertext: string; key_version: number; read_at: number | null; expires_at: number }
+  >,
   /** owner_id -> available credits. */
   balances: {} as Record<string, number>,
   /** Owners that have had their first-action grant. */
   grantedOwners: new Set<string>(),
+  /** invocation_id -> the raw notification token issued for it. */
+  notificationTokens: {} as Record<string, string>,
   rpcCalls: [] as string[],
   /** rpc name -> the error it returns instead of running. */
   rpcErrors: {} as Record<string, { message: string; code?: string }>,
@@ -56,6 +64,8 @@ export const chargeCredits = (priceCredits: number) =>
 export const FIRST_ACTION_GRANT_CREDITS = 20_000;
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+const HOUR = 3_600_000;
 
 export function resetDb() {
   db.credentials = [
@@ -127,6 +137,8 @@ export function resetDb() {
     },
   }];
   db.invocations = [];
+  db.outputs = {};
+  db.notificationTokens = {};
   db.balances = { [CONSUMER]: 10_000 };
   // A funded consumer has had its grant: tests of the first paid call clear
   // this.
@@ -142,6 +154,11 @@ function rpcResult(data: unknown, error: RpcError = null) {
   const result = { data, error };
   return {
     single: async () => result,
+    // A setof function: the first row, or null when there is none.
+    maybeSingle: async () => ({
+      data: Array.isArray(data) ? data[0] ?? null : data,
+      error,
+    }),
     then: (resolve: (v: typeof result) => unknown) => resolve(result),
   };
 }
@@ -149,6 +166,12 @@ function rpcResult(data: unknown, error: RpcError = null) {
 const findAgent = (id: unknown) => db.agents.find((a) => a.id === id);
 const findService = (id: unknown) => db.services.find((s) => s.id === id);
 const findInvocation = (id: unknown) => db.invocations.find((i) => i.id === id);
+const findByKey = (args: Row) =>
+  db.invocations.find(
+    (i) =>
+      i.agent_id === args.arg_agent_id &&
+      i.idempotency_key === args.arg_idempotency_key,
+  );
 
 const RPC: Record<string, (args: Row) => ReturnType<typeof rpcResult>> = {
   check_invocation_allowed(args) {
@@ -172,51 +195,155 @@ const RPC: Record<string, (args: Row) => ReturnType<typeof rpcResult>> = {
     return verdict(null);
   },
 
+  find_invocation_by_key(args) {
+    const existing = findByKey(args);
+    return rpcResult(existing ? [{ ...existing }] : []);
+  },
+
+  // Holds the credits for a new row in the same step. A failed hold leaves
+  // no row, as the rollback does in SQL.
   begin_invocation(args) {
-    const existing = db.invocations.find(
-      (i) =>
-        i.agent_id === args.arg_agent_id &&
-        i.idempotency_key === args.arg_idempotency_key,
-    );
-    if (existing) return rpcResult({ ...existing });
+    const existing = findByKey(args);
+    if (existing) {
+      if (
+        existing.service_id !== args.arg_service_id ||
+        (existing.input_hash !== null &&
+          existing.input_hash !== args.arg_input_hash)
+      ) {
+        return rpcResult(null, { message: "idempotency_key_reuse" });
+      }
+      return rpcResult({ ...existing });
+    }
+    const agent = findAgent(args.arg_agent_id)!;
+    const priceCredits = findService(args.arg_service_id)!
+      .price_credits as number;
+    const charge = chargeCredits(priceCredits);
+    if (priceCredits > 0) {
+      const perCall = agent.per_call_credit_limit as number | null;
+      if (perCall !== null && charge > perCall) {
+        return rpcResult(null, { message: "per_call_limit_exceeded" });
+      }
+      const available = db.balances[agent.owner_id as string] ?? 0;
+      if (charge > available) {
+        return rpcResult(null, {
+          message: "insufficient_funds",
+          details: String(charge - available),
+        });
+      }
+      db.balances[agent.owner_id as string] -= charge;
+    }
     const row = {
       id: `var_invk_${String(++db.seq).padStart(14, "0")}`,
       agent_id: args.arg_agent_id,
       service_id: args.arg_service_id,
       idempotency_key: args.arg_idempotency_key,
+      input_hash: args.arg_input_hash,
       request_id: args.arg_request_id,
-      owner_id: findAgent(args.arg_agent_id)!.owner_id,
-      price_credits: findService(args.arg_service_id)!.price_credits,
+      owner_id: agent.owner_id,
+      agent_owner_id: agent.owner_id,
+      price_credits: priceCredits,
       status: "processing",
       failure_reason: null,
+      provider_accepted_at: null,
+      progress_percent: null,
+      estimated_completion_at: null,
+      provider_message: null,
+      output_stored: false,
+      completed_at: null,
     };
     db.invocations.push(row);
     return rpcResult({ ...row });
   },
 
-  hold_invocation_credits(args) {
-    const invocation = findInvocation(args.arg_invocation_id)!;
-    db.balances[invocation.owner_id as string] -= chargeCredits(
-      invocation.price_credits as number,
-    );
-    return rpcResult(null);
+  issue_invocation_notification_token(args) {
+    const token = `var_nt_${"t".repeat(39)}${db.seq}`;
+    db.notificationTokens[args.arg_invocation_id as string] = token;
+    return rpcResult(token);
   },
 
-  settle_invocation: () => rpcResult([]),
-
-  fail_invocation_credits(args) {
+  // The first acceptance of a processing row counts; the row comes back in
+  // any state.
+  accept_invocation(args) {
     const invocation = findInvocation(args.arg_invocation_id)!;
-    db.balances[invocation.owner_id as string] += chargeCredits(
-      invocation.price_credits as number,
-    );
-    return rpcResult(null);
+    if (invocation.status === "processing" && !invocation.provider_accepted_at) {
+      Object.assign(invocation, {
+        provider_accepted_at: new Date().toISOString(),
+        estimated_completion_at: args.arg_estimated_completion_at,
+        provider_message: args.arg_provider_message,
+      });
+    }
+    return rpcResult({ ...invocation });
   },
 
-  complete_invocation(args) {
+  // Settles or releases, finishes the row, and stores the output, once.
+  finish_invocation(args) {
     const invocation = findInvocation(args.arg_invocation_id)!;
+    if (
+      invocation.status !== "processing" ||
+      (args.arg_keep_if_accepted && invocation.provider_accepted_at)
+    ) {
+      return rpcResult({ ...invocation });
+    }
+    if (args.arg_status === "failed") {
+      db.balances[invocation.owner_id as string] += chargeCredits(
+        invocation.price_credits as number,
+      );
+    }
     invocation.status = args.arg_status;
     invocation.failure_reason = args.arg_failure_reason ?? null;
+    invocation.completed_at = new Date().toISOString();
+    if (args.arg_status === "success" && args.arg_output_ciphertext) {
+      const delivered = args.arg_output_delivered === true;
+      db.outputs[invocation.id as string] = {
+        ciphertext: args.arg_output_ciphertext as string,
+        key_version: args.arg_output_key_version as number,
+        read_at: delivered ? Date.now() : null,
+        expires_at: Date.now() + (delivered ? 1 : 24) * HOUR,
+      };
+      invocation.output_stored = true;
+    }
     return rpcResult({ ...invocation });
+  },
+
+  // The invocation a token belongs to, or no row. Deleting a token from
+  // db.notificationTokens stands in for its expiry.
+  authenticate_invocation_notification(args) {
+    const id = args.arg_invocation_id as string;
+    const token = db.notificationTokens[id];
+    const invocation = findInvocation(id);
+    if (!token || !invocation || sha256(token) !== args.arg_token_hash) {
+      return rpcResult([]);
+    }
+    return rpcResult([{ ...invocation }]);
+  },
+
+  // A processing row takes the report, and is accepted if it wasn't; the row
+  // comes back in any state.
+  record_invocation_progress(args) {
+    const invocation = findInvocation(args.arg_invocation_id)!;
+    if (invocation.status === "processing") {
+      const now = new Date().toISOString();
+      invocation.last_provider_notification_at = now;
+      invocation.provider_accepted_at ??= now;
+      invocation.progress_percent = args.arg_progress_percent ??
+        invocation.progress_percent;
+      invocation.estimated_completion_at = args.arg_estimated_completion_at ??
+        invocation.estimated_completion_at;
+      invocation.provider_message = args.arg_provider_message ??
+        invocation.provider_message;
+    }
+    return rpcResult({ ...invocation });
+  },
+
+  // Each read counts: the first cuts the output's life to an hour.
+  read_invocation_output(args) {
+    const output = db.outputs[args.arg_invocation_id as string];
+    if (!output || output.expires_at <= Date.now()) return rpcResult([]);
+    output.read_at ??= Date.now();
+    output.expires_at = Math.min(output.expires_at, Date.now() + HOUR);
+    return rpcResult([
+      { ciphertext: output.ciphertext, key_version: output.key_version },
+    ]);
   },
 
   // Once per owner, and only when the grant covers the charge.
@@ -272,6 +399,10 @@ export function fakeAdmin() {
               if (table === "services") {
                 const service = db.services.find((s) => s[column] === value);
                 return { data: service ? { ...service } : null, error: null };
+              }
+              if (table === "invocations") {
+                const row = db.invocations.find((r) => r[column] === value);
+                return { data: row ? { ...row } : null, error: null };
               }
               throw new Error(`unexpected table ${table}`);
             },

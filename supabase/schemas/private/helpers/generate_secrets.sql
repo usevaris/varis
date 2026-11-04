@@ -14,6 +14,8 @@
 --   oac  OAuth authorisation code, single use, 5 minutes
 --   oat  OAuth access token, an agent credential, 1 hour
 --   ort  OAuth refresh token, rotated on every use
+--   nt   notification token, lets a provider report on one invocation,
+--        valid until an hour after it finishes
 --
 -- Different prefixes because the blast radius differs. A leaked agent key costs
 -- at most one day's spend limit. A leaked device token can publish as its

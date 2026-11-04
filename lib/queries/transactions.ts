@@ -69,6 +69,8 @@ export interface TransactionRow {
     id: string;
     status: InvocationStatus;
     failure_reason: FailureReason | null;
+    /** Set by the provider while an accepted call runs. */
+    progress_percent: number | null;
     service: { id: string; name: string } | null;
   } | null;
   parent: { id: string; transaction_type: TransactionType } | null;
@@ -79,7 +81,7 @@ const TRANSACTION_SELECT = `
   invocation_id, parent_transaction_id, reversal_reason, grant_reason,
   created_at, held_at, completed_at,
   invocation:invocations (
-    id, status, failure_reason,
+    id, status, failure_reason, progress_percent,
     service:services ( id, name )
   ),
   parent:transactions!parent_transaction_id (
@@ -193,10 +195,18 @@ async function fetchRecentTransactions(
 
 // --- Queries -----------------------------------------------------------------
 
+/** While a call on screen is running, poll fast enough to show its progress. */
+const RUNNING_POLL_MS = 5 * 1000;
+
+function hasRunningCall(rows: TransactionRow[] | undefined): boolean {
+  return rows?.some((row) => row.invocation?.status === "processing") ?? false;
+}
+
 /**
  * Holds settle within seconds, so the ledger is refetched on a slow poll while
- * it is on screen. Keeping the previous page up during a fetch stops the table
- * blanking every time the user changes a filter or turns a page.
+ * it is on screen, and a fast one while a call on the page is running.
+ * Keeping the previous page up during a fetch stops the table blanking every
+ * time the user changes a filter or turns a page.
  */
 export function transactionsPageQuery(
   filters: TransactionFilters,
@@ -205,7 +215,8 @@ export function transactionsPageQuery(
   return useQuery({
     queryKey: transactionsPageQueryKey(filters, cursor),
     queryFn: () => fetchTransactionsPage(filters, cursor),
-    refetchInterval: 30 * 1000,
+    refetchInterval: (query) =>
+      hasRunningCall(query.state.data?.rows) ? RUNNING_POLL_MS : 30 * 1000,
     staleTime: 15 * 1000,
     gcTime: 60 * 1000,
     placeholderData: keepPreviousData,
@@ -217,7 +228,8 @@ export function recentTransactionsQuery(limit: number) {
     queryKey: [...recentTransactionsQueryKey, limit] as const,
     queryFn: () => fetchRecentTransactions(limit),
     staleTime: 15 * 1000,
-    refetchInterval: 60 * 1000,
+    refetchInterval: (query) =>
+      hasRunningCall(query.state.data) ? RUNNING_POLL_MS : 60 * 1000,
   });
 }
 

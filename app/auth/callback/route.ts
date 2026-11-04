@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { DEFAULT_SIGNED_IN_PATH, safeNextPath } from "@/lib/auth/next-path";
 import { UTM_COOKIE, utmFromCookie } from "@/lib/attribution";
+import { addNewSignupToResend } from "@/lib/auth/new-signup";
 import { adminClient } from "@/lib/supabase/admin";
 import { reportError } from "@/lib/error-reporting";
 import { serverClient } from "@/lib/supabase/server";
@@ -45,6 +46,9 @@ export async function GET(request: NextRequest) {
       });
     }
   }
+
+  // Ignores users who already existed, and never throws.
+  await addNewSignupToResend(data.user);
 
   return NextResponse.redirect(
     new URL(next ?? DEFAULT_SIGNED_IN_PATH, request.url),

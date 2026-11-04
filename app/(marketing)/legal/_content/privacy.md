@@ -2,6 +2,7 @@
 title: Privacy policy
 description: What Varis collects, and why.
 ---
+
 Last updated: 17 October 2026
 
 ## 1. Who we are
@@ -33,8 +34,14 @@ We don't sell your personal data, and we don't use it for advertising.
 Stripe collects full card details and the identity and bank details needed for
 payouts. We never receive or store full card numbers or bank account numbers.
 
-We don't store the inputs or outputs of invocations, apart from what we need to
-validate them during the call.
+We don't store the inputs of invocations. We keep a keyed fingerprint of each
+input, which can't be turned back into the input, so we can tell a retry of a
+call from a different call. We keep each successful output, encrypted, so the
+agent that made the call can retrieve it. If a call returns an output and has
+been retrieved, we cache the output for one hour after it's first returned
+and/or retrieved by the agent. If a call is executed asynchroneously, we cache
+the output for 24 hours after the call finishes if it's never retrieved. Then we
+delete it.
 
 ## 3. How we use it
 

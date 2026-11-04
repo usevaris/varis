@@ -5,11 +5,12 @@ import { formatSuccessRate } from "@/lib/dashboard/metrics";
 import { formatCredits } from "@/lib/money";
 import {
   balanceQuery,
+  ALWAYS_SHOWN_FAILURE_REASONS,
   FAILURE_REASONS,
   failureBreakdownQuery,
   providerActivityQuery,
 } from "@/lib/queries/dashboard";
-import type { FailureReason } from "@/lib/queries/invocations";
+import type { ProviderFailureReason } from "@/lib/queries/invocations";
 import { Skeleton } from "@/app/_shared/components/skeleton";
 import { Section, SectionError, StatCard, StatCardSkeleton } from "./stat-card";
 import { useOpenEarningsPanel } from "./payouts-status";
@@ -20,18 +21,25 @@ import { useOpenEarningsPanel } from "./payouts-status";
 // paid by the monthly transfer, not withdrawable on demand, and a number that
 // looks withdrawable when it is not is the kind of thing people plan around.
 
-const FAILURE_LABELS: Record<FailureReason, string> = {
+const FAILURE_LABELS: Record<ProviderFailureReason, string> = {
   provider_error: "Provider error",
   timeout: "Timeout",
   schema_violation: "Schema violation",
+  provider_stopped_reporting: "Stopped reporting",
+  deadline_exceeded: "Deadline exceeded",
+  output_too_large: "Output too large",
 };
 
 // Each reason is a different fix, which is the whole reason this breakdown
 // exists rather than one failure count.
-const FAILURE_HINTS: Record<FailureReason, string> = {
+const FAILURE_HINTS: Record<ProviderFailureReason, string> = {
   provider_error: "Your endpoint errored. Check your logs to learn more.",
   timeout: "APIs didn't answer in time. Optimise for quicker response.",
   schema_violation: "Response did not match the output schema you promised.",
+  provider_stopped_reporting: "Your service stopped reporting progress.",
+  deadline_exceeded: "Your service didn't finish in time.",
+  output_too_large:
+    "Your service's output was too large. Return large results as a URL.",
 };
 
 export function ProviderSection({
@@ -123,7 +131,7 @@ function FailureBreakdown({
         : isPending
         ? (
           <div className="mt-3 flex flex-col gap-2">
-            {FAILURE_REASONS.map((reason) => (
+            {ALWAYS_SHOWN_FAILURE_REASONS.map((reason) => (
               <Skeleton key={reason} className="h-8 w-full" />
             ))}
           </div>
@@ -131,10 +139,13 @@ function FailureBreakdown({
         : (
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
             {
-              /* All three, including the zeroes: "4 timeouts, 0 schema
-                violations" is the comparison a provider is making. */
+              /* The common three even at zero: "4 timeouts, 0 schema
+                violations" is the comparison a provider is making. The
+                rest once they've happened. */
             }
-            {FAILURE_REASONS.map(
+            {FAILURE_REASONS.filter((reason) =>
+              ALWAYS_SHOWN_FAILURE_REASONS.includes(reason) || data[reason] > 0
+            ).map(
               (reason) => (
                 <div
                   key={reason}

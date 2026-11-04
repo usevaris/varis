@@ -8,7 +8,7 @@
 //   1. Publish: isPrivateAddress rejects an endpoint whose host is a private IP
 //      written out (app/api/v1/services/_lib/fields.ts).
 //   2. Every call: resolvesToPublicAddress looks the host up again and refuses
-//      to call it if any address is private (invoke/_lib/provider.ts). This
+//      to call it if any address is private (invocations/_lib/provider.ts). This
 //      covers DNS changed after publish, and an endpoint_url a member wrote
 //      straight through the Supabase API, skipping the publish checks.
 //   3. Redirects are never followed, so a public endpoint can't bounce the

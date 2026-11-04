@@ -10,6 +10,7 @@ vi.hoisted(() => {
   ).toString("base64");
   process.env.VARIS_SIGNING_KEY_ID = "test-key";
   process.env.FUNDING_LINK_SECRET = "test-funding-secret";
+  process.env.INVOCATION_DATA_KEY_V1 = Buffer.alloc(32, 1).toString("base64");
 });
 
 vi.mock("@/lib/supabase/admin", async () => ({
@@ -141,14 +142,15 @@ describe("POST /api/v1/mcp", () => {
 
     it("accepts an OAuth access token", async () => {
       const result = await resultOf(await rpc("tools/list", {}, OAUTH_TOKEN));
-      expect(result.tools).toHaveLength(2);
+      expect(result.tools).toHaveLength(3);
     });
   });
 
-  it("lists exactly search_services and invoke_service", async () => {
+  it("lists exactly search_services, invoke_service, and get_invocation", async () => {
     const result = await resultOf(await rpc("tools/list"));
 
     expect(result.tools.map((t: { name: string }) => t.name).sort()).toEqual([
+      "get_invocation",
       "invoke_service",
       "search_services",
     ]);
@@ -189,6 +191,97 @@ describe("POST /api/v1/mcp", () => {
       invocation_id: "var_invk_00000000000001",
       idempotency_key: "idem-1",
     });
+  });
+
+  it("invoke_service returns the stored output again on a same-key retry", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    const args = {
+      service_id: SERVICE_ID,
+      input: { city: "Lagos" },
+      idempotency_key: "idem-1",
+    };
+    await callTool("invoke_service", args);
+
+    const { result, body } = await callTool("invoke_service", args);
+
+    expect(result.isError).toBeFalsy();
+    expect(body).toMatchObject({
+      status: "success",
+      replayed: true,
+      output: { temp_c: 31 },
+      invocation_id: "var_invk_00000000000001",
+      idempotency_key: "idem-1",
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("get_invocation returns an earlier invocation's output without charging", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    await callTool("invoke_service", {
+      service_id: SERVICE_ID,
+      input: { city: "Lagos" },
+      idempotency_key: "idem-1",
+    });
+    const before = db.balances[CONSUMER];
+
+    const { result, body } = await callTool("get_invocation", {
+      invocation_id: "var_invk_00000000000001",
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(body).toMatchObject({
+      status: "success",
+      replayed: true,
+      output: { temp_c: 31 },
+      invocation_id: "var_invk_00000000000001",
+    });
+    expect(body).not.toHaveProperty("idempotency_key");
+    expect(db.balances[CONSUMER]).toBe(before);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("reports a running invocation as in progress, not as an error", async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ status: "started", eta_seconds: 600 }, { status: 202 }),
+    );
+
+    const { result, body } = await callTool("invoke_service", {
+      service_id: SERVICE_ID,
+      input: { city: "Lagos" },
+      idempotency_key: "idem-1",
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(body).toMatchObject({
+      status: "in_progress",
+      eta_in: "about 10 minutes",
+      retry_after_seconds: 30,
+      invocation_id: "var_invk_00000000000001",
+      idempotency_key: "idem-1",
+    });
+    expect(body.instruction).toContain("Call get_invocation");
+
+    const { body: later } = await callTool("get_invocation", {
+      invocation_id: "var_invk_00000000000001",
+    });
+    expect(later).toMatchObject({ status: "in_progress", replayed: true });
+  });
+
+  it("get_invocation reports another owner's invocation as not found", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ temp_c: 31 }));
+    await callTool("invoke_service", {
+      service_id: SERVICE_ID,
+      input: { city: "Lagos" },
+      idempotency_key: "idem-1",
+    });
+    db.invocations[0].agent_owner_id = "var_ownr_someoneelse0001";
+
+    const { result, body } = await callTool("get_invocation", {
+      invocation_id: "var_invk_00000000000001",
+    });
+
+    expect(result.isError).toBe(true);
+    expect(body.error.code).toBe("not_found");
   });
 
   it("invoke_service generates an idempotency key when none is given", async () => {

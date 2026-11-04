@@ -39,6 +39,8 @@ export type SignedHeaders = {
 
 /** What gets signed, besides the timestamp. */
 export type SignedRequest = {
+  /** The invocation the request is for, also sent as X-Varis-Invocation-Id. */
+  invocationId: string;
   method: "GET" | "POST";
   /** The path and query exactly as sent, e.g. "/v1/weather?city=Lagos". */
   pathAndQuery: string;
@@ -47,15 +49,21 @@ export type SignedRequest = {
 };
 
 /**
- * The string the signature covers:
- * `${timestamp}.${method}.${pathAndQuery}.${rawBody}`.
+ * The string the signature covers (D18):
+ * `${timestamp}.${invocationId}.${method}.${pathAndQuery}.${rawBody}`.
  *
- * Exported so tests and providers build it the same way. The SDK's
- * verifyRequest rebuilds it from the incoming request.
+ * A contract with every SDK: changing it is a breaking release. Exported so
+ * tests and providers build it the same way. The SDK's requests.verify
+ * rebuilds it from the incoming request. SDK 1.x also accepts the string
+ * without the invocation ID, which the gateway signed until this cutover;
+ * 2.0.0 drops that fallback.
  *
  * Why each part is there:
  *   - timestamp: inside the signed data, so a captured request cannot replay
  *     past the freshness window.
+ *   - invocationId: binds the request to the invocation its notification
+ *     token belongs to, so a captured request can't be passed off as another
+ *     call's.
  *   - method and pathAndQuery: a captured request cannot be replayed to a
  *     different endpoint at the same provider, or with a changed query. A GET
  *     has no body, so without the query its signature would cover nothing.
@@ -63,7 +71,7 @@ export type SignedRequest = {
  *     verification. A proxy that rewrites the path does.
  */
 export function signedString(timestamp: string, request: SignedRequest) {
-  return `${timestamp}.${request.method}.${request.pathAndQuery}.${request.rawBody}`;
+  return `${timestamp}.${request.invocationId}.${request.method}.${request.pathAndQuery}.${request.rawBody}`;
 }
 
 /**

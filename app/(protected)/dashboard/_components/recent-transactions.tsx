@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { Skeleton } from "@/app/_shared/components/skeleton";
-import { TransactionStatusBadge } from "@/app/_shared/components/transaction-status";
+import {
+  TransactionStatusBadge,
+  TransactionStatusIndicator,
+} from "@/app/_shared/components/transaction-status";
 import { formatDateTime } from "@/lib/format";
 import { formatSignedCredits } from "@/lib/money";
 import {
@@ -75,15 +78,7 @@ function RecentRow({ row }: { row: TransactionRow }) {
       href={`/transactions?tx=${row.id}`}
       className="flex items-center gap-2 px-4 py-3 transition-colors hover:bg-fg/5"
     >
-      <span
-        className={`w-2 h-2 ${
-          row.status === "hold"
-            ? "bg-warning"
-            : row.status === "settled"
-            ? "bg-success"
-            : "bg-danger"
-        }`}
-      />
+      <TransactionStatusIndicator row={row} />
       <p className="min-w-0 flex-1">
         <span className="truncate text-sm">{transactionDescription(row)}</span>
         <span className="text-sm ml-3 text-fg/60">
