@@ -188,7 +188,7 @@ export function SkillEarnings() {
     <Panel title="Earnings">
       <div className="border-b border-line px-4 py-5">
         <p className="text-[13px] text-muted">This month</p>
-        <p className="mt-1 text-[1.75rem] leading-none font-[350] tracking-[-0.02em] tabular-nums">
+        <p className="mt-1 text-[1.5rem] leading-none font-[350] tracking-[-0.02em] tabular-nums">
           $1,236.00
         </p>
       </div>

@@ -226,7 +226,7 @@ export function RequestBreakdown() {
         <PanelRow label="Varis fee" value="0.5 cents" />
         <div className="px-4 py-5">
           <p className="text-[13px] text-muted">1,000 requests a day for 30 days</p>
-          <p className="mt-1 text-[1.75rem] leading-none font-[350] tracking-[-0.02em] tabular-nums">
+          <p className="mt-1 text-[1.5rem] leading-none font-[350] tracking-[-0.02em] tabular-nums">
             $3,000.00 earned
           </p>
         </div>

@@ -48,38 +48,51 @@
 /* ---------------------------------------------------------------------------
    Type
 
-   Geologica runs heavy, so headings sit at 350 on its variable weight axis,
-   a step under the app's medium, and smaller than the old site's. Body text
+   Three fixed sizes: the page title at 32px, section headings at 24px, and
+   body text at 15px. Geologica runs heavy, so both heading sizes sit at 350
+   on its variable weight axis, a step under the app's medium. Body text
    stays at the brand's 300.
+
+   Hierarchy comes from size, leading, and tracking as a set. Tracking
+   follows size: the larger the text, the tighter (title -0.02em), body
+   at 0, and small text slightly open (+0.01em) so it stays legible.
+   Leading runs the other way: tight on headings, open on body. Sizes are in
+   rem, so the page scales with the reader's text-size setting.
    --------------------------------------------------------------------------- */
 .site .site-display {
-  font-size: clamp(2rem, 1.35rem + 2vw, 2.875rem);
-  line-height: 1.1;
-  font-weight: 350;
-  letter-spacing: -0.025em;
-  text-wrap: balance;
-}
-
-.site .site-heading {
-  font-size: clamp(1.625rem, 1.25rem + 1.15vw, 2.125rem);
-  line-height: 1.15;
+  font-size: 2rem;
+  line-height: 1.12;
   font-weight: 350;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
+.site .site-heading {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 350;
+  letter-spacing: -0.014em;
+  text-wrap: balance;
+}
+
 .site .site-title {
-  font-size: 1.0625rem;
+  font-size: 1rem;
   line-height: 1.4;
   font-weight: 400;
   letter-spacing: -0.005em;
 }
 
 .site .site-body {
-  font-size: 1.0625rem;
-  line-height: 1.65;
+  font-size: 0.9375rem;
+  line-height: 1.62;
+  letter-spacing: 0;
   color: color-mix(in srgb, var(--fg) 82%, transparent);
   text-wrap: pretty;
+}
+
+/* Small print: footers, captions, the section numbers. */
+.site :is(.text-\[12px\], .text-\[13px\], .text-xs) {
+  letter-spacing: 0.01em;
 }
 
 .site .site-body > * + * {
@@ -99,31 +112,206 @@
    The ruled frame
 
    Hairlines run down the page at the frame's edges, between the sidebar and
-   the main column, and beside the section numbers. .site-tick puts a short,
-   darker mark at the top of a line, as a drawing marks its gridlines.
+   the main column, and beside each section's margins. A short, darker mark
+   sits at each end of a line, as a drawing marks its gridlines:
+
+   .site-tick          top of the left edge
+   .site-tick-right    top of the right edge
+   .site-tick-end      bottom of the left edge
+   .site-tick-end-right bottom of the right edge
+
+   The first two and the last two share ::before and ::after, so an element
+   takes at most one left and one right mark. Inside a section, where a
+   line runs mid-element, .site-tick-mark is a real element placed with
+   utilities (section.tsx). Wide screens only: the lines are too.
    --------------------------------------------------------------------------- */
-.site .site-tick {
+.site :is(.site-tick, .site-tick-right, .site-tick-end, .site-tick-end-right) {
   position: relative;
 }
 
-.site .site-tick::before {
+.site .site-tick-mark {
+  position: absolute;
+  width: 1px;
+  height: 0.625rem;
+  background: var(--graphite-300);
+  pointer-events: none;
+}
+
+/* Where a section's content starts: longer and a step darker than the
+   marks at a line's ends, so it reads as a place on the line. */
+.site .site-tick-mark-strong {
+  height: 1.25rem;
+  background: var(--graphite-400);
+}
+
+/* A section's margin lines end only where the page's last section does. */
+.site .site-section:not(:last-of-type) .site-tick-end-mark {
+  display: none;
+}
+
+/* The right margin's width: twice the number margin's 4.5rem, and a little
+   more where the screen has room, so a source's name and title fit inside
+   the column's 1rem padding. section.tsx reads it for the grid and the
+   marks on the margin's line. */
+.site .site-section {
+  --sources-width: 9rem;
+}
+
+@media (min-width: 80rem) {
+  .site .site-section {
+    --sources-width: 10rem;
+  }
+}
+
+/* The right margin's sources: small, quiet, and wrapping inside it. */
+.site .site-sources {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 64rem) {
+  .site :is(.site-tick, .site-tick-end)::before,
+  .site :is(.site-tick-right, .site-tick-end-right)::after {
+    content: "";
+    position: absolute;
+    width: 1px;
+    height: 0.625rem;
+    background: var(--graphite-300);
+    pointer-events: none;
+  }
+
+  .site .site-tick::before {
+    top: 0;
+    left: -1px;
+  }
+
+  .site .site-tick-right::after {
+    top: 0;
+    right: -1px;
+  }
+
+  .site .site-tick-end::before {
+    bottom: 0;
+    left: -1px;
+  }
+
+  .site .site-tick-end-right::after {
+    bottom: 0;
+    right: -1px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Sidebar navigation
+
+   Rows run the sidebar's full width, so the whole row is the target and the
+   label sits a short way in from the frame's left line. The current page is
+   marked by an orange strip that sits on that line, 2px wide over the 1px
+   rule. It is one element per list, moved with a transform to the current
+   row (--row), so changing page slides it from the old row to the new one.
+   Hovering a row draws a graphite strip in the same place, as a preview of
+   where the orange one would go.
+   --------------------------------------------------------------------------- */
+.site .site-nav-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  letter-spacing: 0.005em;
+  transition: color 160ms ease;
+}
+
+.site .site-nav-row::before {
   content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 2px;
+  background: var(--graphite-300);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.site .site-nav-row:hover:not([aria-current])::before {
+  opacity: 1;
+}
+
+.site .site-nav-row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.site .site-nav-indicator {
   position: absolute;
   top: 0;
   left: -1px;
-  width: 1px;
-  height: 0.625rem;
-  background: var(--graphite-300);
+  z-index: 1;
+  width: 2px;
+  background: var(--brand);
+  transform: translateY(calc(var(--row, 0) * 100%));
+  transition:
+    transform 380ms var(--ease-settle),
+    opacity 160ms ease;
+  pointer-events: none;
 }
 
-.site .site-tick-right::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: -1px;
-  width: 1px;
-  height: 0.625rem;
-  background: var(--graphite-300);
+.site .site-nav-indicator[data-active="false"] {
+  opacity: 0;
+}
+
+/* On a phone the list starts at the screen's edge, so the strip does too. */
+@media (max-width: 63.999rem) {
+  .site .site-nav-row::before,
+  .site .site-nav-indicator {
+    left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site .site-nav-indicator {
+    transition: opacity 160ms ease;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Phone header
+
+   A translucent layer the page scrolls under, so the header takes no
+   opaque strip from the page. The open menu below it is solid, so one
+   translucent surface never sits on another. Solid wherever the reader asks
+   for less transparency or more contrast, or the browser can't blur.
+   --------------------------------------------------------------------------- */
+.site .site-header {
+  background: color-mix(in srgb, var(--page) 78%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+}
+
+.site .site-header[data-menu="open"] {
+  background: var(--page);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .site .site-header {
+    background: var(--page);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .site .site-header {
+    background: var(--page);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .site .site-header {
+    border-color: var(--line-strong);
+  }
 }
 
 /* Anchors land below the phone's sticky header. */
@@ -161,8 +349,8 @@
    generous leading, quiet body text with the structure in the ink colour.
    --------------------------------------------------------------------------- */
 .site .legal-prose {
-  font-size: 1rem;
-  line-height: 1.7;
+  font-size: 0.9375rem;
+  line-height: 1.68;
   color: color-mix(in srgb, var(--fg) 78%, transparent);
 }
 
@@ -178,14 +366,14 @@
 
 .site .legal-prose h2 {
   margin: 3rem 0 1rem;
-  font-size: 1.375rem;
+  font-size: 1.25rem;
   line-height: 1.3;
   letter-spacing: -0.015em;
 }
 
 .site .legal-prose h3 {
   margin: 2rem 0 0.75rem;
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
   line-height: 1.35;
   letter-spacing: -0.01em;
 }

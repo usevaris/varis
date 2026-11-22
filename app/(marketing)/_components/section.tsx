@@ -1,33 +1,55 @@
 import type { ReactNode } from "react";
 
 /**
- * One numbered section of a page. On a wide screen the number sits in its
- * own narrow column, ruled off from the content, so the numbers line up down
- * the page. On a phone the number sits above the content.
+ * One numbered section of a page, in three columns on a wide screen: the
+ * number in a narrow margin on the left, the content, and a wider margin
+ * on the right for the sources behind the section's claims (--sources-width
+ * in site.css). Each
+ * margin is ruled off from the content, so numbers and sources line up down
+ * the page.
+ *
+ * On a wide screen the number and the sources stick near the top of the
+ * window while their section scrolls past, and leave with it, so the next
+ * section's take their place. The heading scrolls with the content. Both
+ * margins have the same bottom padding, so the two stop together.
+ *
+ * On a phone the number sits above the content and the sources below it,
+ * and nothing sticks.
  */
 export function Section({
   index,
   id,
+  sources,
   children,
   first = false,
 }: {
   /** Two digits, such as "01". */
   index: string;
   id?: string;
+  /** The references for the section's claims. Leave out until there are any. */
+  sources?: ReactNode;
   children: ReactNode;
   /** The first section clears the space the sidebar leaves above its logo. */
   first?: boolean;
 }) {
+  // The margins start a little under the content's top, so the 12px number
+  // and the sources centre on the heading's first line: 0.6rem down for the
+  // 32px title, 0.45rem for a 24px heading.
+  const marginPadding = first ? "pt-[9.6rem] pb-24" : "pt-[6.45rem] pb-24";
   return (
-    <section id={id} className="lg:grid lg:grid-cols-[4.5rem_minmax(0,1fr)]">
+    <section
+      id={id}
+      className="site-section relative lg:grid lg:grid-cols-[4.5rem_minmax(0,1fr)_var(--sources-width)]"
+    >
+      <LineMarks first={first} hasSources={!!sources} />
+
       <div
         aria-hidden
-        className={`hidden border-r border-line text-right text-[12px] text-muted tabular-nums lg:block ${
-          first ? "site-tick-right relative pt-38" : "pt-[6.6rem]"
-        }`}
+        className={`hidden border-r border-line text-right text-[12px] text-muted tabular-nums lg:block ${marginPadding}`}
       >
-        <span className="pr-4">{index}</span>
+        <span className={"block pr-4 lg:sticky lg:top-8"}>{index}</span>
       </div>
+
       <div
         className={`min-w-0 px-4 sm:px-8 lg:px-12 ${
           first ? "pt-12 pb-20 sm:pt-16 lg:pt-36 lg:pb-24" : "py-16 sm:py-20 lg:py-24"
@@ -37,8 +59,53 @@ export function Section({
           {index}
         </p>
         {children}
+        {sources && <div className="site-sources mt-10 lg:hidden">{sources}</div>}
       </div>
+
+      <aside
+        aria-label={sources ? `Sources for section ${index}` : undefined}
+        aria-hidden={sources ? undefined : true}
+        className={`site-sources hidden border-l border-line px-4 lg:block ${marginPadding}`}
+      >
+        {sources && <div className={"lg:sticky lg:top-8"}>{sources}</div>}
+      </aside>
     </section>
+  );
+}
+
+/**
+ * The marks on the two margin lines. The left line is the number column's
+ * right border (4.5rem in, less its 1px); the right line is the sources
+ * column's left border (--sources-width from the right edge, less its 1px).
+ *
+ * - Line starts: short marks at the very top of the first section, where
+ *   both lines begin, like the frame's own (site-tick).
+ * - Content starts: a longer, darker mark just above where the section's
+ *   content begins (6rem in, 9rem in the first section). On the right line
+ *   only when the section has sources.
+ * - Line ends: short marks at the foot of the page's last section (site.css
+ *   hides them on every other section).
+ */
+function LineMarks({ first, hasSources }: { first: boolean; hasSources: boolean }) {
+  const left = "left-[calc(4.5rem-1px)]";
+  const right = "right-[calc(var(--sources-width)-1px)]";
+  // The 1.25rem mark ends 0.25rem above the content's top.
+  const contentStart = first ? "top-[7.5rem]" : "top-[4.5rem]";
+  return (
+    <span aria-hidden className="hidden lg:contents">
+      {first && (
+        <>
+          <span className={`site-tick-mark top-0 ${left}`} />
+          <span className={`site-tick-mark top-0 ${right}`} />
+        </>
+      )}
+      <span className={`site-tick-mark site-tick-mark-strong ${contentStart} ${left}`} />
+      {hasSources && (
+        <span className={`site-tick-mark site-tick-mark-strong ${contentStart} ${right}`} />
+      )}
+      <span className={`site-tick-mark site-tick-end-mark bottom-0 ${left}`} />
+      <span className={`site-tick-mark site-tick-end-mark bottom-0 ${right}`} />
+    </span>
   );
 }
 
