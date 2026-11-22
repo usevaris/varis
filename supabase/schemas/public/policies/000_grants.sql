@@ -6,9 +6,11 @@ grant execute on function
   to service_role;
 
 revoke execute on function
-  public.join_waitlist(text, text, text, text, text) from anon, authenticated;
+  public.submit_skill_intake(text, text, text, text, text, text, text)
+  from anon, authenticated;
 grant execute on function
-  public.join_waitlist(text, text, text, text, text) to service_role;
+  public.submit_skill_intake(text, text, text, text, text, text, text)
+  to service_role;
 
 revoke execute on function
   public.hit_rate_limit(text, integer, integer) from anon, authenticated;
