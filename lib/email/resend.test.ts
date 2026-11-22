@@ -70,7 +70,7 @@ describe("sendEmail", () => {
     const result = await sendEmail({
       ...EMAIL,
       replyTo: "support@usevaris.com",
-      idempotencyKey: "waitlist-ack:ada@example.test",
+      idempotencyKey: "skill-intake-ack:ada@example.test",
     });
 
     expect(result).toEqual({ ok: true, id: "email_1" });
@@ -80,7 +80,7 @@ describe("sendEmail", () => {
       replyTo: "support@usevaris.com",
     });
     expect(fake.sent[0].options).toMatchObject({
-      idempotencyKey: "waitlist-ack:ada@example.test",
+      idempotencyKey: "skill-intake-ack:ada@example.test",
     });
     expect(fake.sent[0].options.signal).toBeInstanceOf(AbortSignal);
   });
