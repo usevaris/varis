@@ -17,20 +17,30 @@ const HEIGHTS: Record<LogoSize, number> = { sm: 24, md: 28, lg: 32 };
 // The lockup's artboard, from the SVG's viewBox.
 const ASPECT = 324.73 / 89.2;
 
-/** The Varis logo. `md` by default; the website's nav bar uses `lg`. */
-export function getLogo(size: LogoSize = "md") {
+/**
+ * The Varis logo. `md` by default. Pass `scheme: "light"` on a page that is
+ * always light, such as the website, so the reverse lockup never shows.
+ */
+export function getLogo(
+  size: LogoSize = "md",
+  { scheme = "auto" }: { scheme?: "auto" | "light" } = {},
+) {
   const height = HEIGHTS[size];
   const width = Math.round(height * ASPECT);
+  const colour = (
+    <Image
+      src="/brand/varis-lockup-colour.svg"
+      alt="Varis"
+      width={width -4}
+      height={height-4}
+      unoptimized
+      className={`block shrink-0 ${scheme === "auto" ? "dark:hidden" : ""}`}
+    />
+  );
+  if (scheme === "light") return colour;
   return (
     <>
-      <Image
-        src="/brand/varis-lockup-colour.svg"
-        alt="Varis"
-        width={width -4}
-        height={height-4}
-        unoptimized
-        className="block shrink-0 dark:hidden"
-      />
+      {colour}
       <Image
         src="/brand/varis-lockup-reverse.svg"
         alt="Varis"
