@@ -2,62 +2,71 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { type CSSProperties, useEffect, useId, useState } from "react";
 import { getLogo } from "@/lib/brand";
 import {
-  JOIN_LINK,
   newTabProps,
-  SIGN_IN_LINK,
-  SITE_NAV_LINKS,
+  type SidebarContent,
+  sidebarContentFor,
   type SiteLink,
 } from "./site-links";
 
 /**
  * The website's navigation. On a wide screen it is a column down the left of
  * the frame, sticky while the page scrolls. On a phone it is a header with
- * the logo and a Menu button that opens the same links over the page.
+ * the mark and a Menu button that opens the same links over the page. The
+ * legal pages swap the website's links for the legal documents
+ * (sidebarContentFor).
  */
 export function SiteSidebar() {
+  const pathname = usePathname();
+  const content = sidebarContentFor(pathname);
   return (
     <>
-      <DesktopSidebar />
-      <MobileHeader />
+      <DesktopSidebar content={content} pathname={pathname} />
+      <MobileHeader content={content} pathname={pathname} />
     </>
   );
 }
 
-function DesktopSidebar() {
-  const pathname = usePathname();
+function DesktopSidebar(
+  { content, pathname }: { content: SidebarContent; pathname: string },
+) {
   return (
-    <aside className="site-tick site-tick-right sticky top-0 hidden h-dvh flex-col border-x border-line px-8 pt-36 pb-10 lg:flex">
-      <Link href="/" aria-label="Varis home" className="self-start">
-        {getLogo("md", { scheme: "light" })}
+    <aside className="site-tick site-tick-right sticky top-0 hidden h-dvh flex-col border-x border-line pt-36 pb-10 lg:flex">
+      <Link href="/" aria-label="Varis home" className="press mx-3 self-start">
+        {getLogo("sm", { scheme: "light", form: "mark" })}
       </Link>
 
-      <nav aria-label="Main" className="mt-12">
-        <NavList pathname={pathname} />
+      <nav aria-label={content.label} className="mt-8">
+        <NavList links={content.links} pathname={pathname} />
       </nav>
 
-      <div className="mt-6 flex flex-col items-start gap-5 border-t border-line pt-6">
-        <Link
-          href={SIGN_IN_LINK.href}
-          className="text-[15px] text-fg/70 transition-colors hover:text-fg"
-        >
-          {SIGN_IN_LINK.label}
-        </Link>
-        <JoinButton />
+      <div className="mt-6 border-t border-line pt-4">
+        <ul>
+          {content.actions.map((link) => (
+            <li key={link.href}>
+              <NavRow link={link} />
+            </li>
+          ))}
+        </ul>
+        {content.button && (
+          <SidebarButton link={content.button} className="mx-5 mt-4" />
+        )}
       </div>
     </aside>
   );
 }
 
-function MobileHeader() {
-  const pathname = usePathname();
+function MobileHeader(
+  { content, pathname }: { content: SidebarContent; pathname: string },
+) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
+  const close = () => setOpen(false);
 
-  // Every link in the menu closes it on click (onNavigate), including the
-  // intake anchor, which doesn't change the path.
+  // Every link in the menu closes it on click, including the intake anchor,
+  // which doesn't change the path.
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -74,10 +83,18 @@ function MobileHeader() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-page lg:hidden">
-      <div className="flex h-15 items-center justify-between px-4 sm:px-6">
-        <Link href="/" aria-label="Varis home">
-          {getLogo("sm", { scheme: "light" })}
+    <header
+      data-menu={open ? "open" : "closed"}
+      className="site-header sticky top-0 z-40 border-b border-line lg:hidden"
+    >
+      <div className="flex h-14 items-center justify-between px-4 sm:px-6">
+        <Link
+          href="/"
+          aria-label="Varis home"
+          onClick={close}
+          className="press"
+        >
+          {getLogo("sm", { scheme: "light", form: "mark" })}
         </Link>
         <button
           type="button"
@@ -94,39 +111,70 @@ function MobileHeader() {
         id={menuId}
         data-state={open ? "open" : "closed"}
         inert={!open}
-        className="site-menu fixed inset-x-0 top-15 bottom-0 overflow-y-auto border-t border-line bg-page px-4 pt-8 pb-12 sm:px-6"
+        className="site-menu fixed inset-x-0 top-14 bottom-0 overflow-y-auto border-t border-line bg-page pt-6 pb-12"
       >
-        <nav aria-label="Main">
-          <NavList pathname={pathname} large onNavigate={() => setOpen(false)} />
+        <nav aria-label={content.label}>
+          <NavList
+            links={content.links}
+            pathname={pathname}
+            large
+            onNavigate={close}
+          />
         </nav>
-        <div className="mt-8 flex flex-col items-start gap-6 border-t border-line pt-8">
-          <Link href={SIGN_IN_LINK.href} className="text-[1.25rem] text-fg/70">
-            {SIGN_IN_LINK.label}
-          </Link>
-          <JoinButton onNavigate={() => setOpen(false)} />
+        <div className="mt-6 border-t border-line pt-4">
+          <ul>
+            {content.actions.map((link) => (
+              <li key={link.href}>
+                <NavRow link={link} large onNavigate={close} />
+              </li>
+            ))}
+          </ul>
+          {content.button && (
+            <SidebarButton
+              link={content.button}
+              onNavigate={close}
+              className="mx-4 mt-6 sm:mx-6"
+            />
+          )}
         </div>
       </div>
     </header>
   );
 }
 
+/**
+ * The page links, with one orange strip on the frame's left line beside the
+ * current page. The strip is a single element that slides to the new row on
+ * navigation, so the eye follows it from the page it left to the page it
+ * reached.
+ */
 function NavList({
+  links,
   pathname,
   large = false,
   onNavigate,
 }: {
+  links: SiteLink[];
   pathname: string;
   large?: boolean;
-  /** Same-page links, like the intake anchor, don't change the path. */
   onNavigate?: () => void;
 }) {
+  const activeIndex = links.findIndex((link) =>
+    !link.external && pathname === link.href
+  );
   return (
-    <ul className={large ? "space-y-4" : "space-y-1.5"}>
-      {SITE_NAV_LINKS.map((link) => (
+    <ul className="relative">
+      <span
+        aria-hidden
+        data-active={activeIndex >= 0}
+        style={{ "--row": Math.max(activeIndex, 0) } as CSSProperties}
+        className={`site-nav-indicator ${large ? "h-12" : "h-8"}`}
+      />
+      {links.map((link, i) => (
         <li key={link.href}>
-          <NavItem
+          <NavRow
             link={link}
-            active={!link.external && pathname === link.href}
+            active={i === activeIndex}
             large={large}
             onNavigate={onNavigate}
           />
@@ -136,15 +184,16 @@ function NavList({
   );
 }
 
-function NavItem({
+/** One full-width row: the label sits a short way in from the frame's line. */
+function NavRow({
   link,
-  active,
-  large,
+  active = false,
+  large = false,
   onNavigate,
 }: {
   link: SiteLink;
-  active: boolean;
-  large: boolean;
+  active?: boolean;
+  large?: boolean;
   onNavigate?: () => void;
 }) {
   return (
@@ -153,31 +202,32 @@ function NavItem({
       {...newTabProps(link)}
       aria-current={active ? "page" : undefined}
       onClick={onNavigate}
-      className={`relative inline-flex items-center transition-colors ${
-        large ? "text-[1.5rem]" : "text-[15px] leading-7"
-      } ${active ? "text-link" : "text-fg/80 hover:text-fg"}`}
+      className={`site-nav-row ${
+        large ? "h-12 px-4 text-[1.25rem] sm:px-6" : "h-8 px-4 text-[14px]"
+      } ${active ? "text-fg" : "text-fg/65 hover:text-fg"}`}
     >
-      {/* The active marker: a short orange rule left of the label. */}
-      {active && (
-        <span
-          aria-hidden
-          className="absolute top-1/2 -left-3.5 h-[1.1em] w-0.5 -translate-y-1/2 bg-brand"
-        />
-      )}
       {link.label}
-      {link.external && <span className="sr-only"> (opens in a new tab)</span>}
+      {link.external && <span className="sr-only">(opens in a new tab)</span>}
     </Link>
   );
 }
 
-function JoinButton({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarButton({
+  link,
+  onNavigate,
+  className = "",
+}: {
+  link: SiteLink;
+  onNavigate?: () => void;
+  className?: string;
+}) {
   return (
     <Link
-      href={JOIN_LINK.href}
+      href={link.href}
       onClick={onNavigate}
-      className="press inline-flex h-10 items-center border border-fg px-4 text-[15px] whitespace-nowrap text-fg hover:bg-fg hover:text-bg"
+      className={`press inline-flex h-10 items-center border border-fg px-4 text-[14px] whitespace-nowrap text-fg hover:bg-fg hover:text-bg ${className}`}
     >
-      {JOIN_LINK.label}
+      {link.label}
     </Link>
   );
 }
