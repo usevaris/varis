@@ -29,6 +29,7 @@ We don't sell your personal data, and we don't use it for advertising.
 | Payments             | Top-up amounts, card brand and last four digits, payment status                                        | Stripe                             |
 | Payouts              | Payout status, country, connected account ID                                                           | Stripe                             |
 | Support              | Messages you send us                                                                                   | You                                |
+| Intake form          | Name, email address, whether you would charge for your skills, skill repository URL, and the campaign tags in the link you arrived from | You                                |
 | Technical            | IP address, browser, error reports, request logs                                                       | Your browser, the CLI, our servers |
 
 Stripe collects full card details and the identity and bank details needed for
@@ -55,6 +56,7 @@ legal basis for each use.
 | Route invocations, enforce spend limits, and settle payments                      | Contract                                          |
 | Take top-ups and pay provider earnings                                            | Contract                                          |
 | Send service emails, such as receipts, security alerts, and credit expiry notices | Contract                                          |
+| Review your intake and email you about publishing skills                          | Legitimate interests: replying to your request    |
 | Rank services in discovery by objective metrics                                   | Legitimate interests: useful discovery for buyers |
 | Detect and prevent fraud, abuse, and security incidents                           | Legitimate interests: protecting users and Varis  |
 | Fix errors and improve the Platform                                               | Legitimate interests: a working product           |
@@ -89,7 +91,7 @@ on our instructions, and in the cases listed after the table.
 | Supabase | Database and dashboard sign-in                     | Ireland, EU   |
 | Stripe   | Top-ups, payout onboarding, transfers, and payouts | United States |
 | Sentry   | Error monitoring                                   | United States |
-| Resend   | Sending account and receipt emails                 | United States |
+| Resend   | Sending account, receipt, and intake emails        | United States |
 | Google   | Our support and business email                     | United States |
 
 We also share personal data:
