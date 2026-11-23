@@ -286,6 +286,35 @@
 }
 
 /* ---------------------------------------------------------------------------
+   Chart entrance (skill-demand-chart.tsx)
+
+   The first time the chart comes into view (data-revealed), each bar grows
+   from zero to its value from its left end, one after another in reading
+   order: --bar-delay staggers them. Only the transform moves, on the
+   brand's ease-lock curve. Each value label fades in as its bar lands.
+   Under reduced motion the bars are simply there.
+   --------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .site .site-chart-bar {
+    transform-box: fill-box;
+    transform-origin: left center;
+    transition: transform 520ms var(--ease-settle) var(--bar-delay, 0ms);
+  }
+
+  .site .site-chart-value {
+    transition: opacity 240ms ease calc(var(--bar-delay, 0ms) + 320ms);
+  }
+
+  .site .site-chart[data-revealed="false"] .site-chart-bar {
+    transform: scaleX(0);
+  }
+
+  .site .site-chart[data-revealed="false"] .site-chart-value {
+    opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------
    Sidebar navigation
 
    Rows run the sidebar's full width, so the whole row is the target and the
