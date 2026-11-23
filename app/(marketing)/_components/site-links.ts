@@ -1,9 +1,9 @@
-import { COMMUNITY_URL, DOCS_PATH, FEEDBACK_URL, GITHUB_URL } from "@/lib/constants";
+import { DOCS_PATH, FEEDBACK_URL, GITHUB_URL } from "@/lib/constants";
 
 export type SiteLink = {
   label: string;
   href: string;
-  /** Docs, Community, and GitHub open in a new tab; the website's pages don't. */
+  /** Docs and GitHub open in a new tab; the website's pages don't. */
   external?: boolean;
 };
 
@@ -12,7 +12,6 @@ export const SITE_NAV_LINKS: SiteLink[] = [
   { label: "Home", href: "/" },
   { label: "Agent services", href: "/agent-services" },
   { label: "Docs", href: DOCS_PATH, external: true },
-  { label: "Community", href: COMMUNITY_URL, external: true },
   { label: "GitHub", href: GITHUB_URL, external: true },
 ];
 
