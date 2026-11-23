@@ -11,6 +11,7 @@ export type SiteLink = {
 export const SITE_NAV_LINKS: SiteLink[] = [
   { label: "Home", href: "/" },
   { label: "Agent services", href: "/agent-services" },
+  { label: "Research", href: "/research" },
   { label: "Docs", href: DOCS_PATH, external: true },
   { label: "GitHub", href: GITHUB_URL, external: true },
 ];
@@ -67,6 +68,17 @@ const LEGAL_SIDEBAR: SidebarContent = {
  */
 export function sidebarContentFor(pathname: string): SidebarContent {
   return pathname === "/legal" || pathname.startsWith("/legal/") ? LEGAL_SIDEBAR : WEBSITE_SIDEBAR;
+}
+
+/**
+ * Whether a sidebar link is the current page. A section's link also stays
+ * current on the pages under it, so Research is current on every paper.
+ * Home matches only itself.
+ */
+export function isCurrentLink(link: SiteLink, pathname: string): boolean {
+  if (link.external) return false;
+  if (pathname === link.href) return true;
+  return link.href !== "/" && pathname.startsWith(`${link.href}/`);
 }
 
 /** Props that open an external link in a new tab, safely. */

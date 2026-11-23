@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { type CSSProperties, useEffect, useId, useState } from "react";
 import { getLogo } from "@/lib/brand";
 import {
+  isCurrentLink,
   newTabProps,
   type SidebarContent,
   sidebarContentFor,
@@ -159,9 +160,7 @@ function NavList({
   large?: boolean;
   onNavigate?: () => void;
 }) {
-  const activeIndex = links.findIndex((link) =>
-    !link.external && pathname === link.href
-  );
+  const activeIndex = links.findIndex((link) => isCurrentLink(link, pathname));
   return (
     <ul className="relative">
       <span
