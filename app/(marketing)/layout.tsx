@@ -14,7 +14,7 @@ export default function MarketingLayout({ children }: LayoutProps<"/">) {
     // would otherwise squeeze this to the window's height.
     <div className="site min-h-screen shrink-0">
       <div className="mx-auto max-w-[82rem] lg:px-6 xl:px-10">
-        <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)]">
           <SiteSidebar />
           <div className="site-tick-right site-tick-end min-h-screen min-w-0 lg:border-r lg:border-line">
             {children}

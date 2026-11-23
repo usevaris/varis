@@ -149,17 +149,19 @@
   display: none;
 }
 
-/* The right margin's width: twice the number margin's 4.5rem, and a little
-   more where the screen has room, so a source's name and title fit inside
-   the column's 1rem padding. section.tsx reads it for the grid and the
-   marks on the margin's line. */
+/* The two margins' widths. The number margin holds two digits, so it stays
+   narrow; the sources margin is wide enough for a full Vancouver reference
+   to wrap at a readable measure inside its 1rem padding, and wider where the
+   screen has room. The sidebar gave up 2rem for it (layout.tsx).
+   section.tsx reads both for the grid and the marks on the margin lines. */
 .site .site-section {
-  --sources-width: 9rem;
+  --numbers-width: 3.5rem;
+  --sources-width: 14rem;
 }
 
 @media (min-width: 80rem) {
   .site .site-section {
-    --sources-width: 10rem;
+    --sources-width: 16.5rem;
   }
 }
 
@@ -170,6 +172,85 @@
   letter-spacing: 0.01em;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+
+/* One source, with a hanging number: the number in a narrow column, and
+   the reference and the host it links to wrapping beside it. Kept compact
+   so a section's list fits the window while it sticks. citations.tsx. */
+.site .site-source {
+  display: grid;
+  grid-template-columns: 1.125rem minmax(0, 1fr);
+  scroll-margin-top: 2rem;
+}
+
+.site .site-source-number {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.site .site-source-link {
+  margin-left: 0.3em;
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link) 35%, transparent);
+  text-underline-offset: 2px;
+}
+
+.site :is(.site-source-number, .site-source-link):hover {
+  text-decoration-color: currentColor;
+}
+
+/* A source that is reached from its citation is marked while it's the
+   target, so the eye lands on the right one. */
+.site .site-source:target .site-source-number {
+  color: var(--link);
+}
+
+/* In the margin, a list too tall for the window scrolls inside itself
+   rather than running off the bottom while it sticks. */
+@media (min-width: 64rem) {
+  .site .site-sources-scroll {
+    max-height: calc(100dvh - 4rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+/* A superscript citation number in running text. Raised by a fixed amount
+   from the baseline, so it sits on the line's cap height rather than
+   floating above it as vertical-align: super does. Line height 0, so it
+   never opens up the line it sits on. */
+.site .site-cite {
+  position: relative;
+  top: -0.55em;
+  font-size: 0.6em;
+  line-height: 0;
+  vertical-align: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+.site .site-cite a {
+  padding: 0 0.1em;
+  color: var(--link);
+}
+
+.site .site-cite a:hover {
+  text-decoration: underline;
+}
+
+/* The pitch: the one line in a section the reader must not miss. A light
+   orange highlight under ink-coloured text, underlined in the brand
+   orange. Wraps line by line. */
+.site .site-pitch {
+  padding: 0.05em 0.15em;
+  background: var(--orange-50);
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: var(--brand);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 @media (min-width: 64rem) {

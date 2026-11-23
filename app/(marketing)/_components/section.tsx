@@ -35,11 +35,14 @@ export function Section({
   // The margins start a little under the content's top, so the 12px number
   // and the sources centre on the heading's first line: 0.6rem down for the
   // 32px title, 0.45rem for a 24px heading.
+  // Written out with the lg: prefix too, for the sources margin, which also
+  // shows on a phone: Tailwind only finds whole class names.
   const marginPadding = first ? "pt-[9.6rem] pb-24" : "pt-[6.45rem] pb-24";
+  const wideMarginPadding = first ? "lg:pt-[9.6rem] lg:pb-24" : "lg:pt-[6.45rem] lg:pb-24";
   return (
     <section
       id={id}
-      className="site-section relative lg:grid lg:grid-cols-[4.5rem_minmax(0,1fr)_var(--sources-width)]"
+      className="site-section relative lg:grid lg:grid-cols-[var(--numbers-width)_minmax(0,1fr)_var(--sources-width)]"
     >
       <LineMarks first={first} hasSources={!!sources} />
 
@@ -47,7 +50,7 @@ export function Section({
         aria-hidden
         className={`hidden border-r border-line text-right text-[12px] text-muted tabular-nums lg:block ${marginPadding}`}
       >
-        <span className={"block pr-4 lg:sticky lg:top-8"}>{index}</span>
+        <span className="block pr-3 lg:sticky lg:top-8">{index}</span>
       </div>
 
       <div
@@ -59,15 +62,18 @@ export function Section({
           {index}
         </p>
         {children}
-        {sources && <div className="site-sources mt-10 lg:hidden">{sources}</div>}
       </div>
 
+      {/* Rendered once, so the sources' ids are unique: in the right margin
+          on a wide screen, and under the content on a phone. */}
       <aside
         aria-label={sources ? `Sources for section ${index}` : undefined}
         aria-hidden={sources ? undefined : true}
-        className={`site-sources hidden border-l border-line px-4 lg:block ${marginPadding}`}
+        className={`site-sources lg:block lg:border-l lg:border-line lg:px-4 ${wideMarginPadding} ${
+          sources ? "-mt-8 px-4 pb-16 sm:px-8 lg:mt-0" : "hidden"
+        }`}
       >
-        {sources && <div className={"lg:sticky lg:top-8"}>{sources}</div>}
+        {sources && <div className="site-sources-scroll lg:sticky lg:top-8">{sources}</div>}
       </aside>
     </section>
   );
@@ -75,7 +81,7 @@ export function Section({
 
 /**
  * The marks on the two margin lines. The left line is the number column's
- * right border (4.5rem in, less its 1px); the right line is the sources
+ * right border (--numbers-width in, less its 1px); the right line is the sources
  * column's left border (--sources-width from the right edge, less its 1px).
  *
  * - Line starts: short marks at the very top of the first section, where
@@ -87,7 +93,7 @@ export function Section({
  *   hides them on every other section).
  */
 function LineMarks({ first, hasSources }: { first: boolean; hasSources: boolean }) {
-  const left = "left-[calc(4.5rem-1px)]";
+  const left = "left-[calc(var(--numbers-width)-1px)]";
   const right = "right-[calc(var(--sources-width)-1px)]";
   // The 1.25rem mark ends 0.25rem above the content's top.
   const contentStart = first ? "top-[7.5rem]" : "top-[4.5rem]";
