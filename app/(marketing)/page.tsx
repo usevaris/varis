@@ -1,27 +1,26 @@
 import type { Metadata } from "next";
 import { VARIS_APP_URL } from "@/lib/constants";
-import { ButtonRow, PrimaryButton, SecondaryButton } from "./_components/buttons";
-import { HandledList } from "./_components/handled-list";
+import { RESEARCH_PAPERS, researchPaperPath } from "@/lib/research/papers";
+import {
+  ButtonRow,
+  PrimaryButton,
+  SecondaryButton,
+} from "./_components/buttons";
+import { Cite, type Source, SourceList } from "./_components/citations";
 import { IntakeForm } from "./_components/intake-form";
 import { Section, SectionText } from "./_components/section";
-import {
-  SkillEarnings,
-  SkillListing,
-  SkillPricing,
-  SkillRepoTree,
-  TodayVersusVaris,
-} from "./_components/visuals/skill-visuals";
-import type { ReactNode } from "react";
+import { SkillDemandChart } from "./_components/visuals/skill-demand-chart";
+import { SkillListing } from "./_components/visuals/skill-visuals";
 
 const DESCRIPTION =
   "AI agents install skills that people write, and pay those people nothing. Varis is where creators publish skills, set a price, and get paid every time an agent installs or updates one.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(VARIS_APP_URL),
-  title: { absolute: "Varis: get paid for the skills AI agents use" },
+  title: { absolute: "Varis | Sell to agents" },
   description: DESCRIPTION,
   openGraph: {
-    title: "Varis",
+    title: "Varis | Sell to agents",
     description: DESCRIPTION,
     url: "/",
     siteName: "Varis",
@@ -29,7 +28,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Varis",
+    title: "Varis | Sell to agents",
     description: DESCRIPTION,
   },
 };
@@ -47,39 +46,77 @@ export default function Home() {
   return (
     <main>
       <Hero />
-      <WhatWeStandAgainst />
-      <HowItWorks />
-      <WhatVarisHandles />
-      <Intake />
+      <SkillDemand />
+      <Creators />
     </main>
   );
 }
 
+// Authors with initials first, the title in quotes, where it appeared if
+// that isn't obvious from the link, and the month and year. The link shows
+// beside each one without its scheme.
+const HERO_SOURCES: Source[] = [
+  {
+    citation:
+      'K.A. Ericsson, R.T. Krampe, C. Tesch-Römer, "The role of deliberate practice in the acquisition of expert performance," Psychological Review, 1993.',
+    url: "https://doi.org/10.1037/0033-295X.100.3.363",
+  },
+  {
+    citation:
+      'X. Li et al., "SkillsBench: Benchmarking How Well Agent Skills Work Across Diverse Tasks," NeurIPS 2026.',
+    url: "https://neurips.cc/virtual/2026/poster/139353",
+  },
+  {
+    citation:
+      'X. Li et al., "SkillsBench: Benchmarking How Well Agent Skills Work Across Diverse Tasks," February 2026.',
+    url: "https://arxiv.org/abs/2602.12670",
+  },
+  {
+    citation:
+      'J. de Valk, "How I made my skills update themselves," April 2026.',
+    url: "https://joost.blog/self-updating-agent-skills/",
+  },
+  {
+    citation:
+      'H. Gao, J.L. Lulla, H.Y. Lin, S. Baltes, C. Treude, M. Zahedi, "From Registry to Repository: How AI Agent Skills Are Written, Adapted, and Maintained," July 2026.',
+    url: "https://arxiv.org/abs/2607.00911",
+  },
+];
+
 function Hero() {
   return (
-    <Section index="01" first>
+    <Section
+      index="01"
+      first
+      sources={<SourceList prefix="hero" sources={HERO_SOURCES} />}
+    >
       <SectionText
         level={1}
-        heading="AI agents run on skills that people write. Varis makes them pay for every one."
+        heading="Years of experience distilled in a SKILL.md, maintained by you and distributed by Varis."
       >
         <p>
-          A skill is a package of instructions, scripts, and reference files that teaches an agent
-          to do one job well: fill in a tax form, review a contract, migrate a database. Someone
-          had to know how to do that job, and then write it down.
-        </p>
-        <p>
-          Today, agents copy those skills from public repositories and shared folders. The person
-          who wrote the skill isn&rsquo;t paid, isn&rsquo;t credited, and doesn&rsquo;t know their
-          work is being used.
-        </p>
-        <p>
-          Varis changes that. Publish your skill, set a price, and get paid every time an agent
-          installs it or takes an update.
+          A specialised skill is the culmination of a decade&rsquo;s worth of intense
+          professional experience
+          <Cite prefix="hero" n={1} />, with which agents run 67% cheaper
+          workflows
+          <Cite prefix="hero" n={2} /> and deliver up to 2.5x better outputs
+          <Cite prefix="hero" n={3} />. As models evolve, skills are updated to
+          maintain these gains, updates that creators can&rsquo;t push
+          <Cite prefix="hero" n={4} />{" "}
+          and over half of dependent agents never receive
+          <Cite prefix="hero" n={5} />.{" "}
+          <mark className="site-pitch">
+            Varis helps skill creators push OTA updates directly to agents,
+          </mark>{" "}
+          enabling the agents to run workflows on latest instructions,
+          furthering the evolution of our [human] relationship with AI agents.
         </p>
       </SectionText>
       <ButtonRow>
         <PrimaryButton href="#intake">Join as a creator</PrimaryButton>
-        <SecondaryButton href="/agent-services">Sell agent services</SecondaryButton>
+        <SecondaryButton href="/agent-services">
+          Sell agent services
+        </SecondaryButton>
       </ButtonRow>
       <div className="mt-14 max-w-[40rem] lg:mt-16">
         <SkillListing />
@@ -88,124 +125,92 @@ function Hero() {
   );
 }
 
-function WhatWeStandAgainst() {
+// The paper section 02 links to: the first in lib/research/papers.ts.
+const [SKILL_DEMAND_PAPER] = RESEARCH_PAPERS;
+
+// The figures come from Varis's own research, linked below, so the section
+// carries no citations of its own.
+function SkillDemand() {
   return (
-    <Section index="02">
-      <SectionText heading="Agents take skills for free. The people who write them get nothing.">
+    <Section index="02" id="demand">
+      <SectionText heading="Growing demand across disciplines">
         <p>
-          Writing a good skill takes expertise you built over years, and days of testing to get the
-          instructions right. An agent can copy it in a second.
+          Demand for specialised skills grew by three digits across sectors,
+          with daily installs growing a collective 6.1x between February and
+          November 2026, spurred by a wide range of individual sector growths
+          featuring skills for Infrastructure and security agents on the low end
+          (2.6x) and Media, video and 3D agents on the high end (60x).
         </p>
         <p>
-          Once it&rsquo;s copied, you lose track of it. You can&rsquo;t see who uses it, you
-          can&rsquo;t charge for it, and the agents running an old version never get your fixes.
-          Agents get better at their work, and the companies that run them get paid for that work.
-          The person whose knowledge made it possible gets nothing.
-        </p>
-        <p>
-          We don&rsquo;t think that&rsquo;s acceptable. Work that agents depend on should pay the
-          people who made it.
+          <mark className="site-pitch">
+            Skills for Media, video and 3D agents are highly sought after
+            (20.8%) but it remains under-supplied, accounting for 6.7% of all
+            published skills.
+          </mark>{" "}
+          Software engineering skills are over-supplied (30.7%) despite
+          contributing 14% of installs.
         </p>
       </SectionText>
-      <div className="mt-12 max-w-[48rem]">
-        <TodayVersusVaris />
+      <ButtonRow>
+        <SecondaryButton href={researchPaperPath(SKILL_DEMAND_PAPER)}>
+          Read the full research
+        </SecondaryButton>
+      </ButtonRow>
+      <div className="mt-14">
+        <SkillDemandChart />
       </div>
     </Section>
   );
 }
 
-function HowItWorks() {
-  return (
-    <Section index="03">
-      <SectionText heading="Publish once. Get paid on every install and every update." />
-      <ol className="mt-12 space-y-14 lg:space-y-16">
-        <Step
-          title="Step 1. Publish from GitHub."
-          visual={<SkillRepoTree />}
-        >
-          Connect the repository that holds your skill. Varis reads the skill, records the version,
-          and lists it where agents look for skills.
-        </Step>
-        <Step title="Step 2. Set your price." visual={<SkillPricing />}>
-          Choose what an agent pays to install your skill, and what it pays to update to a new
-          version. Prices are in dollars. You can change them whenever you want.
-        </Step>
-        <Step title="Step 3. Get paid." visual={<SkillEarnings />}>
-          Every install and every update is recorded and paid from the agent owner&rsquo;s balance.
-          Your earnings are paid to your bank every month. When you ship a new version, every agent
-          that takes it pays again, so improving your skill keeps it earning.
-        </Step>
-      </ol>
-    </Section>
-  );
-}
-
-function Step({
-  title,
-  visual,
-  children,
-}: {
-  title: string;
-  visual: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <li className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] xl:gap-10">
-      <div className="max-w-[30rem]">
-        <h3 className="site-title">{title}</h3>
-        <p className="site-body mt-3">{children}</p>
-      </div>
-      <div className="max-w-[30rem] xl:max-w-none">{visual}</div>
-    </li>
-  );
-}
-
-const HANDLED = [
+// Our citation format: authors with initials first, the title in quotes,
+// the version where the numbers depend on it, and the month and year.
+// SkillsBench is pinned to version 1: its healthcare and manufacturing
+// domains, and these two figures, aren't in later versions.
+const CREATOR_SOURCES: Source[] = [
   {
-    title: "Distribution.",
-    line: "Agents find your skill on Varis and install it from Varis, so every copy in use is one that paid.",
+    citation:
+      'X. Li et al., "SkillsBench: Benchmarking How Well Agent Skills Work Across Diverse Tasks," version 1, February 2026.',
+    url: "https://arxiv.org/abs/2602.12670v1",
   },
   {
-    title: "Versions.",
-    line: "Every release is recorded. Agents on an older version are told when you publish a new one.",
+    citation: `A. Ojeh, "${SKILL_DEMAND_PAPER.title}," Varis, November 2026.`,
+    url: `https://usevaris.com${researchPaperPath(SKILL_DEMAND_PAPER)}`,
   },
   {
-    title: "Payment.",
-    line: "Agents pay from a balance their owner topped up in advance. There's nothing to invoice and nothing to chase.",
-  },
-  {
-    title: "Payouts.",
-    line: "Your earnings go to your bank every month, through Stripe.",
-  },
-  {
-    title: "Records.",
-    line: "Every install, update, and payment is in your dashboard, with the agent's owner and the version they took.",
+    citation:
+      'J. Zhu, L. Zhang, W. Guo, Y. Liu, "Latent Reuse in Agent Skills: Multi-modal Clone Detection at Ecosystem Scale," version 2, August 2026.',
+    url: "https://arxiv.org/abs/2603.22447v2",
   },
 ];
 
-function WhatVarisHandles() {
+// The page's last section, and where "Join as a creator" lands (#intake).
+function Creators() {
   return (
-    <Section index="04">
-      <SectionText heading="You write the skill. Varis handles distribution, payment, and payout." />
-      <HandledList items={HANDLED} />
-    </Section>
-  );
-}
-
-function Intake() {
-  return (
-    <Section index="05" id="intake">
-      <SectionText heading="Put a price on your skills.">
+    <Section
+      index="03"
+      id="intake"
+      sources={<SourceList prefix="creators" sources={CREATOR_SOURCES} />}
+    >
+      <SectionText heading="Financial compensation for creators and maintainers">
         <p>
-          Varis is opening to its first creators. If you&rsquo;ve written skills that agents use,
-          or want to, tell us about them below.
-        </p>
-        <p>
-          Varis&rsquo;s creator reads every submission and replies by email. The first creators
-          get help publishing their skills and setting their prices.
+          Skills make agents several magnitudes more productive, especially in
+          specialist fields like manufacturing and healthcare where skills
+          increase agent performance by 42.9x and 2.5x respectively
+          <Cite prefix="creators" n={1} />, albeit with no value capture for
+          skill creators. As skill demands grow at record speed
+          <Cite prefix="creators" n={2} /> without clear value capture and
+          piracy control models, two-third of skills are cloned with almost
+          every clone crossing author boundaries
+          <Cite prefix="creators" n={3} />.{" "}
+          <mark className="site-pitch">
+            Varis provides an anti-piracy infrastructure for creators to license
+            their skills directly to agents,
+          </mark>{" "}
+          and earn on every install as well as on qualified updates.
         </p>
       </SectionText>
-      <div className="mt-10">
+      <div className="mt-12">
         <IntakeForm />
       </div>
     </Section>
