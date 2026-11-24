@@ -234,7 +234,7 @@ function BecomeACreator() {
         /* Graphite throughout (site-inverse): the copy, the form, and its
           fields all take the dark tokens. */
       }
-      <BleedCard className="site-inverse p-0!">
+      <BleedCard left="to-line" right="half-margin" className="site-inverse p-0!">
         <div className="grid overflow-hidden @2xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           {
             /* The brand's crop-on-graphite: the mark, far larger than this
