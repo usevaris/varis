@@ -6,6 +6,8 @@ import {
   PrimaryButton,
   SecondaryButton,
 } from "./_components/buttons";
+import { BleedCard } from "./_components/bleed-card";
+import { MarkCrop } from "./_components/supergraphic";
 import { Cite, type Source, SourceList } from "./_components/citations";
 import { IntakeForm } from "./_components/intake-form";
 import { Section, SectionText } from "./_components/section";
@@ -48,6 +50,7 @@ export default function Home() {
       <Hero />
       <SkillDemand />
       <Creators />
+      <BecomeACreator />
     </main>
   );
 }
@@ -95,8 +98,8 @@ function Hero() {
         heading="Years of experience distilled in a SKILL.md, maintained by you and distributed by Varis."
       >
         <p>
-          A specialised skill is the culmination of a decade&rsquo;s worth of intense
-          professional experience
+          A specialised skill is the culmination of a decade&rsquo;s worth of
+          intense professional experience
           <Cite prefix="hero" n={1} />, with which agents run 67% cheaper
           workflows
           <Cite prefix="hero" n={2} /> and deliver up to 2.5x better outputs
@@ -184,12 +187,11 @@ const CREATOR_SOURCES: Source[] = [
   },
 ];
 
-// The page's last section, and where "Join as a creator" lands (#intake).
+// Section 03's visual is still to come.
 function Creators() {
   return (
     <Section
       index="03"
-      id="intake"
       sources={<SourceList prefix="creators" sources={CREATOR_SOURCES} />}
     >
       <SectionText heading="Financial compensation for creators and maintainers">
@@ -198,10 +200,13 @@ function Creators() {
           specialist fields like manufacturing and healthcare where skills
           increase agent performance by 42.9x and 2.5x respectively
           <Cite prefix="creators" n={1} />, albeit with no value capture for
-          skill creators. As skill demands grow at record speed
-          <Cite prefix="creators" n={2} /> without clear value capture and
-          piracy control models, two-third of skills are cloned with almost
-          every clone crossing author boundaries
+          skill creators.
+        </p>
+        <p>
+          As skill demands grow at record speed
+          <Cite prefix="creators" n={2} />{" "}
+          without clear value capture and piracy control models, two-third of
+          skills are cloned with almost every clone crossing author boundaries
           <Cite prefix="creators" n={3} />.{" "}
           <mark className="site-pitch">
             Varis provides an anti-piracy infrastructure for creators to license
@@ -210,9 +215,49 @@ function Creators() {
           and earn on every install as well as on qualified updates.
         </p>
       </SectionText>
-      <div className="mt-12">
-        <IntakeForm />
-      </div>
+    </Section>
+  );
+}
+
+// The page's closing call to action, not a numbered section, and where
+// "Join as a creator" lands (#intake).
+// The whole call to action sits in a card that bleeds into both margins, as
+// section 02's chart does: the heading and description on the left, the
+// form on the right, once the card is wide enough for both (@2xl, 42rem);
+// stacked below that.
+function BecomeACreator() {
+  return (
+    <Section id="intake">
+      {
+        /* Graphite throughout (site-inverse): the copy, the form, and its
+          fields all take the dark tokens. */
+      }
+      <BleedCard className="site-inverse p-0!">
+        <div className="grid overflow-hidden @2xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          {
+            /* The brand's crop-on-graphite: the mark, far larger than this
+              panel, cropped off its bottom-right corner. The hairline on
+              the panel's inner edge is the crop's edge. The bottom padding
+              (12rem) is the mark's room: 15rem tall and pushed 5rem out of
+              frame, it shows 10rem, so the copy never runs into it. */
+          }
+          <div className="relative border-b border-line p-6 pb-48 sm:p-8 sm:pb-48 @2xl:border-b-0">
+            <div className="relative">
+              <SectionText level={1} heading="Become a skill creator">
+                <p>
+                  License your skills directly to agents, track every install,
+                  monitor usage, and ship updates over-the-air when you push or
+                  merge into main. Register your interest.
+                </p>
+              </SectionText>
+            </div>
+            <MarkCrop className="-right-10 -bottom-24 w-60 opacity-50" />
+          </div>
+          <div className="p-6 sm:p-8">
+            <IntakeForm />
+          </div>
+        </div>
+      </BleedCard>
     </Section>
   );
 }

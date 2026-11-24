@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { BleedCard } from "../bleed-card";
 
 // ---------------------------------------------------------------------------
 // Data. Update the rows here; the layout reads everything from this array.
@@ -202,14 +203,8 @@ export function SkillDemandChart() {
 
   return (
     <figure>
-      {/* The card. On a wide screen it runs left past the content's 3rem
-          padding and halfway into the number margin (1.75rem of its
-          3.5rem), and right past the padding and 15% of the way into
-          the sources margin (--sources-width, site.css). It sits above
-          both, so the sticky section number slides under the card as the
-          section scrolls. The page's own colour, but
-          solid: only the border sets it apart, and nothing shows through. */}
-      <div className="relative z-10 border border-line bg-page p-5 sm:p-7 lg:-ml-[4.75rem] lg:mr-[calc(-3rem-var(--sources-width)*0.15)]">
+      {/* Bleeds into both margins, over the sticky section number. */}
+      <BleedCard>
         <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3">
           <h3 className="site-title">{SKILL_DEMAND_TITLE}</h3>
           <Legend />
@@ -247,7 +242,7 @@ export function SkillDemandChart() {
             />
           )}
         </div>
-      </div>
+      </BleedCard>
 
       <DataTable />
       <figcaption className="mt-4 max-w-[36rem] text-[12px] leading-relaxed text-muted">

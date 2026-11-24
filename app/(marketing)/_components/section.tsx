@@ -15,6 +15,10 @@ import type { ReactNode } from "react";
  *
  * On a phone the number sits above the content and the sources below it,
  * and nothing sticks.
+ *
+ * A block that isn't a numbered section, such as the closing call to
+ * action, leaves out `index`: it keeps the margins and their lines, with no
+ * number and no content-start mark.
  */
 export function Section({
   index,
@@ -23,8 +27,8 @@ export function Section({
   children,
   first = false,
 }: {
-  /** Two digits, such as "01". */
-  index: string;
+  /** Two digits, such as "01". Left out for a block that isn't a section. */
+  index?: string;
   id?: string;
   /** The references for the section's claims. Leave out until there are any. */
   sources?: ReactNode;
@@ -44,7 +48,7 @@ export function Section({
       id={id}
       className="site-section relative lg:grid lg:grid-cols-[var(--numbers-width)_minmax(0,1fr)_var(--sources-width)]"
     >
-      <LineMarks first={first} hasSources={!!sources} />
+      <LineMarks first={first} numbered={!!index} hasSources={!!sources} />
 
       <div
         aria-hidden
@@ -58,16 +62,18 @@ export function Section({
           first ? "pt-12 pb-20 sm:pt-16 lg:pt-36 lg:pb-24" : "py-16 sm:py-20 lg:py-24"
         }`}
       >
-        <p aria-hidden className="mb-4 text-[12px] text-muted tabular-nums lg:hidden">
-          {index}
-        </p>
+        {index && (
+          <p aria-hidden className="mb-4 text-[12px] text-muted tabular-nums lg:hidden">
+            {index}
+          </p>
+        )}
         {children}
       </div>
 
       {/* Rendered once, so the sources' ids are unique: in the right margin
           on a wide screen, and under the content on a phone. */}
       <aside
-        aria-label={sources ? `Sources for section ${index}` : undefined}
+        aria-label={sources ? `Sources for section ${index ?? ""}`.trim() : undefined}
         aria-hidden={sources ? undefined : true}
         className={`site-sources lg:block lg:border-l lg:border-line lg:px-4 ${wideMarginPadding} ${
           sources ? "-mt-8 px-4 pb-16 sm:px-8 lg:mt-0" : "hidden"
@@ -92,7 +98,16 @@ export function Section({
  * - Line ends: short marks at the foot of the page's last section (site.css
  *   hides them on every other section).
  */
-function LineMarks({ first, hasSources }: { first: boolean; hasSources: boolean }) {
+function LineMarks({
+  first,
+  numbered,
+  hasSources,
+}: {
+  first: boolean;
+  /** The content-start marks sit above a section's number, so need one. */
+  numbered: boolean;
+  hasSources: boolean;
+}) {
   const left = "left-[calc(var(--numbers-width)-1px)]";
   const right = "right-[calc(var(--sources-width)-1px)]";
   // The 1.25rem mark ends 0.25rem above the content's top.
@@ -105,8 +120,10 @@ function LineMarks({ first, hasSources }: { first: boolean; hasSources: boolean 
           <span className={`site-tick-mark top-0 ${right}`} />
         </>
       )}
-      <span className={`site-tick-mark site-tick-mark-strong ${contentStart} ${left}`} />
-      {hasSources && (
+      {numbered && (
+        <span className={`site-tick-mark site-tick-mark-strong ${contentStart} ${left}`} />
+      )}
+      {numbered && hasSources && (
         <span className={`site-tick-mark site-tick-mark-strong ${contentStart} ${right}`} />
       )}
       <span className={`site-tick-mark site-tick-end-mark bottom-0 ${left}`} />
