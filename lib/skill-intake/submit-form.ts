@@ -14,7 +14,7 @@ export type SkillIntakeFormValues = {
   name: string;
   email: string;
   charge_intent: string;
-  repo_url: string;
+  github_url: string;
   /** The honeypot. People never see it, so it stays empty. */
   website: string;
 };
@@ -34,7 +34,7 @@ export const SKILL_INTAKE_FORM_ERRORS = {
   offline: "We couldn't reach Varis. Check your connection and try again.",
 } as const;
 
-const FIELDS = new Set<string>(["name", "email", "charge_intent", "repo_url"]);
+const FIELDS = new Set<string>(["name", "email", "charge_intent", "github_url"]);
 
 /**
  * Validates and submits the form. Never throws. Fields are checked before

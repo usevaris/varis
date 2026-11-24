@@ -12,7 +12,7 @@ select plan(22);
 select is(
   public.submit_skill_intake(
     '  Ada@Example.test ', '  Ada Lovelace ', 'yes',
-    'https://github.com/ada/analytical-skills',
+    'https://github.com/ada',
     ' Newsletter ', 'email', 'launch'
   ),
   'created',
@@ -20,9 +20,9 @@ select is(
 );
 
 select is(
-  (select array[email, name, charge_intent, repo_url]
+  (select array[email, name, charge_intent, github_url]
    from private.skill_intakes where email = 'ada@example.test'),
-  array['ada@example.test', 'Ada Lovelace', 'yes', 'https://github.com/ada/analytical-skills'],
+  array['ada@example.test', 'Ada Lovelace', 'yes', 'https://github.com/ada'],
   'the email is trimmed and lowercased, and the name trimmed'
 );
 
@@ -38,7 +38,7 @@ select is(
 select is(
   public.submit_skill_intake(
     'ADA@EXAMPLE.TEST', 'Ada King', 'maybe',
-    'https://github.com/ada/engine-skills',
+    'https://github.com/ada-king',
     'x', 'social', 'other'
   ),
   'updated',
@@ -52,9 +52,9 @@ select is(
 );
 
 select is(
-  (select array[name, charge_intent, repo_url]
+  (select array[name, charge_intent, github_url]
    from private.skill_intakes where email = 'ada@example.test'),
-  array['Ada King', 'maybe', 'https://github.com/ada/engine-skills'],
+  array['Ada King', 'maybe', 'https://github.com/ada-king'],
   'the answers are replaced with the latest'
 );
 
@@ -71,13 +71,13 @@ select ok(
 );
 
 select is(
-  public.submit_skill_intake('grace@example.test', 'Grace', 'no', 'https://github.com/grace/cobol'),
+  public.submit_skill_intake('grace@example.test', 'Grace', 'no', 'https://github.com/grace'),
   'created',
   'UTM tags are optional'
 );
 
 select public.submit_skill_intake(
-  'grace@example.test', 'Grace', 'no', 'https://github.com/grace/cobol', 'Late', null, null
+  'grace@example.test', 'Grace', 'no', 'https://github.com/grace', 'Late', null, null
 );
 
 select is(
@@ -89,57 +89,57 @@ select is(
 -- Rejecting ------------------------------------------------------------------------
 
 select throws_ok(
-  $$ select public.submit_skill_intake('not-an-email', 'A', 'yes', 'https://github.com/a/b') $$,
+  $$ select public.submit_skill_intake('not-an-email', 'A', 'yes', 'https://github.com/a') $$,
   '22023', 'email',
   'a malformed email is refused'
 );
 
 select throws_ok(
-  $$ select public.submit_skill_intake('a@example.test', '   ', 'yes', 'https://github.com/a/b') $$,
+  $$ select public.submit_skill_intake('a@example.test', '   ', 'yes', 'https://github.com/a') $$,
   '22023', 'name',
   'a blank name is refused'
 );
 
 select throws_ok(
-  $$ select public.submit_skill_intake('a@example.test', repeat('n', 101), 'yes', 'https://github.com/a/b') $$,
+  $$ select public.submit_skill_intake('a@example.test', repeat('n', 101), 'yes', 'https://github.com/a') $$,
   '22023', 'name',
   'a name over 100 characters is refused'
 );
 
 select throws_ok(
-  $$ select public.submit_skill_intake('a@example.test', 'A', 'perhaps', 'https://github.com/a/b') $$,
+  $$ select public.submit_skill_intake('a@example.test', 'A', 'perhaps', 'https://github.com/a') $$,
   '22023', 'charge_intent',
   'an answer outside yes, maybe, and no is refused'
 );
 
 select throws_ok(
-  $$ select public.submit_skill_intake('a@example.test', 'A', 'yes', 'https://gitlab.com/a/b') $$,
-  '22023', 'repo_url',
-  'a repo URL off GitHub is refused'
+  $$ select public.submit_skill_intake('a@example.test', 'A', 'yes', 'https://gitlab.com/a') $$,
+  '22023', 'github_url',
+  'a profile off GitHub is refused'
 );
 
 select throws_ok(
-  $$ select public.submit_skill_intake('a@example.test', 'A', 'yes', 'https://github.com/a') $$,
-  '22023', 'repo_url',
-  'a GitHub URL with no repository is refused'
+  $$ select public.submit_skill_intake('a@example.test', 'A', 'yes', 'https://github.com/a/b') $$,
+  '22023', 'github_url',
+  'a repository in place of a profile is refused'
 );
 
 select throws_ok(
-  $$ select public.submit_skill_intake('a@example.test', 'A', 'yes', 'https://github.com/a/b/tree/main') $$,
-  '22023', 'repo_url',
-  'a GitHub URL deeper than the repository is refused'
+  $$ select public.submit_skill_intake('a@example.test', 'A', 'yes', 'https://github.com/a/') $$,
+  '22023', 'github_url',
+  'a profile with a trailing slash is refused'
 );
 
 select throws_ok(
-  $$ select public.submit_skill_intake('a@example.test', 'A', 'yes', 'https://github.com/-a/b') $$,
-  '22023', 'repo_url',
+  $$ select public.submit_skill_intake('a@example.test', 'A', 'yes', 'https://github.com/-a') $$,
+  '22023', 'github_url',
   'an owner starting with a hyphen is refused'
 );
 
 select throws_ok(
-  $$ select public.submit_skill_intake('a@example.test', 'A', 'yes', 'https://github.com/a/..') $$,
-  '22023', 'repo_url',
-  'a repository named .. is refused'
+  $$ select public.submit_skill_intake('a@example.test', 'A', 'yes', 'https://github.com/' || repeat('a', 40)) $$,
+  '22023', 'github_url',
+  'an owner over 39 characters is refused'
 );
 
 select is(

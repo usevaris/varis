@@ -51,7 +51,7 @@ const VALID = {
   name: "Ada Lovelace",
   email: "Ada@Example.test",
   charge_intent: "yes",
-  repo_url: "github.com/ada/skills/",
+  github_url: "github.com/ada/skills/",
   website: "",
 };
 
@@ -87,7 +87,7 @@ describe("POST /api/skill-intakes", () => {
           arg_email: "ada@example.test",
           arg_name: "Ada Lovelace",
           arg_charge_intent: "yes",
-          arg_repo_url: "https://github.com/ada/skills",
+          arg_github_url: "https://github.com/ada",
           arg_utm_source: null,
           arg_utm_medium: null,
           arg_utm_campaign: null,
@@ -138,13 +138,13 @@ describe("POST /api/skill-intakes", () => {
   });
 
   it("answers 400 with a detail per bad field, writing nothing", async () => {
-    const res = await submit({ ...VALID, email: "nope", repo_url: "https://gitlab.com/a/b" });
+    const res = await submit({ ...VALID, email: "nope", github_url: "https://gitlab.com/a/b" });
     expect(res.status).toBe(400);
     const json = await res.json();
     expect(json.error.code).toBe("invalid_request");
     expect(json.error.details).toEqual([
       { path: "/email", message: SKILL_INTAKE_ERRORS.email },
-      { path: "/repo_url", message: SKILL_INTAKE_ERRORS.repoUrl },
+      { path: "/github_url", message: SKILL_INTAKE_ERRORS.githubUrl },
     ]);
     expect(fake.rpcCalls).toEqual([]);
   });
@@ -184,11 +184,11 @@ describe("POST /api/skill-intakes", () => {
   });
 
   it("maps a field the database refused to that field", async () => {
-    fake.rpcResult = { data: null, error: { code: "22023", message: "repo_url" } };
+    fake.rpcResult = { data: null, error: { code: "22023", message: "github_url" } };
     const res = await submit(VALID);
     expect(res.status).toBe(400);
     expect((await res.json()).error.details).toEqual([
-      { path: "/repo_url", message: SKILL_INTAKE_ERRORS.repoUrl },
+      { path: "/github_url", message: SKILL_INTAKE_ERRORS.githubUrl },
     ]);
   });
 

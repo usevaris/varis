@@ -27,17 +27,16 @@ create table private.skill_intakes (
   charge_intent text not null
     constraint skill_intakes_charge_intent_known check (charge_intent in ('yes', 'maybe', 'no')),
 
-  -- https://github.com/<owner>/<repo>, with no trailing slash, .git, or
-  -- further path. Owner names are letters, digits, and hyphens, 39
-  -- characters at most, starting with a letter or digit. GitHub is stricter
-  -- for new accounts, but some older ones break its current rules, so this
-  -- doesn't reject them. Repository names are letters, digits, '.', '_', and '-', 100
-  -- characters at most, and never '.' or '..'. lib/skill-intake/validate.ts
-  -- applies the same rules first.
-  repo_url text not null
-    constraint skill_intakes_repo_url_github check (
-      repo_url ~ '^https://github\.com/[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$'
-      and repo_url !~ '/\.{1,2}$'
+  -- The creator's GitHub profile: https://github.com/<owner>, with no
+  -- trailing slash or further path. A profile rather than a repository, so
+  -- a creator with skills in several repositories doesn't have to pick one.
+  -- Owner names are letters, digits, and hyphens, 39 characters at most,
+  -- starting with a letter or digit. GitHub is stricter for new accounts,
+  -- but some older ones break its current rules, so this doesn't reject
+  -- them. lib/skill-intake/validate.ts applies the same rules first.
+  github_url text not null
+    constraint skill_intakes_github_url_profile check (
+      github_url ~ '^https://github\.com/[A-Za-z0-9][A-Za-z0-9-]{0,38}$'
     ),
 
   utm_source text

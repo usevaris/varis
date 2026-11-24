@@ -48,7 +48,7 @@ const FIELD_ERRORS: Record<SkillIntakeField, string> = {
   name: SKILL_INTAKE_ERRORS.name,
   email: SKILL_INTAKE_ERRORS.email,
   charge_intent: SKILL_INTAKE_ERRORS.chargeIntent,
-  repo_url: SKILL_INTAKE_ERRORS.repoUrl,
+  github_url: SKILL_INTAKE_ERRORS.githubUrl,
 };
 
 export async function POST(request: Request) {
@@ -112,7 +112,7 @@ async function recordSkillIntake(
     arg_email: intake.email,
     arg_name: intake.name,
     arg_charge_intent: intake.chargeIntent,
-    arg_repo_url: intake.repoUrl,
+    arg_github_url: intake.githubUrl,
     arg_utm_source: utm.utm_source ?? null,
     arg_utm_medium: utm.utm_medium ?? null,
     arg_utm_campaign: utm.utm_campaign ?? null,

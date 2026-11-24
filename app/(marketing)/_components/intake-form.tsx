@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { TextField } from "@/app/_shared/components/inputs";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { SelectField, TextField } from "@/app/_shared/components/inputs";
 import {
   submitSkillIntakeForm,
   type SkillIntakeFormValues,
@@ -14,11 +14,16 @@ const CHARGE_LABELS: Record<(typeof CHARGE_INTENTS)[number], string> = {
   no: "No",
 };
 
+const CHARGE_OPTIONS = CHARGE_INTENTS.map((intent) => ({
+  value: intent,
+  label: CHARGE_LABELS[intent],
+}));
+
 const EMPTY: SkillIntakeFormValues = {
   name: "",
   email: "",
   charge_intent: "",
-  repo_url: "",
+  github_url: "",
   website: "",
 };
 
@@ -28,7 +33,7 @@ type Status = "idle" | "sending" | "done";
  * The homepage's intake form. Submits through lib/skill-intake/submit-form.ts
  * to POST /api/skill-intakes, and replaces itself with a confirmation on
  * success. UTM tags travel in the varis_utm cookie, so the form never
- * handles them.
+ * handles them. Unframed: the section's card (BleedCard) frames it.
  */
 export function IntakeForm() {
   const [values, setValues] = useState<SkillIntakeFormValues>(EMPTY);
@@ -69,9 +74,10 @@ export function IntakeForm() {
     <form
       noValidate
       onSubmit={onSubmit}
-      className="relative max-w-[36rem] border border-line bg-bg p-5 sm:p-8"
+      className="relative"
     >
-      <div className="grid gap-5 sm:grid-cols-2">
+      {/* One field per line, in the order people answer them. */}
+      <div className="grid gap-5">
         <TextField
           label="Name"
           name="name"
@@ -91,26 +97,33 @@ export function IntakeForm() {
           onChange={(event) => update("email", event.target.value)}
           error={fieldErrors.email}
         />
+        <SelectField
+          label="Would you charge for your skills?"
+          name="charge_intent"
+          placeholder="Choose an answer"
+          options={CHARGE_OPTIONS}
+          value={values.charge_intent}
+          onChange={(event) => update("charge_intent", event.target.value)}
+          error={fieldErrors.charge_intent}
+          // Dimmed like a text field's placeholder until an answer is picked.
+          className={values.charge_intent ? "" : "text-fg/40"}
+        />
+        {/* A profile, not a repository: a creator with skills in several
+            repositories doesn't have to pick one. A bare handle works too
+            (lib/skill-intake/validate.ts). */}
+        <TextField
+          label="GitHub profile"
+          name="github_url"
+          inputMode="url"
+          autoComplete="url"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder="https://github.com/you"
+          value={values.github_url}
+          onChange={(event) => update("github_url", event.target.value)}
+          error={fieldErrors.github_url}
+        />
       </div>
-
-      <ChargeIntentField
-        value={values.charge_intent}
-        onChange={(value) => update("charge_intent", value)}
-        error={fieldErrors.charge_intent}
-      />
-
-      <TextField
-        label="Skill repository URL"
-        name="repo_url"
-        type="url"
-        inputMode="url"
-        autoComplete="url"
-        placeholder="https://github.com/you/your-skills"
-        value={values.repo_url}
-        onChange={(event) => update("repo_url", event.target.value)}
-        error={fieldErrors.repo_url}
-        wrapperClassName="mt-5"
-      />
 
       <Honeypot value={values.website} onChange={(value) => update("website", value)} />
 
@@ -120,61 +133,17 @@ export function IntakeForm() {
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={status === "sending"}
-        className="press mt-7 inline-flex h-11 cursor-pointer items-center bg-brand px-5 text-[15px] text-on-brand hover:bg-brand-hover disabled:cursor-progress disabled:opacity-70"
-      >
-        {status === "sending" ? "Sending" : "Join as a creator"}
-      </button>
-    </form>
-  );
-}
-
-/** Yes, Maybe, or No, as three square options in a row. */
-function ChargeIntentField({
-  value,
-  onChange,
-  error,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  error?: string;
-}) {
-  const errorId = useId();
-  return (
-    <fieldset
-      className="mt-5"
-      aria-invalid={!!error}
-      aria-describedby={error ? errorId : undefined}
-    >
-      <legend className="text-sm font-medium text-fg">Would you charge for your skills?</legend>
-      <div className="mt-1.5 grid grid-cols-3 gap-px border border-line-strong bg-line-strong">
-        {CHARGE_INTENTS.map((intent) => (
-          <label
-            key={intent}
-            className={`flex h-11 cursor-pointer items-center justify-center text-[14px] transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
-              value === intent ? "bg-fg text-bg" : "bg-bg text-fg/75 hover:text-fg"
-            }`}
-          >
-            <input
-              type="radio"
-              name="charge_intent"
-              value={intent}
-              checked={value === intent}
-              onChange={() => onChange(intent)}
-              className="sr-only"
-            />
-            {CHARGE_LABELS[intent]}
-          </label>
-        ))}
+      {/* At the form's right end, where the eye finishes the last field. */}
+      <div className="mt-7 flex justify-end">
+        <button
+          type="submit"
+          disabled={status === "sending"}
+          className="press inline-flex h-11 cursor-pointer items-center bg-brand px-5 text-[15px] text-on-brand hover:bg-brand-hover disabled:cursor-progress disabled:opacity-70"
+        >
+          {status === "sending" ? "Sending" : "Join as a creator"}
+        </button>
       </div>
-      {error && (
-        <p id={errorId} className="mt-1.5 text-xs text-danger">
-          {error}
-        </p>
-      )}
-    </fieldset>
+    </form>
   );
 }
 
@@ -209,7 +178,7 @@ function IntakeConfirmation({ name, email }: { name: string; email: string }) {
   useEffect(() => headingRef.current?.focus(), []);
 
   return (
-    <div role="status" className="max-w-[36rem] border border-line bg-bg p-5 sm:p-8">
+    <div role="status">
       <span aria-hidden className="block h-0.5 w-10 bg-brand" />
       <h3 ref={headingRef} tabIndex={-1} className="site-heading mt-6 outline-none">
         You&rsquo;re on the list, {name}.

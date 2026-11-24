@@ -7,7 +7,7 @@ import {
 const INTAKE = {
   name: "Ada",
   email: "ada@example.test",
-  repoUrl: "https://github.com/ada/skills",
+  githubUrl: "https://github.com/ada",
 };
 
 describe("skillIntakeAcknowledgement", () => {
@@ -17,14 +17,14 @@ describe("skillIntakeAcknowledgement", () => {
     expect(text).toContain("ada@example.test filled in the intake form");
   });
 
-  it("greets the creator, links their repository, and signs off, in both parts", () => {
+  it("greets the creator, links their GitHub profile, and signs off, in both parts", () => {
     const { html, text } = skillIntakeAcknowledgement(INTAKE);
     for (const part of [html, text]) {
       expect(part).toContain("Thanks, Ada.");
       expect(part).toContain("Guxtin, creator of Varis");
-      expect(part).toContain("https://github.com/ada/skills");
+      expect(part).toContain("https://github.com/ada");
     }
-    expect(html).toContain('href="https://github.com/ada/skills"');
+    expect(html).toContain('href="https://github.com/ada"');
   });
 
   it("escapes everything the creator wrote in the HTML", () => {

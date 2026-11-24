@@ -11,7 +11,7 @@ const VALUES: SkillIntakeFormValues = {
   name: "Ada",
   email: "ada@example.test",
   charge_intent: "yes",
-  repo_url: "https://github.com/ada/skills",
+  github_url: "https://github.com/ada",
   website: "",
 };
 
@@ -32,8 +32,8 @@ describe("submitSkillIntakeForm", () => {
 
   it("stops bad fields before sending anything", async () => {
     const fetchImpl = respond(200);
-    const result = await submitSkillIntakeForm({ ...VALUES, repo_url: "gitlab.com/a/b" }, fetchImpl);
-    expect(result).toEqual({ ok: false, fieldErrors: { repo_url: SKILL_INTAKE_ERRORS.repoUrl } });
+    const result = await submitSkillIntakeForm({ ...VALUES, github_url: "gitlab.com/a/b" }, fetchImpl);
+    expect(result).toEqual({ ok: false, fieldErrors: { github_url: SKILL_INTAKE_ERRORS.githubUrl } });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 

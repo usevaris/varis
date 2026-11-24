@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  normaliseGitHubRepoUrl,
+  normaliseGitHubProfileUrl,
   SKILL_INTAKE_ERRORS,
   validateSkillIntake,
 } from "./validate";
@@ -9,42 +9,50 @@ const VALID = {
   name: "  Ada Lovelace ",
   email: " Ada@Example.test ",
   charge_intent: "maybe",
-  repo_url: "https://github.com/ada/analytical-skills",
+  github_url: "https://github.com/ada/analytical-skills",
 };
+// The repository link above is cut back to the profile.
 
-describe("normaliseGitHubRepoUrl", () => {
+describe("normaliseGitHubProfileUrl", () => {
   it.each([
-    ["https://github.com/ada/skills", "https://github.com/ada/skills"],
-    ["github.com/ada/skills", "https://github.com/ada/skills"],
-    ["http://www.github.com/ada/skills/", "https://github.com/ada/skills"],
-    ["https://GitHub.com/Ada/Skills.git", "https://github.com/Ada/Skills"],
-    ["https://github.com/ada/skills?tab=readme#top", "https://github.com/ada/skills"],
-    ["https://github.com/ada/skills/tree/main/pdf", "https://github.com/ada/skills"],
-    ["https://github.com/old--name/my_repo.v2", "https://github.com/old--name/my_repo.v2"],
+    ["https://github.com/ada", "https://github.com/ada"],
+    ["github.com/ada", "https://github.com/ada"],
+    ["http://www.github.com/ada/", "https://github.com/ada"],
+    ["https://GitHub.com/Ada", "https://github.com/Ada"],
+    ["https://github.com/ada?tab=repositories#top", "https://github.com/ada"],
+    // A repository, or anything inside one, is cut back to its owner.
+    ["https://github.com/ada/skills", "https://github.com/ada"],
+    ["https://github.com/ada/skills/tree/main/pdf", "https://github.com/ada"],
+    // A bare handle, with or without the @.
+    ["ada", "https://github.com/ada"],
+    ["@old--name", "https://github.com/old--name"],
+    [" Ada-L ", "https://github.com/Ada-L"],
   ])("accepts %s", (input, expected) => {
-    expect(normaliseGitHubRepoUrl(input)).toBe(expected);
+    expect(normaliseGitHubProfileUrl(input)).toBe(expected);
   });
 
   it.each([
     "",
     "   ",
+    "@",
     "not a url",
-    "https://gitlab.com/ada/skills",
-    "https://github.com.evil.test/ada/skills",
+    "ada.dev",
+    "https://gitlab.com/ada",
+    "https://github.com.evil.test/ada",
     "https://gist.github.com/ada/abc123",
-    "https://github.com/ada",
     "https://github.com/",
-    "https://github.com/-ada/skills",
-    "https://github.com/ada/..",
+    "https://github.com/-ada",
+    "-ada",
     "https://github.com/orgs/usevaris",
     "https://github.com/settings/profile",
-    "ftp://github.com/ada/skills",
-    "https://user:pass@github.com/ada/skills",
-    "https://github.com:8443/ada/skills",
-    `https://github.com/${"a".repeat(40)}/skills`,
-    `https://github.com/ada/${"r".repeat(101)}`,
+    "settings",
+    "ftp://github.com/ada",
+    "https://user:pass@github.com/ada",
+    "https://github.com:8443/ada",
+    `https://github.com/${"a".repeat(40)}`,
+    "a".repeat(40),
   ])("refuses %s", (input) => {
-    expect(normaliseGitHubRepoUrl(input)).toBeNull();
+    expect(normaliseGitHubProfileUrl(input)).toBeNull();
   });
 });
 
@@ -56,21 +64,21 @@ describe("validateSkillIntake", () => {
         name: "Ada Lovelace",
         email: "ada@example.test",
         chargeIntent: "maybe",
-        repoUrl: "https://github.com/ada/analytical-skills",
+        githubUrl: "https://github.com/ada",
       },
     });
   });
 
   it("reports every bad field at once", () => {
     expect(
-      validateSkillIntake({ name: " ", email: "nope", charge_intent: "sure", repo_url: "x" }),
+      validateSkillIntake({ name: " ", email: "nope", charge_intent: "sure", github_url: "gitlab.com/x" }),
     ).toEqual({
       ok: false,
       errors: {
         name: SKILL_INTAKE_ERRORS.name,
         email: SKILL_INTAKE_ERRORS.email,
         charge_intent: SKILL_INTAKE_ERRORS.chargeIntent,
-        repo_url: SKILL_INTAKE_ERRORS.repoUrl,
+        github_url: SKILL_INTAKE_ERRORS.githubUrl,
       },
     });
   });
@@ -89,7 +97,7 @@ describe("validateSkillIntake", () => {
     const result = validateSkillIntake(body);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(Object.keys(result.errors).sort()).toEqual(
-      ["charge_intent", "email", "name", "repo_url"],
+      ["charge_intent", "email", "github_url", "name"],
     );
   });
 

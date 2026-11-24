@@ -4,8 +4,8 @@
 -- Returns one of:
 --
 --   created   the email is new; the caller sends the acknowledgement
---   updated   the email was already there; its name, answer, and repo URL
---             are replaced, and nothing is sent
+--   updated   the email was already there; its name, answer, and GitHub
+--             profile are replaced, and nothing is sent
 --
 -- The caller sends the acknowledgement only on 'created', so each address
 -- gets at most one, however often it submits.
@@ -26,7 +26,7 @@ create function public.submit_skill_intake(
   arg_email text,
   arg_name text,
   arg_charge_intent text,
-  arg_repo_url text,
+  arg_github_url text,
   arg_utm_source text default null,
   arg_utm_medium text default null,
   arg_utm_campaign text default null
@@ -40,7 +40,7 @@ as $$
 declare
   let_email text := lower(trim(arg_email));
   let_name text := trim(arg_name);
-  let_repo_url text := trim(arg_repo_url);
+  let_github_url text := trim(arg_github_url);
   let_utm_source text := private.clean_signup_utm(arg_utm_source);
   let_utm_medium text := private.clean_signup_utm(arg_utm_medium);
   let_utm_campaign text := private.clean_signup_utm(arg_utm_campaign);
@@ -61,25 +61,24 @@ begin
     raise exception 'charge_intent' using errcode = '22023';
   end if;
 
-  if let_repo_url is null
-    or let_repo_url !~ '^https://github\.com/[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$'
-    or let_repo_url ~ '/\.{1,2}$'
+  if let_github_url is null
+    or let_github_url !~ '^https://github\.com/[A-Za-z0-9][A-Za-z0-9-]{0,38}$'
   then
-    raise exception 'repo_url' using errcode = '22023';
+    raise exception 'github_url' using errcode = '22023';
   end if;
 
   insert into private.skill_intakes as si (
-    email, name, charge_intent, repo_url, utm_source, utm_medium, utm_campaign
+    email, name, charge_intent, github_url, utm_source, utm_medium, utm_campaign
   )
   values (
-    let_email, let_name, arg_charge_intent, let_repo_url,
+    let_email, let_name, arg_charge_intent, let_github_url,
     let_utm_source, let_utm_medium, let_utm_campaign
   )
   on conflict (email) do update
   set
     name = excluded.name,
     charge_intent = excluded.charge_intent,
-    repo_url = excluded.repo_url,
+    github_url = excluded.github_url,
     -- First-touch: keep the stored set unless the row has none.
     utm_source = case when si.utm_source is null and si.utm_medium is null and si.utm_campaign is null
       then excluded.utm_source else si.utm_source end,

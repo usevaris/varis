@@ -61,7 +61,7 @@ export const SKILL_INTAKE_EMAIL = {
     () => "I read every submission myself, and I'll reply to you by email about publishing your skills.",
   ],
   signature: "Guxtin, creator of Varis",
-  repoLabel: "Your repository",
+  profileLabel: "Your GitHub",
   tagline: "Sell to agents.",
   footer: (email: string) => `You're receiving this because ${email} filled in the intake form at usevaris.com. If that wasn't you, ignore this email and you won't hear from us again.`,
 } as const;
@@ -69,7 +69,7 @@ export const SKILL_INTAKE_EMAIL = {
 export function skillIntakeAcknowledgement(intake: {
   name: string;
   email: string;
-  repoUrl: string;
+  githubUrl: string;
 }): {
   subject: string;
   html: string;
@@ -80,7 +80,7 @@ export function skillIntakeAcknowledgement(intake: {
   const paragraphs = copy.paragraphs.map((paragraph) => paragraph(intake.name));
   const safe = {
     email: escapeHtml(intake.email),
-    repoUrl: escapeHtml(intake.repoUrl),
+    githubUrl: escapeHtml(intake.githubUrl),
   };
 
   const html = `<!DOCTYPE html>
@@ -123,8 +123,8 @@ export function skillIntakeAcknowledgement(intake: {
   )}
 
   ${section(
-    `<p style="margin:0;font-family:${SANS};font-size:11px;line-height:14px;letter-spacing:0.06em;text-transform:uppercase;color:${C.faint};">${escapeHtml(copy.repoLabel)}</p>
-     <p style="margin:10px 0 0;font-family:${SANS};font-size:15px;line-height:22px;"><a href="${safe.repoUrl}" style="color:${C.link};text-decoration:underline;">${safe.repoUrl}</a></p>`,
+    `<p style="margin:0;font-family:${SANS};font-size:11px;line-height:14px;letter-spacing:0.06em;text-transform:uppercase;color:${C.faint};">${escapeHtml(copy.profileLabel)}</p>
+     <p style="margin:10px 0 0;font-family:${SANS};font-size:15px;line-height:22px;"><a href="${safe.githubUrl}" style="color:${C.link};text-decoration:underline;">${safe.githubUrl}</a></p>`,
     "28px 36px",
   )}
 
@@ -152,7 +152,7 @@ export function skillIntakeAcknowledgement(intake: {
     ...paragraphs.flatMap((paragraph) => [paragraph, ""]),
     copy.signature,
     "",
-    `${copy.repoLabel}: ${intake.repoUrl}`,
+    `${copy.profileLabel}: ${intake.githubUrl}`,
     "",
     "--",
     `Varis. ${copy.tagline}`,

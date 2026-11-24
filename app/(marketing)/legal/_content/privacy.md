@@ -29,7 +29,7 @@ We don't sell your personal data, and we don't use it for advertising.
 | Payments             | Top-up amounts, card brand and last four digits, payment status                                        | Stripe                             |
 | Payouts              | Payout status, country, connected account ID                                                           | Stripe                             |
 | Support              | Messages you send us                                                                                   | You                                |
-| Intake form          | Name, email address, whether you would charge for your skills, skill repository URL, and the campaign tags in the link you arrived from | You                                |
+| Intake form          | Name, email address, whether you would charge for your skills, GitHub profile URL, and the campaign tags in the link you arrived from | You                                |
 | Technical            | IP address, browser, error reports, request logs                                                       | Your browser, the CLI, our servers |
 
 Stripe collects full card details and the identity and bank details needed for
