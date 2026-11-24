@@ -26,6 +26,7 @@ export function Section({
   sources,
   children,
   first = false,
+  tight = false,
 }: {
   /** Two digits, such as "01". Left out for a block that isn't a section. */
   index?: string;
@@ -35,20 +36,39 @@ export function Section({
   children: ReactNode;
   /** The first section clears the space the sidebar leaves above its logo. */
   first?: boolean;
+  /**
+   * Less space above and below, for a long read such as a research paper,
+   * whose sections follow on from each other. Not for the first section.
+   */
+  tight?: boolean;
 }) {
   // The margins start a little under the content's top, so the 12px number
   // and the sources centre on the heading's first line: 0.6rem down for the
   // 32px title, 0.45rem for a 24px heading.
   // Written out with the lg: prefix too, for the sources margin, which also
   // shows on a phone: Tailwind only finds whole class names.
-  const marginPadding = first ? "pt-[9.6rem] pb-24" : "pt-[6.45rem] pb-24";
-  const wideMarginPadding = first ? "lg:pt-[9.6rem] lg:pb-24" : "lg:pt-[6.45rem] lg:pb-24";
+  // A tight section's content starts 3.5rem down instead of 6rem.
+  const marginPadding = first
+    ? "pt-[9.6rem] pb-24"
+    : tight
+    ? "pt-[3.95rem] pb-14"
+    : "pt-[6.45rem] pb-24";
+  const wideMarginPadding = first
+    ? "lg:pt-[9.6rem] lg:pb-24"
+    : tight
+    ? "lg:pt-[3.95rem] lg:pb-14"
+    : "lg:pt-[6.45rem] lg:pb-24";
+  const contentPadding = first
+    ? "pt-12 pb-20 sm:pt-16 lg:pt-36 lg:pb-24"
+    : tight
+    ? "py-10 sm:py-12 lg:py-14"
+    : "py-16 sm:py-20 lg:py-24";
   return (
     <section
       id={id}
       className="site-section relative lg:grid lg:grid-cols-[var(--numbers-width)_minmax(0,1fr)_var(--sources-width)]"
     >
-      <LineMarks first={first} numbered={!!index} hasSources={!!sources} />
+      <LineMarks first={first} tight={tight} numbered={!!index} hasSources={!!sources} />
 
       <div
         aria-hidden
@@ -58,9 +78,7 @@ export function Section({
       </div>
 
       <div
-        className={`min-w-0 px-4 sm:px-8 lg:px-12 ${
-          first ? "pt-12 pb-20 sm:pt-16 lg:pt-36 lg:pb-24" : "py-16 sm:py-20 lg:py-24"
-        }`}
+        className={`min-w-0 px-4 sm:px-8 lg:px-12 ${contentPadding}`}
       >
         {index && (
           <p aria-hidden className="mb-4 text-[12px] text-muted tabular-nums lg:hidden">
@@ -93,17 +111,19 @@ export function Section({
  * - Line starts: short marks at the very top of the first section, where
  *   both lines begin, like the frame's own (site-tick).
  * - Content starts: a longer, darker mark just above where the section's
- *   content begins (6rem in, 9rem in the first section). On the right line
+ *   content begins (6rem in, 3.5rem in a tight section, 9rem in the first). On the right line
  *   only when the section has sources.
  * - Line ends: short marks at the foot of the page's last section (site.css
  *   hides them on every other section).
  */
 function LineMarks({
   first,
+  tight,
   numbered,
   hasSources,
 }: {
   first: boolean;
+  tight: boolean;
   /** The content-start marks sit above a section's number, so need one. */
   numbered: boolean;
   hasSources: boolean;
@@ -111,7 +131,7 @@ function LineMarks({
   const left = "left-[calc(var(--numbers-width)-1px)]";
   const right = "right-[calc(var(--sources-width)-1px)]";
   // The 1.25rem mark ends 0.25rem above the content's top.
-  const contentStart = first ? "top-[7.5rem]" : "top-[4.5rem]";
+  const contentStart = first ? "top-[7.5rem]" : tight ? "top-[2rem]" : "top-[4.5rem]";
   return (
     <span aria-hidden className="hidden lg:contents">
       {first && (
