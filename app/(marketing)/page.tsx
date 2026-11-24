@@ -11,6 +11,7 @@ import { Cite, type Source, SourceList } from "./_components/citations";
 import { IntakeForm } from "./_components/intake-form";
 import { Section, SectionText } from "./_components/section";
 import { SkillDemandChart } from "./_components/visuals/skill-demand-chart";
+import { CompensationGrid } from "./_components/visuals/compensation-grid";
 import { GlyphCanvas } from "./_components/visuals/glyph-canvas";
 import { GlyphField } from "./_components/visuals/glyph-field";
 
@@ -191,7 +192,7 @@ const CREATOR_SOURCES: Source[] = [
   },
 ];
 
-// Section 03's visual is still to come.
+// Section 03's visual is in progress (CompensationGrid).
 function Creators() {
   return (
     <Section
@@ -219,6 +220,9 @@ function Creators() {
           and earn on every install as well as on qualified updates.
         </p>
       </SectionText>
+      <div className="mt-14 lg:mt-16">
+        <CompensationGrid />
+      </div>
     </Section>
   );
 }

@@ -3,25 +3,27 @@ import Image from "next/image";
 // The Varis brand mark, in one place. Every page that shows the logo calls
 // getLogo, so changing the mark is a change to this file only.
 //
-// Two forms, served as-is from public/brand:
+// The forms, served as-is from public/brand:
 // - The horizontal lockup (copied from .brand/01-logo/lockup-horizontal).
 //   The wordmark is graphite on light and white on dark, so each scheme
 //   gets its own file.
 // - The mark alone, in one ink (copied from .brand/01-logo/mark): black on
 //   light, white on dark. The website uses it to keep orange for what the
-//   visitor can act on.
+//   visitor can act on. A graphite version (graphite-900, a touch softer
+//   than black) sits alongside other graphite marks, as in section 03's
+//   visual.
 // Emails link the PNG of the lockup (lib/email/*).
 
 export type LogoSize = "sm" | "md" | "lg";
 
-export type LogoForm = "lockup" | "mark";
+export type LogoForm = "lockup" | "mark" | "mark-graphite";
 
 // Heights in pixels. The smallest keeps the lockup at or above the brand's
 // 96px minimum width.
 const HEIGHTS: Record<LogoSize, number> = { sm: 24, md: 28, lg: 32 };
 
 // Each form's artboard, width over height, from the SVG's viewBox.
-const ASPECTS: Record<LogoForm, number> = { lockup: 324.73 / 89.2, mark: 1 };
+const ASPECTS: Record<LogoForm, number> = { lockup: 324.73 / 89.2, mark: 1, "mark-graphite": 1 };
 
 const SOURCES: Record<LogoForm, { light: string; dark: string }> = {
   lockup: {
@@ -29,6 +31,10 @@ const SOURCES: Record<LogoForm, { light: string; dark: string }> = {
     dark: "/brand/varis-lockup-reverse.svg",
   },
   mark: { light: "/brand/varis-mark-black.svg", dark: "/brand/varis-mark-white.svg" },
+  "mark-graphite": {
+    light: "/brand/varis-mark-graphite.svg",
+    dark: "/brand/varis-mark-white.svg",
+  },
 };
 
 /**
