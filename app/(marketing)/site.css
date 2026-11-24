@@ -342,6 +342,40 @@
   }
 
   /* ---------------------------------------------------------------------------
+     Creator card glyph corner (page.tsx, BecomeACreator)
+
+     The glyph field fades out from the copy panel's bottom-left corner:
+     solid there, plain graphite about halfway up, so the heading and copy
+     sit on clear ground. When the copy and form sit side by side (the
+     card's @2xl, 42rem), it runs as a band across the bottom of the panel
+     to 28px short of its edge: with the form's 32px padding, the field
+     reaches 60px before the form's fields, and hovering there still moves
+     it.
+     --------------------------------------------------------------------------- */
+  .site .site-glyph-corner {
+    -webkit-mask-image: radial-gradient(ellipse 110% 68% at 0% 100%, #000 25%, transparent 75%);
+    mask-image: radial-gradient(ellipse 110% 68% at 0% 100%, #000 25%, transparent 75%);
+  }
+
+  /* Two fades, crossed: one rising from the bottom and clear about halfway
+     up, one across the panel, full to 70% and clear 28px short of its
+     edge. Their overlap keeps the bottom band strong right up to 60px
+     before the form's fields. */
+  @container (min-width: 42rem) {
+    .site .site-glyph-corner {
+      -webkit-mask-image:
+        linear-gradient(to top, #000 22%, transparent 50%),
+        linear-gradient(to right, #000 70%, transparent calc(100% - 28px));
+      -webkit-mask-composite: source-in;
+      mask-image:
+        linear-gradient(to top, #000 22%, transparent 50%),
+        linear-gradient(to right, #000 70%, transparent calc(100% - 28px));
+      mask-composite: intersect;
+    }
+  }
+
+
+  /* ---------------------------------------------------------------------------
      Sidebar navigation
 
      Rows run the sidebar's full width, so the whole row is the target and the

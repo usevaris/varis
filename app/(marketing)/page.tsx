@@ -7,11 +7,11 @@ import {
   SecondaryButton,
 } from "./_components/buttons";
 import { BleedCard } from "./_components/bleed-card";
-import { MarkCrop } from "./_components/supergraphic";
 import { Cite, type Source, SourceList } from "./_components/citations";
 import { IntakeForm } from "./_components/intake-form";
 import { Section, SectionText } from "./_components/section";
 import { SkillDemandChart } from "./_components/visuals/skill-demand-chart";
+import { GlyphCanvas } from "./_components/visuals/glyph-canvas";
 import { GlyphField } from "./_components/visuals/glyph-field";
 
 const DESCRIPTION =
@@ -117,11 +117,13 @@ function Hero() {
       </SectionText>
       <ButtonRow>
         <PrimaryButton href="#intake">Join as a creator</PrimaryButton>
-        {/* Hidden with the sidebar's Services link until the agent services
+        {
+          /* Hidden with the sidebar's Services link until the agent services
             copy is researched:
         <SecondaryButton href="/agent-services">
           Sell agent services
-        </SecondaryButton> */}
+        </SecondaryButton> */
+        }
       </ButtonRow>
       <div className="mt-14 lg:mt-16">
         <GlyphField />
@@ -234,16 +236,22 @@ function BecomeACreator() {
         /* Graphite throughout (site-inverse): the copy, the form, and its
           fields all take the dark tokens. */
       }
-      <BleedCard left="to-line" right="half-margin" className="site-inverse p-0!">
+      <BleedCard
+        left="to-line"
+        right="half-margin"
+        className="site-inverse p-0!"
+      >
         <div className="grid overflow-hidden @2xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           {
-            /* The brand's crop-on-graphite: the mark, far larger than this
-              panel, cropped off its bottom-right corner. The hairline on
-              the panel's inner edge is the crop's edge. The bottom padding
-              (12rem) is the mark's room: 15rem tall and pushed 5rem out of
-              frame, it shows 10rem, so the copy never runs into it. */
+            /* The copy, over a corner of the glyph field (glyph-canvas.tsx):
+              full strength in the panel's bottom-left corner, fading to
+              plain graphite well before the heading and copy
+              (.site-glyph-corner, site.css).
+              It drifts on its own and warps under the pointer. The bottom
+              padding is the field's room, so the copy never sits on it. */
           }
-          <div className="relative border-b border-line p-6 pb-48 sm:p-8 sm:pb-48 @2xl:border-b-0">
+          <div className="relative overflow-hidden p-6 pb-48 sm:p-8 sm:pb-48 touch-pan-y @2xl:border-b-0">
+            <GlyphCanvas mass={200} ink={2.2} className="site-glyph-corner" />
             <div className="relative">
               <SectionText level={1} heading="Become a skill creator">
                 <p>
@@ -253,7 +261,6 @@ function BecomeACreator() {
                 </p>
               </SectionText>
             </div>
-            <MarkCrop className="-right-10 -bottom-24 w-60 opacity-50" />
           </div>
           <div className="p-6 sm:p-8">
             <IntakeForm />
