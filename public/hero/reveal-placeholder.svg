@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="900" viewBox="0 0 1500 900">
+  <!-- A placeholder for the hero's hidden illustration: the brand's
+       crop-on-graphite supergraphic, so the tile reveal can be seen working.
+       Replace with the commissioned illustration at 1500 x 900 (5:3). -->
+  <rect width="1500" height="900" fill="#15140F"/>
+  <g fill="#FF5B14">
+    <path transform="translate(620 -160) scale(11)" d="M24.781 40.065L0 64.846L15.284 80.13L55.35 40.065L15.284 0L0 15.284ZM75.219 59.935L100 35.154L84.716 19.87L44.65 59.935L84.716 100L100 84.716Z"/>
+  </g>
+  <g fill="#37352F">
+    <path transform="translate(-180 420) scale(6)" d="M24.781 40.065L0 64.846L15.284 80.13L55.35 40.065L15.284 0L0 15.284ZM75.219 59.935L100 35.154L84.716 19.87L44.65 59.935L84.716 100L100 84.716Z"/>
+  </g>
+</svg>

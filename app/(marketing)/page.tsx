@@ -12,7 +12,7 @@ import { Cite, type Source, SourceList } from "./_components/citations";
 import { IntakeForm } from "./_components/intake-form";
 import { Section, SectionText } from "./_components/section";
 import { SkillDemandChart } from "./_components/visuals/skill-demand-chart";
-import { SkillListing } from "./_components/visuals/skill-visuals";
+import { GlyphField } from "./_components/visuals/glyph-field";
 
 const DESCRIPTION =
   "AI agents install skills that people write, and pay those people nothing. Varis is where creators publish skills, set a price, and get paid every time an agent installs or updates one.";
@@ -123,8 +123,8 @@ function Hero() {
           Sell agent services
         </SecondaryButton> */}
       </ButtonRow>
-      <div className="mt-14 max-w-[40rem] lg:mt-16">
-        <SkillListing />
+      <div className="mt-14 lg:mt-16">
+        <GlyphField />
       </div>
     </Section>
   );
