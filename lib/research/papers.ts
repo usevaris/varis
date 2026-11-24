@@ -6,9 +6,10 @@
 export type ResearchPaper = {
   slug: string;
   title: string;
+  author: string;
   /** One or two sentences for the list and the page's description. */
   summary: string;
-  /** When it was published, written out, such as "23 November 2026". */
+  /** When it was published, written out, such as "2026.11.23". */
   published?: string;
   draft?: boolean;
 };
@@ -17,9 +18,11 @@ export const RESEARCH_PAPERS: ResearchPaper[] = [
   {
     slug: "agent-skills-supply-chain",
     title: "The Agent Skills Supply Chain",
+    author: "Augustine Ojeh",
     summary:
       "How daily skill installs grew from February to November 2026, by the sector of the agents installing them, against the share of skills published for each sector.",
-    draft: true,
+    published: "2026.11.23",
+    draft: false,
   },
 ];
 
