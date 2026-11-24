@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff } from "lucide-react";
+import { ChevronDown, Eye, EyeOff } from "lucide-react";
 import { useId, useState } from "react";
 import type {
   InputHTMLAttributes,
@@ -282,26 +282,35 @@ export function SelectField({
       {label && (
         <FieldLabel id={fieldId} label={label} required={props.required} />
       )}
-      <select
-        id={fieldId}
-        ref={ref}
-        aria-invalid={!!error}
-        className={`${FIELD_STYLES} appearance-none ${
-          error ? ERROR_FIELD_STYLES : ""
-        } ${className ?? ""}`}
-        {...props}
-      >
-        {placeholder && (
-          <option value="" disabled>
-            {placeholder}
-          </option>
-        )}
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      {/* appearance-none drops the browser's own arrow, so the field draws
+          one: a chevron at the right, which clicks pass through. */}
+      <div className="relative">
+        <select
+          id={fieldId}
+          ref={ref}
+          aria-invalid={!!error}
+          className={`${FIELD_STYLES} cursor-pointer appearance-none pr-9 ${
+            error ? ERROR_FIELD_STYLES : ""
+          } ${className ?? ""}`}
+          {...props}
+        >
+          {placeholder && (
+            <option value="" disabled>
+              {placeholder}
+            </option>
+          )}
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          aria-hidden
+          size={16}
+          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-fg/50"
+        />
+      </div>
       <FieldMessage error={error} helperText={helperText} />
     </div>
   );
