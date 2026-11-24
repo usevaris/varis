@@ -15,12 +15,10 @@ export function LegalDocument({
   html: string;
 }) {
   return (
-    <main className="flex-1 px-4 pt-20 pb-28 sm:px-6 sm:pt-28">
-      <article className="mx-auto max-w-[680px]">
-        <h1 className="text-[2.5rem] leading-[1.08] font-medium tracking-[-0.03em] sm:text-5xl">
-          {title}
-        </h1>
-        {updated && <p className="mt-4 text-[14px] text-ink-2">Last updated {updated}</p>}
+    <main className="px-4 pt-12 pb-28 sm:px-8 sm:pt-16 lg:px-12 lg:pt-36">
+      <article className="max-w-[680px]">
+        <h1 className="site-display">{title}</h1>
+        {updated && <p className="mt-4 text-[14px] text-muted">Last updated {updated}</p>}
         <div
           className="legal-prose mt-12"
           // Our own committed Markdown, rendered at build time. Never user input.

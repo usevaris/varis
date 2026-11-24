@@ -8,15 +8,24 @@ const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 // Routes reachable without a session. Everything else (including any new
 // route added under app/(protected)) requires one.
 // /auth/callback is where GitHub sign-in lands, before any session exists.
-const PUBLIC_ROUTES = ["/", "/sign-in", "/sign-up", "/auth/callback"];
+// /, /agent-services, and /research are the website's pages.
+const PUBLIC_ROUTES = [
+  "/",
+  "/agent-services",
+  "/research",
+  "/sign-in",
+  "/sign-up",
+  "/auth/callback",
+];
 
 // Route prefixes reachable without a session. /fund/<token> is the funding
 // link an agent hands its human, who is usually signed out; the token is the
 // page's own authority. /legal/ holds the terms and privacy policy, which
-// anyone must be able to read before signing up. /opengraph-image is the
+// anyone must be able to read before signing up. /research/ holds each
+// research paper. /opengraph-image is the
 // website's link preview, fetched by crawlers that never sign in; Next adds
 // a hash to its path.
-const PUBLIC_PREFIXES = ["/fund/", "/legal/", "/opengraph-image"];
+const PUBLIC_PREFIXES = ["/fund/", "/legal/", "/research/", "/opengraph-image"];
 
 function isPublicRoute(pathname: string): boolean {
   return PUBLIC_ROUTES.includes(pathname) ||

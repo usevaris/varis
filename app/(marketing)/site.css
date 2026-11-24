@@ -1,769 +1,730 @@
 /* ---------------------------------------------------------------------------
    The website's own styles
 
-   Everything the marketing pages need beyond Tailwind's utilities: the page
-   palette, liquid glass, wallpapers, windows, tiles, and motion. globals.css
-   stays the app's. Every rule is scoped under .site, the marketing layout's
-   root, so nothing leaks into the dashboard after a client-side navigation.
+   Everything the marketing pages need beyond Tailwind's utilities: the light
+   palette, the ruled frame, the type scale, and motion. globals.css stays
+   the app's. Rules are scoped under .site, the marketing layout's root, so
+   nothing leaks into the dashboard after a client-side navigation.
 
-   .site redefines --bg, --fg, and --line, so Tailwind's bg-bg, text-fg, and
-   border-line utilities take the website's palette inside it. Links and eyebrows
-   keep the brand's --link from globals.css: orange 700 on light, orange 400
-   on dark. Corners are square, as everywhere in the brand.
+   The website is light only. The dashboard follows the system's colour
+   scheme through globals.css; here the brand's light tokens are pinned on
+   :root while a .site is on the page, so the page, the browser's overscroll,
+   and form controls all stay light. Colours come only from the brand tokens
+   in globals.css.
    --------------------------------------------------------------------------- */
+
+/* Unlayered, like globals.css's own :root rules, or they would win. :has()
+   re-evaluates on client-side navigation, so the dashboard gets its own
+   scheme back the moment the website's root leaves the page. */
+:root:has(.site) {
+  --page: var(--graphite-50);
+  --bg: var(--graphite-0);
+  --raised: var(--graphite-0);
+  --fg: var(--graphite-900);
+  --muted: var(--graphite-500);
+  --line: var(--graphite-100);
+  --line-strong: var(--graphite-200);
+  --brand-hover: var(--orange-600);
+  --link: var(--orange-700);
+  --focus: var(--orange-500);
+  --success: #16834a;
+  --warning: #946100;
+  --danger: #c81e3a;
+  --info: #2563eb;
+  color-scheme: light;
+}
 
 /* In the components layer, under Tailwind's utilities, so a utility on the
-   same element wins: a glass panel's `absolute` must beat .glass's
-   `relative`. Unlayered CSS would beat every layer. */
+   same element wins. */
 @layer components {
-
-.site {
-  --bg: #f5f5f7;
-  --fg: #1d1d1f;
-  --line: #e3e3e6;
-  --line-strong: #d2d2d7;
-  --tile: #ffffff;
-  --ink-2: #6e6e73;
-  --ink-3: #86868b;
-
-  --hue-blue: 217 91% 58%;
-  --hue-violet: 262 83% 64%;
-  --hue-pink: 330 85% 60%;
-  --hue-amber: 32 95% 54%;
-  --hue-teal: 172 75% 38%;
-  --hue-green: 142 70% 42%;
-  --hue-red: 3 85% 57%;
-
-  /* Liquid glass. A bright, saturated pane: a gradient fill, a specular top
-     edge, a thin bright rim, and two layers of shadow for depth. */
-  --glass-fill: linear-gradient(
-    180deg,
-    rgb(255 255 255 / 0.66) 0%,
-    rgb(255 255 255 / 0.42) 100%
-  );
-  --glass-rim: rgb(255 255 255 / 0.7);
-  --glass-specular: rgb(255 255 255 / 1);
-  --glass-glow: rgb(255 255 255 / 0.4);
-  --glass-shadow:
-    0 0.5px 1px rgb(0 0 0 / 0.05),
-    0 8px 24px -6px rgb(0 0 0 / 0.14),
-    0 32px 64px -24px rgb(0 0 0 / 0.22);
-
-  /* An app window's body: glass, but opaque enough to read text on. */
-  --window-fill: rgb(255 255 255 / 0.84);
-  --window-sidebar: rgb(246 246 248 / 0.62);
-  --window-chrome: rgb(0 0 0 / 0.06);
-
-  --shadow-tile: 0 1px 2px rgb(0 0 0 / 0.03);
-
-  /* Critically damped: a fast start and a long settle, no overshoot. */
-  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
-  /* A spring with a little give, for things that arrive with momentum,
-     such as a notification dropping in. */
-  --ease-spring: linear(
-    0,
-    0.06 2.4%,
-    0.25 5.5%,
-    0.53 10%,
-    0.79 15.5%,
-    0.94 21%,
-    1.02 27%,
-    1.035 33%,
-    1.025 40%,
-    1.008 50%,
-    1 65%,
-    1
-  );
-
-  background: var(--bg);
-  color: var(--fg);
-}
-
-@media (prefers-color-scheme: dark) {
   .site {
-    --bg: #000000;
-    --fg: #f5f5f7;
-    --line: #2a2a2d;
-    --line-strong: #3a3a3d;
-    --tile: #141416;
-    --ink-2: #a1a1a6;
-    --ink-3: #8e8e93;
-
-    --hue-teal: 172 70% 48%;
-    --hue-green: 142 65% 52%;
-
-    --glass-fill: linear-gradient(
-      180deg,
-      rgb(58 58 64 / 0.52) 0%,
-      rgb(30 30 34 / 0.4) 100%
-    );
-    --glass-rim: rgb(255 255 255 / 0.16);
-    --glass-specular: rgb(255 255 255 / 0.32);
-    --glass-glow: rgb(255 255 255 / 0.06);
-    --glass-shadow:
-      0 0.5px 1px rgb(0 0 0 / 0.4),
-      0 8px 24px -6px rgb(0 0 0 / 0.5),
-      0 32px 64px -24px rgb(0 0 0 / 0.7);
-
-    --window-fill: rgb(30 30 32 / 0.84);
-    --window-sidebar: rgb(44 44 48 / 0.55);
-    --window-chrome: rgb(255 255 255 / 0.08);
-
-    --shadow-tile: none;
-  }
-}
-
-.site .text-ink-2 {
-  color: var(--ink-2);
-}
-
-.site .text-ink-3 {
-  color: var(--ink-3);
-}
-
-/* ---------------------------------------------------------------------------
-   Type
-
-   Tracking tightens as size grows; body text stays near zero.
-   --------------------------------------------------------------------------- */
-.site .display {
-  font-size: clamp(2.625rem, 6vw, 4.75rem);
-  line-height: 1.04;
-  letter-spacing: -0.038em;
-  font-weight: 500;
-  text-wrap: balance;
-}
-
-.site .headline {
-  font-size: clamp(2rem, 3.6vw, 3.25rem);
-  line-height: 1.08;
-  letter-spacing: -0.03em;
-  font-weight: 500;
-  text-wrap: balance;
-}
-
-/* A bento tile's words: one paragraph that reads aloud, its first sentence
-   in the ink colour and weight, the rest a step quieter. */
-.site .tile-text {
-  font-size: clamp(1.0625rem, 1.25vw, 1.1875rem);
-  line-height: 1.5;
-  letter-spacing: -0.01em;
-  color: var(--ink-2);
-  text-wrap: pretty;
-}
-
-.site .tile-text strong {
-  color: var(--fg);
-  font-weight: 400;
-}
-
-.site .lead {
-  font-size: clamp(1.0625rem, 1.5vw, 1.25rem);
-  line-height: 1.5;
-  letter-spacing: -0.008em;
-  text-wrap: pretty;
-}
-
-.site .eyebrow {
-  font-size: 1.0625rem;
-  line-height: 1.3;
-  font-weight: 400;
-  letter-spacing: -0.01em;
-}
-
-/* ---------------------------------------------------------------------------
-   Press feedback: on pointer-down, instantly.
-   --------------------------------------------------------------------------- */
-.site .press {
-  transition:
-    transform 160ms var(--ease-settle),
-    background-color 160ms ease,
-    border-color 160ms ease,
-    color 160ms ease,
-    opacity 160ms ease;
-}
-
-.site .press:active {
-  transform: scale(0.97);
-  transition-duration: 60ms;
-}
-
-/* ---------------------------------------------------------------------------
-   Liquid glass
-   --------------------------------------------------------------------------- */
-.site .glass {
-  position: relative;
-  background: var(--glass-fill);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
-  backdrop-filter: blur(28px) saturate(200%);
-  box-shadow:
-    inset 0 1px 0 0 var(--glass-specular),
-    inset 0 0 0 1px var(--glass-rim),
-    inset 0 -12px 24px -16px var(--glass-glow),
-    var(--glass-shadow);
-}
-
-/* The rim catches light at the top-left and bottom-right corners, the way a
-   thick pane of glass does. Drawn as a masked ring so it follows the radius. */
-.site .glass::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  pointer-events: none;
-  background: linear-gradient(
-    135deg,
-    rgb(255 255 255 / 0.95) 0%,
-    rgb(255 255 255 / 0.2) 22%,
-    rgb(255 255 255 / 0) 45%,
-    rgb(255 255 255 / 0) 60%,
-    rgb(255 255 255 / 0.25) 82%,
-    rgb(255 255 255 / 0.7) 100%
-  );
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-}
-
-@media (prefers-color-scheme: dark) {
-  .site .glass::after {
-    opacity: 0.35;
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .site .glass {
-    background: var(--tile);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
-@media (prefers-contrast: more) {
-  .site .glass {
-    background: var(--tile);
-    box-shadow: inset 0 0 0 1px var(--fg);
-  }
-}
-
-/* ---------------------------------------------------------------------------
-   Wallpapers
-
-   The colour the glass sits on. Glass on a flat page reads as nothing; on a
-   saturated field it refracts. Each is a base gradient, a few pools of light,
-   and a fine grain so the gradients never band.
-   --------------------------------------------------------------------------- */
-.site .wallpaper {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-}
-
-.site .wallpaper::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--wallpaper);
-}
-
-/* Grain, over the colour and under the content. */
-.site .wallpaper::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0.14;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}
-
-.site [data-wallpaper="dawn"] {
-  --wallpaper:
-    radial-gradient(55% 60% at 12% 18%, rgb(129 206 255 / 0.95), transparent 62%),
-    radial-gradient(45% 55% at 88% 12%, rgb(186 140 255 / 0.95), transparent 60%),
-    radial-gradient(60% 55% at 78% 92%, rgb(255 160 110 / 0.95), transparent 62%),
-    radial-gradient(50% 50% at 20% 95%, rgb(255 120 180 / 0.85), transparent 60%),
-    linear-gradient(160deg, #3b6dff 0%, #7a58ff 38%, #e3609f 72%, #ff9a5a 100%);
-}
-
-.site [data-wallpaper="ocean"] {
-  --wallpaper:
-    radial-gradient(60% 70% at 15% 20%, rgb(110 231 216 / 0.95), transparent 62%),
-    radial-gradient(50% 60% at 90% 85%, rgb(80 120 255 / 0.95), transparent 60%),
-    radial-gradient(40% 45% at 75% 18%, rgb(170 240 255 / 0.8), transparent 60%),
-    linear-gradient(150deg, #13b5a5 0%, #1f8fe0 50%, #3a52e8 100%);
-}
-
-.site [data-wallpaper="dusk"] {
-  --wallpaper:
-    radial-gradient(55% 60% at 85% 15%, rgb(255 140 190 / 0.9), transparent 60%),
-    radial-gradient(60% 70% at 10% 85%, rgb(90 110 255 / 0.95), transparent 62%),
-    radial-gradient(45% 50% at 40% 10%, rgb(160 120 255 / 0.9), transparent 60%),
-    linear-gradient(200deg, #b04cd8 0%, #5d4cf0 50%, #2b3fae 100%);
-}
-
-.site [data-wallpaper="mint"] {
-  --wallpaper:
-    radial-gradient(55% 65% at 12% 15%, rgb(190 250 210 / 0.95), transparent 60%),
-    radial-gradient(55% 60% at 90% 80%, rgb(90 200 255 / 0.9), transparent 62%),
-    radial-gradient(40% 45% at 70% 10%, rgb(240 255 170 / 0.7), transparent 60%),
-    linear-gradient(140deg, #36c98d 0%, #22b3c4 55%, #3a86f0 100%);
-}
-
-.site [data-wallpaper="ember"] {
-  --wallpaper:
-    radial-gradient(55% 60% at 15% 15%, rgb(255 214 120 / 0.95), transparent 60%),
-    radial-gradient(55% 65% at 88% 88%, rgb(255 90 140 / 0.9), transparent 62%),
-    radial-gradient(40% 45% at 80% 15%, rgb(255 170 90 / 0.85), transparent 60%),
-    linear-gradient(150deg, #ffb340 0%, #ff7a45 45%, #e8467c 100%);
-}
-
-/* At night the same fields, lower and deeper, so the glass doesn't glare. */
-@media (prefers-color-scheme: dark) {
-  .site .wallpaper::before {
-    filter: saturate(1.1) brightness(0.62);
-  }
-}
-
-/* ---------------------------------------------------------------------------
-   Tiles: the bento grid's cells.
-   --------------------------------------------------------------------------- */
-.site .tile {
-  position: relative;
-  overflow: hidden;
-  background: var(--tile);
-  box-shadow: var(--shadow-tile);
-}
-
-/* An aside the reader may need: a quiet blue tint and rim. */
-.site .info-callout {
-  background: color-mix(in srgb, hsl(var(--hue-blue)) 6%, var(--tile));
-  box-shadow: inset 0 0 0 1px hsl(var(--hue-blue) / 0.22);
-}
-
-/* ---------------------------------------------------------------------------
-   Legal documents
-
-   Every element Markdown produces, set for long reading: one column,
-   generous leading, quiet body text with the structure in the ink colour.
-   --------------------------------------------------------------------------- */
-.site .legal-prose {
-  font-size: 1rem;
-  line-height: 1.7;
-  color: color-mix(in srgb, var(--fg) 78%, transparent);
-}
-
-.site .legal-prose > :first-child {
-  margin-top: 0;
-}
-
-.site .legal-prose :is(h2, h3, h4) {
-  color: var(--fg);
-  font-weight: 500;
-  text-wrap: balance;
-}
-
-.site .legal-prose h2 {
-  margin: 3rem 0 1rem;
-  font-size: 1.375rem;
-  line-height: 1.3;
-  letter-spacing: -0.015em;
-}
-
-.site .legal-prose h3 {
-  margin: 2rem 0 0.75rem;
-  font-size: 1.125rem;
-  line-height: 1.35;
-  letter-spacing: -0.01em;
-}
-
-.site .legal-prose h4 {
-  margin: 1.5rem 0 0.5rem;
-  font-size: 1rem;
-}
-
-.site .legal-prose :is(p, ul, ol, blockquote, table, pre) {
-  margin-top: 1rem;
-}
-
-.site .legal-prose :is(ul, ol) {
-  padding-left: 1.25rem;
-}
-
-.site .legal-prose ul {
-  list-style: disc;
-}
-
-.site .legal-prose ol {
-  list-style: decimal;
-}
-
-.site .legal-prose li {
-  margin-top: 0.5rem;
-  padding-left: 0.25rem;
-}
-
-.site .legal-prose li :is(ul, ol) {
-  margin-top: 0.25rem;
-}
-
-.site .legal-prose :is(strong, b) {
-  color: var(--fg);
-  font-weight: 400;
-}
-
-.site .legal-prose a {
-  color: var(--fg);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--fg) 25%, transparent);
-  text-underline-offset: 3px;
-  transition: text-decoration-color 160ms ease;
-}
-
-.site .legal-prose a:hover {
-  text-decoration-color: color-mix(in srgb, var(--fg) 60%, transparent);
-}
-
-.site .legal-prose blockquote {
-  padding-left: 1rem;
-  border-left: 2px solid var(--line-strong);
-}
-
-.site .legal-prose hr {
-  margin: 2.5rem 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-}
-
-.site .legal-prose code {
-  font-family: var(--font-mono);
-  font-size: 0.9em;
-  padding: 0.1em 0.35em;
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
-}
-
-.site .legal-prose table {
-  display: block;
-  width: 100%;
-  overflow-x: auto;
-  border-collapse: collapse;
-  font-size: 0.9375rem;
-}
-
-.site .legal-prose :is(th, td) {
-  padding: 0.625rem 1rem 0.625rem 0;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  vertical-align: top;
-}
-
-.site .legal-prose th {
-  color: var(--fg);
-  font-weight: 400;
-}
-
-/* ---------------------------------------------------------------------------
-   App windows
-
-   A desktop window: glass body, a title bar with traffic lights, and an
-   optional glass sidebar.
-   --------------------------------------------------------------------------- */
-.site .window {
-  position: relative;
-  overflow: hidden;
-  background: var(--window-fill);
-  -webkit-backdrop-filter: blur(40px) saturate(180%);
-  backdrop-filter: blur(40px) saturate(180%);
-  box-shadow:
-    inset 0 1px 0 0 var(--glass-specular),
-    inset 0 0 0 0.5px var(--glass-rim),
-    0 0 0 0.5px rgb(0 0 0 / 0.12),
-    0 2px 6px rgb(0 0 0 / 0.06),
-    0 24px 60px -12px rgb(0 0 0 / 0.35);
-}
-
-@media (prefers-color-scheme: dark) {
-  .site .window {
-    box-shadow:
-      inset 0 1px 0 0 rgb(255 255 255 / 0.12),
-      0 0 0 0.5px rgb(0 0 0 / 0.8),
-      0 0 0 1px rgb(255 255 255 / 0.08),
-      0 24px 60px -12px rgb(0 0 0 / 0.75);
-  }
-}
-
-.site .window-sidebar {
-  background: var(--window-sidebar);
-  box-shadow: inset -0.5px 0 0 var(--window-chrome);
-}
-
-.site .window-rule {
-  box-shadow: inset 0 -0.5px 0 var(--window-chrome);
-}
-
-/* Other apps' own type. A chat client or a phone doesn't use the website's
-   Ubuntu: its interface is in the system font, and its code in the
-   system's monospace. */
-.site .client-ui {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
-    system-ui, sans-serif;
-  letter-spacing: -0.005em;
-}
-
-.site .client-mono {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-}
-
-/* A dark panel in either theme: the raw HTTP request. */
-.site .terminal {
-  background: rgb(22 22 24 / 0.88);
-  color: #e8e8ea;
-  box-shadow:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.1),
-    0 0 0 0.5px rgb(0 0 0 / 0.6),
-    0 0 0 1px rgb(255 255 255 / 0.06),
-    0 30px 70px -14px rgb(0 0 0 / 0.55);
-}
-
-/* ---------------------------------------------------------------------------
-   Navigation material
-   --------------------------------------------------------------------------- */
-/* The bar's material is its own layer, reaching a little below the bar and
-   masked so its tint and blur dissolve over the last 40px. The page slides
-   under a bar that fades away at its foot, with no edge or line. Above the
-   page's top, the layer sits on the page's own colour and can't be seen. */
-.site .nav-material {
-  isolation: isolate;
-}
-
-.site .nav-material::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 -28px;
-  z-index: -1;
-  pointer-events: none;
-  background: color-mix(in srgb, var(--bg) 72%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .site .nav-material::before {
-    background: var(--bg);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
-/* ---------------------------------------------------------------------------
-   Early access band
-
-   A slim strip of deep blue, a shade lighter towards the middle: hard to
-   miss, without taking the page from the headline.
-   --------------------------------------------------------------------------- */
-.site .launch-band {
-  color: #fff;
-  background:
-    radial-gradient(60% 220% at 50% 0%, rgb(255 255 255 / 0.16), transparent 70%),
-    linear-gradient(90deg, #0a3fd6 0%, #2563eb 50%, #0a3fd6 100%);
-}
-
-.site .launch-band-button {
-  color: #0a3fd6;
-  background: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
-}
-
-/* ---------------------------------------------------------------------------
-   Reveal on scroll
-
-   Content rises a short way into place the first time it is seen. Hidden
-   only when scripts run, so the page reads fine without them, and never
-   under reduced motion. --reveal-delay staggers siblings.
-
-   Inside a revealed block, .seq children arrive in order (--seq is each
-   one's delay), and .seq-drop children drop in on a spring, as a
-   notification does.
-   --------------------------------------------------------------------------- */
-@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .site [data-reveal] {
-    transition:
-      opacity 1000ms var(--ease-settle),
-      transform 1000ms var(--ease-settle);
-    transition-delay: var(--reveal-delay, 0ms);
+    /* Fast start, long settle, no overshoot: the brand's ease-lock. */
+    --ease-settle: cubic-bezier(0.2, 0, 0, 1);
+    background: var(--page);
+    color: var(--fg);
   }
 
-  .site [data-reveal="hidden"] {
+  /* ---------------------------------------------------------------------------
+     Type
+
+     Three fixed sizes: the page title at 32px, section headings at 24px, and
+     body text at 15px. Geologica runs heavy, so both heading sizes sit at 350
+     on its variable weight axis, a step under the app's medium. Body text
+     stays at the brand's 300.
+
+     Hierarchy comes from size, leading, and tracking as a set. Tracking
+     follows size: the larger the text, the tighter (title -0.02em), body
+     at 0, and small text slightly open (+0.01em) so it stays legible.
+     Leading runs the other way: tight on headings, open on body. Sizes are in
+     rem, so the page scales with the reader's text-size setting.
+     --------------------------------------------------------------------------- */
+  .site .site-display {
+    font-size: 2rem;
+    line-height: 1.12;
+    font-weight: 350;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  .site .site-heading {
+    font-size: 1.5rem;
+    line-height: 1.25;
+    font-weight: 350;
+    letter-spacing: -0.014em;
+    text-wrap: balance;
+  }
+
+  .site .site-title {
+    font-size: 1rem;
+    line-height: 1.4;
+    font-weight: 400;
+    letter-spacing: -0.005em;
+  }
+
+  .site .site-body {
+    font-size: 0.9375rem;
+    line-height: 1.62;
+    letter-spacing: 0;
+    color: color-mix(in srgb, var(--fg) 82%, transparent);
+    text-wrap: pretty;
+  }
+
+  /* Small print: footers, captions, the section numbers. */
+  .site :is(.text-\[12px\], .text-\[13px\], .text-xs) {
+    letter-spacing: 0.01em;
+  }
+
+  .site .site-body > * + * {
+    margin-top: 1.1em;
+  }
+
+  /* The small grey label on every mock-up, so no figure reads as real. */
+  .site .site-label {
+    font-size: 0.6875rem;
+    line-height: 1;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* ---------------------------------------------------------------------------
+     The ruled frame
+
+     Hairlines run down the page at the frame's edges, between the sidebar and
+     the main column, and beside each section's margins. A short, darker mark
+     sits at each end of a line, as a drawing marks its gridlines:
+
+     .site-tick          top of the left edge
+     .site-tick-right    top of the right edge
+     .site-tick-end      bottom of the left edge
+     .site-tick-end-right bottom of the right edge
+
+     The first two and the last two share ::before and ::after, so an element
+     takes at most one left and one right mark. Inside a section, where a
+     line runs mid-element, .site-tick-mark is a real element placed with
+     utilities (section.tsx). Wide screens only: the lines are too.
+     --------------------------------------------------------------------------- */
+  .site
+    :is(.site-tick, .site-tick-right, .site-tick-end, .site-tick-end-right) {
+    position: relative;
+  }
+
+  .site .site-tick-mark {
+    position: absolute;
+    width: 1px;
+    height: 0.625rem;
+    background: var(--graphite-300);
+    pointer-events: none;
+  }
+
+  /* Where a section's content starts: longer and a step darker than the
+     marks at a line's ends, so it reads as a place on the line. */
+  .site .site-tick-mark-strong {
+    height: 1.25rem;
+    background: var(--graphite-400);
+  }
+
+  /* A section's margin lines end only where the page's last section does. */
+  .site .site-section:not(:last-of-type) .site-tick-end-mark {
+    display: none;
+  }
+
+  /* The two margins' widths. The number margin holds two digits, so it stays
+     narrow; the sources margin is wide enough for a full Vancouver reference
+     to wrap at a readable measure inside its 1rem padding, and wider where the
+     screen has room. The sidebar gave up 2rem for it (layout.tsx).
+     section.tsx reads both for the grid and the marks on the margin lines. */
+  .site .site-section {
+    --numbers-width: 3.5rem;
+    --sources-width: 14rem;
+  }
+
+  @media (min-width: 80rem) {
+    .site .site-section {
+      --sources-width: 16.5rem;
+    }
+  }
+
+  /* The right margin's sources: small, quiet, and wrapping inside it. */
+  .site .site-sources {
+    font-size: 0.75rem;
+    line-height: 1.5;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  /* One source, with a hanging number: the number in a narrow column, and
+     the reference and the host it links to wrapping beside it. Kept compact
+     so a section's list fits the window while it sticks. citations.tsx. */
+  .site .site-source {
+    display: grid;
+    grid-template-columns: 1.125rem minmax(0, 1fr);
+    scroll-margin-top: 2rem;
+  }
+
+  .site .site-source-number {
+    font-size: 0.75rem;
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .site .site-source-link {
+    margin-left: 0.3em;
+    color: var(--link);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--link) 35%, transparent);
+    text-underline-offset: 2px;
+  }
+
+  .site :is(.site-source-number, .site-source-link):hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* A source that is reached from its citation is marked while it's the
+     target, so the eye lands on the right one. */
+  .site .site-source:target .site-source-number {
+    color: var(--link);
+  }
+
+  /* In the margin, a list too tall for the window scrolls inside itself
+     rather than running off the bottom while it sticks. */
+  @media (min-width: 64rem) {
+    .site .site-sources-scroll {
+      max-height: calc(100dvh - 4rem);
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+  }
+
+  /* A superscript citation number in running text. Raised by a fixed amount
+     from the baseline, so it sits on the line's cap height rather than
+     floating above it as vertical-align: super does. Line height 0, so it
+     never opens up the line it sits on. */
+  .site .site-cite {
+    position: relative;
+    top: -0.55em;
+    font-size: 0.6em;
+    line-height: 0;
+    vertical-align: baseline;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .site .site-cite a {
+    padding: 0 0.1em;
+    color: var(--link);
+  }
+
+  .site .site-cite a:hover {
+    text-decoration: underline;
+  }
+
+  /* The pitch: the one line in a section the reader must not miss. A light
+     orange highlight under ink-coloured text, underlined in the brand
+     orange. Wraps line by line. */
+  .site .site-pitch {
+    padding: 0.05em 0.15em;
+    background: var(--orange-50);
+    color: var(--fg);
+    text-decoration: underline;
+    text-decoration-color: var(--brand);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.22em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  @media (min-width: 64rem) {
+    .site :is(.site-tick, .site-tick-end)::before,
+    .site :is(.site-tick-right, .site-tick-end-right)::after {
+      content: "";
+      position: absolute;
+      width: 1px;
+      height: 0.625rem;
+      background: var(--graphite-300);
+      pointer-events: none;
+    }
+
+    .site .site-tick::before {
+      top: 0;
+      left: -1px;
+    }
+
+    .site .site-tick-right::after {
+      top: 0;
+      right: -1px;
+    }
+
+    .site .site-tick-end::before {
+      bottom: 0;
+      left: -1px;
+    }
+
+    .site .site-tick-end-right::after {
+      bottom: 0;
+      right: -1px;
+    }
+  }
+
+  /* ---------------------------------------------------------------------------
+     Chart entrance (skill-demand-chart.tsx)
+
+     The first time the chart comes into view (data-revealed), each bar grows
+     from zero to its value from its left end, one after another in reading
+     order: --bar-delay staggers them. Only the transform moves, on the
+     brand's ease-lock curve. Each value label fades in as its bar lands.
+     Under reduced motion the bars are simply there.
+     --------------------------------------------------------------------------- */
+  @media (prefers-reduced-motion: no-preference) {
+    .site .site-chart-bar {
+      transform-box: fill-box;
+      transform-origin: left center;
+      transition: transform 520ms var(--ease-settle) var(--bar-delay, 0ms);
+    }
+
+    .site .site-chart-value {
+      transition: opacity 240ms ease calc(var(--bar-delay, 0ms) + 320ms);
+    }
+
+    .site .site-chart[data-revealed="false"] .site-chart-bar {
+      transform: scaleX(0);
+    }
+
+    .site .site-chart[data-revealed="false"] .site-chart-value {
+      opacity: 0;
+    }
+  }
+
+  /* ---------------------------------------------------------------------------
+     Inverse surface
+
+     A dark block on the light site, such as the closing call to action:
+     the app's own dark-scheme tokens (globals.css), scoped to one element,
+     so everything inside that reads the tokens (type, form fields, focus,
+     errors) turns light-on-graphite with no classes of its own. The page
+     colour is graphite-900, the brand's supergraphic ground; fields sit a
+     step lighter.
+     --------------------------------------------------------------------------- */
+  .site .site-inverse {
+    --page: var(--graphite-900);
+    --bg: var(--graphite-800);
+    --raised: var(--graphite-800);
+    --fg: var(--graphite-50);
+    --muted: var(--graphite-300);
+    --line: var(--graphite-700);
+    --line-strong: var(--graphite-600);
+    --brand-hover: var(--orange-400);
+    --link: var(--orange-400);
+    --focus: var(--orange-400);
+    --danger: #ff5c76;
+    color-scheme: dark;
+    color: var(--fg);
+  }
+
+  /* ---------------------------------------------------------------------------
+     Creator card glyph corner (page.tsx, BecomeACreator)
+
+     The glyph field fades out from the copy panel's bottom-left corner:
+     solid there, plain graphite about halfway up, so the heading and copy
+     sit on clear ground. When the copy and form sit side by side (the
+     card's @2xl, 42rem), it runs as a band across the bottom of the panel
+     to 28px short of its edge: with the form's 32px padding, the field
+     reaches 60px before the form's fields, and hovering there still moves
+     it.
+     --------------------------------------------------------------------------- */
+  .site .site-glyph-corner {
+    -webkit-mask-image: radial-gradient(ellipse 110% 68% at 0% 100%, #000 25%, transparent 75%);
+    mask-image: radial-gradient(ellipse 110% 68% at 0% 100%, #000 25%, transparent 75%);
+  }
+
+  /* Two fades, crossed: one rising from the bottom and clear about halfway
+     up, one across the panel, full to 70% and clear 28px short of its
+     edge. Their overlap keeps the bottom band strong right up to 60px
+     before the form's fields. */
+  @container (min-width: 42rem) {
+    .site .site-glyph-corner {
+      -webkit-mask-image:
+        linear-gradient(to top, #000 22%, transparent 50%),
+        linear-gradient(to right, #000 70%, transparent calc(100% - 28px));
+      -webkit-mask-composite: source-in;
+      mask-image:
+        linear-gradient(to top, #000 22%, transparent 50%),
+        linear-gradient(to right, #000 70%, transparent calc(100% - 28px));
+      mask-composite: intersect;
+    }
+  }
+
+
+  /* ---------------------------------------------------------------------------
+     Sidebar navigation
+
+     Rows run the sidebar's full width, so the whole row is the target and the
+     label sits a short way in from the frame's left line. The current page is
+     marked by an orange strip that sits on that line, 2px wide over the 1px
+     rule. It is one element per list, moved with a transform to the current
+     row (--row), so changing page slides it from the old row to the new one.
+     Hovering a row draws a graphite strip in the same place, as a preview of
+     where the orange one would go.
+     --------------------------------------------------------------------------- */
+  .site .site-nav-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    letter-spacing: 0.005em;
+    transition: color 160ms ease;
+  }
+
+  .site .site-nav-row::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -1px;
+    width: 2px;
+    background: var(--graphite-300);
     opacity: 0;
-    transform: translateY(24px);
+    transition: opacity 160ms ease;
   }
 
-  .site [data-reveal="hidden"] .seq,
-  .site [data-reveal="hidden"] .seq-drop {
-    opacity: 0;
-  }
-
-  .site [data-reveal="shown"] .seq {
-    animation: seq-in 700ms var(--ease-settle) var(--seq, 0ms) both;
-  }
-
-  .site [data-reveal="shown"] .seq-drop {
-    animation: seq-drop 1100ms var(--ease-spring) var(--seq, 0ms) both;
-  }
-}
-
-@keyframes seq-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-
-@keyframes seq-drop {
-  from {
-    opacity: 0;
-    transform: translateY(-28px) scale(0.94);
-    filter: blur(8px);
-  }
-  40% {
+  .site .site-nav-row:hover:not([aria-current])::before {
     opacity: 1;
-    filter: blur(0);
-  }
-}
-
-/* Typing: a command grows a character at a time once its block is shown. */
-.site .type-line {
-  display: inline-block;
-  overflow: hidden;
-  vertical-align: bottom;
-  white-space: pre;
-}
-
-@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .site [data-reveal="hidden"] .type-line {
-    width: 0;
   }
 
-  .site [data-reveal="shown"] .type-line {
-    animation: type-in var(--type-duration) steps(var(--chars), end)
-      var(--seq, 0ms) both;
+  .site .site-nav-row:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
   }
-}
 
-@keyframes type-in {
-  from {
-    width: 0;
+  .site .site-nav-indicator {
+    position: absolute;
+    top: 0;
+    left: -1px;
+    z-index: 1;
+    width: 2px;
+    background: var(--brand);
+    transform: translateY(calc(var(--row, 0) * 100%));
+    transition: transform 380ms var(--ease-settle), opacity 160ms ease;
+    pointer-events: none;
   }
-  to {
-    width: calc(var(--chars) * 1ch);
-  }
-}
 
-.site .caret {
-  animation: caret-blink 1.1s steps(1, end) infinite;
-}
-
-@keyframes caret-blink {
-  50% {
+  .site .site-nav-indicator[data-active="false"] {
     opacity: 0;
   }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .site .caret {
-    animation: none;
+  /* On a phone the list starts at the screen's edge, so the strip does too. */
+  @media (max-width: 63.999rem) {
+    .site .site-nav-row::before,
+    .site .site-nav-indicator {
+      left: 0;
+    }
   }
-}
 
-/* ---------------------------------------------------------------------------
-   Cookie notice
+  @media (prefers-reduced-motion: reduce) {
+    .site .site-nav-indicator {
+      transition: opacity 160ms ease;
+    }
+  }
 
-   A glass card that materialises: it rises, sharpens, and fades in, and
-   leaves the same way it came.
-   --------------------------------------------------------------------------- */
-.site .cookie-notice {
-  transition:
-    opacity 420ms var(--ease-settle),
-    transform 420ms var(--ease-settle),
-    filter 420ms var(--ease-settle);
-}
+  /* ---------------------------------------------------------------------------
+     Phone header
 
-.site .cookie-notice[data-state="hidden"] {
-  opacity: 0;
-  transform: translateY(12px) scale(0.98);
-  filter: blur(4px);
-  pointer-events: none;
-}
+     A translucent layer the page scrolls under, so the header takes no
+     opaque strip from the page. The open menu below it is solid, so one
+     translucent surface never sits on another. Solid wherever the reader asks
+     for less transparency or more contrast, or the browser can't blur.
+     --------------------------------------------------------------------------- */
+  .site .site-header {
+    background: color-mix(in srgb, var(--page) 78%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+  }
 
-@media (prefers-reduced-motion: reduce) {
+  .site .site-header[data-menu="open"] {
+    background: var(--page);
+  }
+
+  @supports 
+    not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .site .site-header {
+      background: var(--page);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .site .site-header {
+      background: var(--page);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    .site .site-header {
+      border-color: var(--line-strong);
+    }
+  }
+
+  /* Anchors land below the phone's sticky header. */
+  .site [id] {
+    scroll-margin-top: 4.5rem;
+  }
+
+  @media (min-width: 64rem) {
+    .site [id] {
+      scroll-margin-top: 2rem;
+    }
+  }
+
+  /* ---------------------------------------------------------------------------
+     Press feedback: on pointer-down, instantly.
+     --------------------------------------------------------------------------- */
+  .site .press {
+    transition:
+      transform 160ms var(--ease-settle),
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      opacity 160ms ease;
+  }
+
+  .site .press:active {
+    transform: scale(0.97);
+    transition-duration: 60ms;
+  }
+
+  /* ---------------------------------------------------------------------------
+     Legal documents
+
+     Every element Markdown produces, set for long reading: one column,
+     generous leading, quiet body text with the structure in the ink colour.
+     --------------------------------------------------------------------------- */
+  .site .legal-prose {
+    font-size: 0.9375rem;
+    line-height: 1.68;
+    color: color-mix(in srgb, var(--fg) 78%, transparent);
+  }
+
+  .site .legal-prose > :first-child {
+    margin-top: 0;
+  }
+
+  .site .legal-prose :is(h2, h3, h4) {
+    color: var(--fg);
+    font-weight: 400;
+    text-wrap: balance;
+  }
+
+  .site .legal-prose h2 {
+    margin: 3rem 0 1rem;
+    font-size: 1.25rem;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+  }
+
+  .site .legal-prose h3 {
+    margin: 2rem 0 0.75rem;
+    font-size: 1.0625rem;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+  }
+
+  .site .legal-prose h4 {
+    margin: 1.5rem 0 0.5rem;
+    font-size: 1rem;
+  }
+
+  .site .legal-prose :is(p, ul, ol, blockquote, table, pre) {
+    margin-top: 1rem;
+  }
+
+  .site .legal-prose :is(ul, ol) {
+    padding-left: 1.25rem;
+  }
+
+  .site .legal-prose ul {
+    list-style: disc;
+  }
+
+  .site .legal-prose ol {
+    list-style: decimal;
+  }
+
+  .site .legal-prose li {
+    margin-top: 0.5rem;
+    padding-left: 0.25rem;
+  }
+
+  .site .legal-prose li :is(ul, ol) {
+    margin-top: 0.25rem;
+  }
+
+  .site .legal-prose :is(strong, b) {
+    color: var(--fg);
+    font-weight: 400;
+  }
+
+  .site .legal-prose a {
+    color: var(--fg);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--fg) 25%, transparent);
+    text-underline-offset: 3px;
+    transition: text-decoration-color 160ms ease;
+  }
+
+  .site .legal-prose a:hover {
+    text-decoration-color: color-mix(in srgb, var(--fg) 60%, transparent);
+  }
+
+  .site .legal-prose blockquote {
+    padding-left: 1rem;
+    border-left: 2px solid var(--line-strong);
+  }
+
+  .site .legal-prose hr {
+    margin: 2.5rem 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .site .legal-prose code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    padding: 0.1em 0.35em;
+    background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+
+  .site .legal-prose table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+  }
+
+  .site .legal-prose :is(th, td) {
+    padding: 0.625rem 1rem 0.625rem 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .site .legal-prose th {
+    color: var(--fg);
+    font-weight: 400;
+  }
+
+  /* ---------------------------------------------------------------------------
+     Reveal on scroll
+
+     Content rises a short way into place the first time it is seen. Hidden
+     only when scripts run, so the page reads fine without them, and never
+     under reduced motion. --reveal-delay staggers siblings.
+
+     Inside a revealed block, .seq children arrive in order; --seq is each
+     one's delay.
+     --------------------------------------------------------------------------- */
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    .site [data-reveal] {
+      transition:
+        opacity 700ms var(--ease-settle),
+        transform 700ms var(--ease-settle);
+      transition-delay: var(--reveal-delay, 0ms);
+    }
+
+    .site [data-reveal="hidden"] {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+
+    .site [data-reveal="hidden"] .seq {
+      opacity: 0;
+    }
+
+    .site [data-reveal="shown"] .seq {
+      animation: seq-in 500ms var(--ease-settle) var(--seq, 0ms) both;
+    }
+  }
+
+  @keyframes seq-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* ---------------------------------------------------------------------------
+     Mobile menu
+
+     Slides down under the header. Without motion it simply appears.
+     --------------------------------------------------------------------------- */
+  .site .site-menu {
+    transition:
+      opacity 220ms var(--ease-settle),
+      transform 220ms var(--ease-settle);
+  }
+
+  .site .site-menu[data-state="closed"] {
+    opacity: 0;
+    transform: translateY(-8px);
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .site .site-menu {
+      transition: none;
+    }
+
+    .site .site-menu[data-state="closed"] {
+      transform: none;
+    }
+  }
+
+  /* ---------------------------------------------------------------------------
+     Cookie notice: rises and fades in, and leaves the same way.
+     --------------------------------------------------------------------------- */
   .site .cookie-notice {
-    transition: opacity 200ms ease;
+    transition:
+      opacity 320ms var(--ease-settle),
+      transform 320ms var(--ease-settle);
   }
 
   .site .cookie-notice[data-state="hidden"] {
-    transform: none;
-    filter: none;
+    opacity: 0;
+    transform: translateY(12px);
+    pointer-events: none;
   }
-}
 
-/* ---------------------------------------------------------------------------
-   Odds and ends
-   --------------------------------------------------------------------------- */
+  @media (prefers-reduced-motion: reduce) {
+    .site .cookie-notice {
+      transition: opacity 200ms ease;
+    }
 
-/* A fade at the bottom of clipped content, so it trails off rather than
-   stopping at an edge. */
-.site .fade-out-bottom {
-  -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent);
-  mask-image: linear-gradient(to bottom, #000 82%, transparent);
-}
-
-.site .fade-out-right {
-  -webkit-mask-image: linear-gradient(to right, #000 75%, transparent);
-  mask-image: linear-gradient(to right, #000 75%, transparent);
-}
-
-/* A still, multi-coloured hairline, drawn as a masked ring so it follows the
-   element's radius. Marks the chosen preset on the consent sheet picture.
-   Width via --spectrum-width. */
-.site .spectrum-border {
-  position: relative;
-}
-
-.site .spectrum-border::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: inherit;
-  padding: var(--spectrum-width, 1px);
-  pointer-events: none;
-  background: conic-gradient(
-    from 200deg,
-    hsl(217 91% 60%),
-    hsl(268 85% 66%),
-    hsl(328 85% 64%),
-    hsl(38 92% 58%),
-    hsl(174 78% 48%),
-    hsl(217 91% 60%)
-  );
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  opacity: 0.55;
-}
-
-@media (prefers-color-scheme: dark) {
-  .site .spectrum-border::before {
-    opacity: 0.7;
+    .site .cookie-notice[data-state="hidden"] {
+      transform: none;
+    }
   }
-}
 } /* @layer components */

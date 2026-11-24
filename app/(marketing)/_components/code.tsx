@@ -2,9 +2,8 @@ import type { ReactNode } from "react";
 
 /**
  * A small highlighter for the page's code samples: TypeScript, and shell
- * commands behind a "$ " prompt. The one place this monochrome page uses
- * colour freely, so each colour names a kind of token, the way an editor
- * does, with lighter shades on a dark background.
+ * commands behind a "$ " prompt. Each token carries its kind in
+ * data-token, so tests read the kind rather than a colour.
  *
  * Each line is tokenised on its own, which is enough for short samples and
  * keeps a "//" inside a URL from turning the rest of a line into a comment.
@@ -22,17 +21,20 @@ type TokenKind =
   | "flag"
   | "operator";
 
+// Graphite in steps, with the brand's orange 700 for strings and numbers: the
+// colours an editor needs to tell tokens apart, and nothing outside the
+// brand's tokens. The website is light only, so there are no dark variants.
 const TOKEN_CLASSES: Record<TokenKind, string> = {
   comment: "text-fg/40 italic",
-  string: "text-emerald-700 dark:text-emerald-400",
-  keyword: "text-violet-600 dark:text-violet-400",
-  number: "text-amber-600 dark:text-amber-400",
-  type: "text-sky-600 dark:text-sky-400",
-  property: "text-rose-600 dark:text-rose-300",
-  function: "text-blue-600 dark:text-blue-400",
-  command: "text-blue-600 dark:text-blue-400",
-  flag: "text-amber-600 dark:text-amber-400",
-  operator: "text-violet-600 dark:text-violet-400",
+  string: "text-link",
+  keyword: "text-fg/50",
+  number: "text-link",
+  type: "text-fg",
+  property: "text-fg/70",
+  function: "text-fg",
+  command: "text-fg",
+  flag: "text-fg/55",
+  operator: "text-fg/50",
 };
 
 /**
@@ -100,6 +102,7 @@ function tokenise(text: string, grammar: Grammar, lineKey: number): ReactNode[] 
       <span
         key={`${lineKey}-${match.index}`}
         className={kind ? TOKEN_CLASSES[kind] : undefined}
+        data-token={kind}
       >
         {match[0]}
       </span>,

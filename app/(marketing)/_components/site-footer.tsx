@@ -1,64 +1,41 @@
 import Link from "next/link";
 import { getLogo } from "@/lib/brand";
-import {
-  COMMUNITY_URL,
-  DOCS_PATH,
-  FEEDBACK_URL,
-  GITHUB_URL,
-} from "@/lib/constants";
-import { Container } from "./container";
+import { newTabProps, SITE_FOOTER_LINKS } from "./site-links";
 
-const COLUMNS = [
-  {
-    heading: "Support",
-    links: [
-      { label: "Docs", href: DOCS_PATH },
-      { label: "Community", href: COMMUNITY_URL },
-      { label: "GitHub", href: GITHUB_URL },
-      { label: "Send feedback", href: FEEDBACK_URL },
-    ],
-  },
-  {
-    heading: "Legal",
-    links: [
-      { label: "Terms", href: "/legal/terms" },
-      { label: "Privacy", href: "/legal/privacy" },
-    ],
-  },
-];
-
+/**
+ * The foot of the frame, across the sidebar and the main column alike, in
+ * three parts: the mark and tagline on the left, the links centred on the
+ * frame, and the copyright on the right. The two outer columns share the
+ * remaining width equally, so the links sit on the frame's centre whatever
+ * the outer parts' widths. On a wide screen the mark lines up with the
+ * sidebar's items, and the right side mirrors its padding. On a phone the
+ * parts stack.
+ */
 export function SiteFooter() {
   return (
-    <footer className="border-t border-line">
-      <Container className="grid gap-12 py-16 sm:grid-cols-[2fr_1fr_1fr]">
+    <footer className="site-tick-end site-tick-end-right border-t border-line lg:border-x">
+      <div className="flex flex-col gap-8 px-4 py-12 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-end sm:px-8 lg:px-5">
         <div>
-          {getLogo("md")}
-          <p className="mt-3 max-w-[16rem] text-[14px] leading-relaxed text-fg/55">
-            Sell to agents, everywhere.
-          </p>
+          {getLogo("sm", { scheme: "light", form: "mark" })}
+          <p className="mt-4 text-[13px] text-muted">Sell to agents.</p>
         </div>
-        {COLUMNS.map((column) => (
-          <div key={column.heading}>
-            <p className="text-[13px] font-medium text-fg">{column.heading}</p>
-            <ul className="mt-4 space-y-3 text-[14px]">
-              {column.links.map((link) => (
-                <li key={link.label}>
-                  <Link
-                    href={link.href}
-                    className="text-fg/55 transition-colors hover:text-fg"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </Container>
-      <Container className="flex flex-col gap-2 border-t border-line py-6 text-[13px] text-fg/45 sm:flex-row sm:items-center sm:justify-between">
-        <p>© {new Date().getFullYear()} Varis</p>
-        <p>Built for agents, and the people who run them.</p>
-      </Container>
+        <ul className="flex flex-wrap gap-x-6 gap-y-2 text-[14px] sm:justify-center">
+          {SITE_FOOTER_LINKS.map((link) => (
+            <li key={link.href}>
+              <Link
+                href={link.href}
+                {...newTabProps(link)}
+                className="text-fg/60 transition-colors hover:text-fg"
+              >
+                {link.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="text-[13px] text-muted sm:justify-self-end">
+          © {new Date().getFullYear()} Varis
+        </p>
+      </div>
     </footer>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff } from "lucide-react";
+import { ChevronDown, Eye, EyeOff } from "lucide-react";
 import { useId, useState } from "react";
 import type {
   InputHTMLAttributes,
@@ -282,111 +282,36 @@ export function SelectField({
       {label && (
         <FieldLabel id={fieldId} label={label} required={props.required} />
       )}
-      <select
-        id={fieldId}
-        ref={ref}
-        aria-invalid={!!error}
-        className={`${FIELD_STYLES} appearance-none ${
-          error ? ERROR_FIELD_STYLES : ""
-        } ${className ?? ""}`}
-        {...props}
-      >
-        {placeholder && (
-          <option value="" disabled>
-            {placeholder}
-          </option>
-        )}
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      {/* appearance-none drops the browser's own arrow, so the field draws
+          one: a chevron at the right, which clicks pass through. */}
+      <div className="relative">
+        <select
+          id={fieldId}
+          ref={ref}
+          aria-invalid={!!error}
+          className={`${FIELD_STYLES} cursor-pointer appearance-none pr-9 ${
+            error ? ERROR_FIELD_STYLES : ""
+          } ${className ?? ""}`}
+          {...props}
+        >
+          {placeholder && (
+            <option value="" disabled>
+              {placeholder}
+            </option>
+          )}
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          aria-hidden
+          size={16}
+          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-fg/50"
+        />
+      </div>
       <FieldMessage error={error} helperText={helperText} />
     </div>
   );
-}
-
-// --- Validation ---
-
-type ValidationRule = (value: string) => string | null;
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-/**
- * Chainable, reusable validation rules for a single field's string value.
- *
- * @example
- * const emailValidator = new Validator().required().email();
- * const error = emailValidator.validate(email); // string | null
- */
-export class Validator {
-  private rules: ValidationRule[] = [];
-
-  required(message = "This field is required"): this {
-    this.rules.push((value) => (value.trim().length === 0 ? message : null));
-    return this;
-  }
-
-  email(message = "Enter a valid email address"): this {
-    this.rules.push((value) =>
-      value.length === 0 || EMAIL_PATTERN.test(value) ? null : message
-    );
-    return this;
-  }
-
-  minLength(min: number, message?: string): this {
-    this.rules.push((value) =>
-      value.length > 0 && value.length < min
-        ? message ?? `Must be at least ${min} characters`
-        : null
-    );
-    return this;
-  }
-
-  maxLength(max: number, message?: string): this {
-    this.rules.push((value) =>
-      value.length > max ? message ?? `Must be at most ${max} characters` : null
-    );
-    return this;
-  }
-
-  pattern(regex: RegExp, message = "Invalid format"): this {
-    this.rules.push((value) =>
-      value.length === 0 || regex.test(value) ? null : message
-    );
-    return this;
-  }
-
-  url(message = "Enter a valid URL"): this {
-    this.rules.push((value) => {
-      if (value.length === 0) return null;
-      try {
-        new URL(value);
-        return null;
-      } catch {
-        return message;
-      }
-    });
-    return this;
-  }
-
-  matches(getOtherValue: () => string, message = "Values do not match"): this {
-    this.rules.push((value) => (value !== getOtherValue() ? message : null));
-    return this;
-  }
-
-  custom(rule: ValidationRule): this {
-    this.rules.push(rule);
-    return this;
-  }
-
-  /** Runs all rules in order, returning the first error message or null. */
-  validate(value: string): string | null {
-    for (const rule of this.rules) {
-      const error = rule(value);
-      if (error) return error;
-    }
-    return null;
-  }
 }

@@ -126,9 +126,6 @@ $$;
 --   topups_by_others       Settled top-ups on owners that aren't admin
 --                          owners, and their credits. The first one makes the
 --                          open decision on booking unspent credits blocking.
---
--- No waitlist figures: sign-up is open, so the waitlist no longer measures
--- demand.
 create or replace function public.admin_overview (arg_user_id uuid)
 returns table (
   users_total bigint,

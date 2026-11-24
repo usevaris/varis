@@ -26,6 +26,9 @@
 //   fundCheckout   ip:<hmac of IP>    app/fund/[token]/actions.ts
 //   oauthAuthorise ip:<hmac of IP>    app/api/v1/oauth/_lib/authorise.ts
 //   grantCoupon    user ID            lib/payments/grant-coupons.ts
+//   skillIntake    ip:<hmac of IP>    app/api/skill-intakes/_lib/submit.ts
+//   skillIntakeAcknowledgement
+//                  "all"              app/api/skill-intakes/_lib/submit.ts
 //
 // Each subject has its own count. One busy agent or one noisy IP never uses
 // up anyone else's limit.
@@ -33,8 +36,7 @@
 // Not here, because the browser talks to Supabase Auth directly and this
 // server never sees those requests: sign-up and sign-in. Supabase Auth limits
 // them per IP (auth.rate_limit in supabase/config.toml, and Authentication,
-// Rate Limits in the production dashboard). The waitlist keeps its own limit
-// inside public.join_waitlist.
+// Rate Limits in the production dashboard).
 
 import "server-only";
 import { createHmac } from "node:crypto";
@@ -60,6 +62,11 @@ import { apiError } from "@/lib/api/response";
  * - grantCoupon: per user. Codes are 8 characters of base32, so guessing
  *   is already hopeless; this keeps it that way. Someone with a real code
  *   needs one try, two with a typo.
+ * - skillIntake: per IP. A creator fills in the intake form once, maybe
+ *   twice to fix a typo. Counts repeat submissions too.
+ * - skillIntakeAcknowledgement: one bucket for everyone. Caps the emails the
+ *   intake form can make Varis send, so a flood of fake addresses can't burn
+ *   the sending domain's reputation. Over it, the intake is still recorded.
  */
 export const RATE_LIMITS = {
   invoke: { limit: 120, windowSeconds: 60 },
@@ -71,6 +78,8 @@ export const RATE_LIMITS = {
   fundCheckout: { limit: 10, windowSeconds: 600 },
   oauthAuthorise: { limit: 30, windowSeconds: 60 },
   grantCoupon: { limit: 10, windowSeconds: 3600 },
+  skillIntake: { limit: 5, windowSeconds: 600 },
+  skillIntakeAcknowledgement: { limit: 100, windowSeconds: 3600 },
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;
