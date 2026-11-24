@@ -10,7 +10,9 @@ export type SiteLink = {
 /** The sidebar's main links on the website's pages, in order. */
 export const SITE_NAV_LINKS: SiteLink[] = [
   { label: "Home", href: "/" },
-  { label: "Agent services", href: "/agent-services" },
+  // Hidden until the agent services copy is researched. The page still
+  // builds at /agent-services; restore this line to list it again.
+  // { label: "Services", href: "/agent-services" },
   { label: "Research", href: "/research" },
   { label: "Docs", href: DOCS_PATH, external: true },
   { label: "GitHub", href: GITHUB_URL, external: true },

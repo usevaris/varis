@@ -117,9 +117,11 @@ function Hero() {
       </SectionText>
       <ButtonRow>
         <PrimaryButton href="#intake">Join as a creator</PrimaryButton>
+        {/* Hidden with the sidebar's Services link until the agent services
+            copy is researched:
         <SecondaryButton href="/agent-services">
           Sell agent services
-        </SecondaryButton>
+        </SecondaryButton> */}
       </ButtonRow>
       <div className="mt-14 max-w-[40rem] lg:mt-16">
         <SkillListing />
