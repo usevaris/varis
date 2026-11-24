@@ -20,7 +20,7 @@ export const RESEARCH_PAPERS: ResearchPaper[] = [
     title: "The agent skills supply chain: demand, supply and the update gap",
     author: "Augustine Ojeh",
     summary:
-      "We traced the git history of 703,225 skill files and matched it against 226 days of install data. Demand is growing fast, supply is aimed at the wrong sectors, and the skills agents install most are the ones whose copies fall furthest behind.",
+      "We traced the git history of 703,225 skill files and matched it against 226 days of install data. Demand is growing fast but supply is aimed at the wrong sectors.",
     published: "2026.11.23",
     draft: false,
   },
