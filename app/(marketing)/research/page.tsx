@@ -26,22 +26,24 @@ export default function Research() {
         <SectionText level={1} heading="Research">
           <p>{DESCRIPTION}</p>
         </SectionText>
-        <ul className="mt-12 max-w-[42rem] border-t border-line">
+        {/* Date on the left in mono, title and summary on the right. On a
+            phone the date sits above the title. */}
+        <ul className="mt-12 border-t border-line">
           {RESEARCH_PAPERS.map((paper) => (
             <li key={paper.slug} className="border-b border-line">
               <Link
                 href={researchPaperPath(paper)}
-                className="group block py-6"
+                className="group grid gap-2 py-8 sm:grid-cols-[8rem_1fr] sm:gap-6"
               >
-                <h2 className="site-title group-hover:text-link">
-                  {paper.title}
-                </h2>
-                <p className="mt-2 text-[14px] leading-relaxed text-fg/70">
-                  {paper.summary}
-                </p>
-                <p className="mt-3 text-[13px] text-muted">
+                <p className="font-mono text-[13px] text-muted tabular-nums sm:pt-1.5">
                   {paper.draft ? "Coming soon" : paper.published}
                 </p>
+                <div>
+                  <h2 className="text-[1.25rem] leading-snug font-normal tracking-[-0.01em] group-hover:text-link">
+                    {paper.title}
+                  </h2>
+                  <p className="site-body mt-2">{paper.summary}</p>
+                </div>
               </Link>
             </li>
           ))}
