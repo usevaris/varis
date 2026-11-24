@@ -37,14 +37,23 @@ export function Cite({ prefix, n }: { prefix: string; n: number }) {
   );
 }
 
-/** A section's sources, numbered from 1, for Section's `sources` margin. */
+/**
+ * A section's sources, for Section's `sources` margin. Numbered from 1, or
+ * by `numbers` when the page numbers its references once for every section,
+ * as a paper does.
+ */
 export function SourceList(
-  { prefix, sources }: { prefix: string; sources: Source[] },
+  { prefix, sources, numbers }: {
+    prefix: string;
+    sources: Source[];
+    /** Each source's number, in order, when they don't run from 1. */
+    numbers?: number[];
+  },
 ) {
   return (
     <ol className="space-y-3">
       {sources.map((source, i) => {
-        const n = i + 1;
+        const n = numbers?.[i] ?? i + 1;
         return (
           <li key={n} id={sourceId(prefix, n)} className="site-source">
             <a
