@@ -7,10 +7,13 @@ import {
   researchPaperPath,
 } from "@/lib/research/papers";
 import { ButtonRow, SecondaryButton } from "../../_components/buttons";
-import { Section, SectionText } from "../../_components/section";
+import { Section } from "../../_components/section";
+import { PaperHeader } from "../_components/paper-header";
+import { PAPER_BODIES } from "../_papers";
 
 // One page per paper in lib/research/papers.ts, built at build time. Any
-// other slug is a 404.
+// other slug is a 404. A written paper's body comes from _papers; the
+// rest show the stub.
 export const dynamicParams = false;
 
 export function generateStaticParams() {
@@ -41,23 +44,15 @@ export default async function ResearchPaperPage(
 ) {
   const paper = findResearchPaper((await params).slug);
   if (!paper) notFound();
+  const Body = PAPER_BODIES[paper.slug];
+  if (Body) return <Body paper={paper} />;
   return (
     <main>
       <Section index="01" first>
-        <SectionText level={1} heading={paper.title}>
-          <div className="flex items-center gap-10 pb-5 border-b border-line text-xs uppercase tracking-wide justify-between">
-            <p className="font-mono">By {paper.author}</p>
-            <p className="font-mono tabular-nums">
-              {/* Spans: a p can't hold another p. */}
-              {paper.draft ? <span>In draft</span> : (
-                paper.published && (
-                  <span className="text-muted">{paper.published}</span>
-                )
-              )}
-            </p>
-          </div>
+        <PaperHeader paper={paper} />
+        <div className="site-body mt-8 max-w-[42rem]">
           <p>{paper.summary}</p>
-        </SectionText>
+        </div>
         <ButtonRow>
           <SecondaryButton href="/research">All research</SecondaryButton>
         </ButtonRow>

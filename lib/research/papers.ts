@@ -17,10 +17,10 @@ export type ResearchPaper = {
 export const RESEARCH_PAPERS: ResearchPaper[] = [
   {
     slug: "agent-skills-supply-chain",
-    title: "The Agent Skills Supply Chain",
+    title: "The agent skills supply chain: demand, supply and the update gap",
     author: "Augustine Ojeh",
     summary:
-      "How daily skill installs grew from February to November 2026, by the sector of the agents installing them, against the share of skills published for each sector.",
+      "We traced the git history of 703,225 skill files and matched it against 226 days of install data. Demand is growing fast, supply is aimed at the wrong sectors, and the skills agents install most are the ones whose copies fall furthest behind.",
     published: "2026.11.23",
     draft: false,
   },
