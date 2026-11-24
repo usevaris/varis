@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { BleedCard } from "../bleed-card";
+import { useFirstReveal } from "../use-first-reveal";
 
 // ---------------------------------------------------------------------------
 // Data. Update the rows here; the layout reads everything from this array.
@@ -513,28 +514,4 @@ function useLongestLabelWidth(ref: RefObject<HTMLElement | null>) {
     };
   }, [ref]);
   return width;
-}
-
-/**
- * Whether the chart has been seen: false until a third of it is in view,
- * then true for good. site.css runs the entrance off it (.site-chart), and
- * skips it under reduced motion.
- */
-function useFirstReveal(ref: RefObject<HTMLElement | null>): boolean {
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        setSeen(true);
-        observer.disconnect();
-      },
-      { threshold: 0.3 },
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref]);
-  return seen;
 }
