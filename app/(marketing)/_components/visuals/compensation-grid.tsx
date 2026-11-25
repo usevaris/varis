@@ -362,6 +362,13 @@ function useGlyphGrid(canvasRef: RefObject<HTMLCanvasElement | null>) {
       canvas!.width = Math.round(width * dpr);
       canvas!.height = Math.round(height * dpr);
       square = width / ACROSS;
+      // Unlaid out, such as while a navigation swaps the page, the card can
+      // measure zero. Then `extra` below is Infinity and the loops never end,
+      // filling memory until the tab crashes. Draw nothing until it has a size.
+      if (!(square > 0) || !(height > 0)) {
+        count = 0;
+        return;
+      }
 
       // Past the card's edges, far enough that the pull never shows the
       // grid's end: the pull moves a mark at most about 27% of MASS.
