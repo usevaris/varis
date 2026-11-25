@@ -228,10 +228,11 @@ function useField(
         picture[i] = 1 - luminance;
       }
     }
-    image?.addEventListener("load", () => {
+    function onImageLoad() {
       samplePicture();
       redraw.current();
-    });
+    }
+    image?.addEventListener("load", onImageLoad);
 
     function resize() {
       const box = surface!.getBoundingClientRect();
@@ -480,6 +481,7 @@ function useField(
 
     return () => {
       stop();
+      image?.removeEventListener("load", onImageLoad);
       surface.removeEventListener("pointermove", move);
       surface.removeEventListener("pointerdown", move);
       surface.removeEventListener("pointerleave", leave);
