@@ -210,6 +210,13 @@ export function errorReportingOptions() {
     // would add sentry-trace and baggage headers to outgoing requests,
     // including the gateway's calls to providers. An empty list sends none.
     tracePropagationTargets: [],
+    // Browser notices, not failures: the browser delivers the remaining
+    // resize notifications on the next frame. Older Chrome words it the
+    // first way.
+    ignoreErrors: [
+      "ResizeObserver loop limit exceeded",
+      "ResizeObserver loop completed with undelivered notifications",
+    ],
     beforeBreadcrumb: dropSensitiveBreadcrumb,
     // No beforeSendTransaction: v11 sends no transaction events.
     beforeSend: scrubEvent,
