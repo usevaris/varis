@@ -6,7 +6,7 @@
 // see the Supabase session, which lives on usevaris.com, so it only
 // validates: it checks the request, signs what it checked
 // (lib/oauth/request.ts), and redirects to the consent screen at
-// usevaris.com/authorisation/agent?request=<signed>. Nothing is stored.
+// usevaris.com/a/authorisation/agent?request=<signed>. Nothing is stored.
 //
 // Order matters. Until client_id and redirect_uri are both validated, an
 // error is a page here, never a redirect: redirecting to an unchecked URI
@@ -108,7 +108,7 @@ export async function GET(request: Request) {
 
   logOAuthRequest({ path: PATH, status: 302 });
   return redirect(
-    `${VARIS_APP_URL}/authorisation/agent?request=${encodeURIComponent(signed)}`,
+    `${VARIS_APP_URL}/a/authorisation/agent?request=${encodeURIComponent(signed)}`,
   );
 }
 

@@ -7,7 +7,7 @@ import { reportError } from "@/lib/error-reporting";
 
 /**
  * The signed-in user's ID when they are a platform admin. Anyone else goes
- * quietly to /dashboard: no message, no error page.
+ * quietly to /a/dashboard: no message, no error page.
  *
  * This decides the redirect only. What protects the data is the database:
  * every admin_ function checks arg_user_id against private.platform_admins
@@ -38,7 +38,7 @@ export const requirePlatformAdmin = cache(
     }
 
     // redirect() works by throwing, so it stays outside any try/catch.
-    if (!user || !isAdmin) redirect("/dashboard");
+    if (!user || !isAdmin) redirect("/a/dashboard");
 
     return { userId: user.id };
   },

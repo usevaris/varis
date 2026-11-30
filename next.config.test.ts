@@ -91,15 +91,15 @@ describe("the session proxy", () => {
   });
 
   it("still runs on dashboard pages, including ones that start with v1", () => {
-    expect(runsOn("/dashboard")).toBe(true);
-    expect(runsOn("/authorisation/device")).toBe(true);
+    expect(runsOn("/a/dashboard")).toBe(true);
+    expect(runsOn("/a/authorisation/device")).toBe(true);
     expect(runsOn("/v1-notes")).toBe(true);
     expect(runsOn("/docsearch")).toBe(true);
   });
 });
 
 describe("the authorisation pages", () => {
-  it.each(["/authorisation/agent", "/authorisation/device"])(
+  it.each(["/a/authorisation/agent", "/a/authorisation/device"])(
     "can't be framed: %s",
     async (path) => {
       const response = await route(`https://usevaris.com${path}?request=x`);

@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
       // copy could trick a signed-in user into clicking Approve
       // (clickjacking), so no site may frame them.
       {
-        source: "/authorisation/:path*",
+        source: "/a/authorisation/:path*",
         headers: [
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
           { key: "X-Frame-Options", value: "DENY" },

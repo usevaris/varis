@@ -1,4 +1,4 @@
--- Grant coupons: minting and listing on /admin/f, redeeming from the top-up
+-- Grant coupons: minting and listing on /a/admin/f, redeeming from the top-up
 -- modal. The table and why it exists: private/tables/006_grant_coupons.sql.
 --
 -- service_role only. Each function takes the acting user explicitly, because

@@ -30,8 +30,8 @@ export class TopUpError extends Error {
 
 /** Where Checkout returns the member, with the outcome for a toast. */
 const RETURN_URLS = {
-  successUrl: `${VARIS_APP_URL}/dashboard?topup=success`,
-  cancelUrl: `${VARIS_APP_URL}/dashboard?topup=cancelled`,
+  successUrl: `${VARIS_APP_URL}/a/dashboard?topup=success`,
+  cancelUrl: `${VARIS_APP_URL}/a/dashboard?topup=cancelled`,
 };
 
 export async function listOwnerSavedCards(actor: Actor): Promise<SavedCard[]> {

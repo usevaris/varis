@@ -1,6 +1,6 @@
 -- grant_coupons: credit handed out by hand, as an 8-character code.
 --
--- A platform admin mints a coupon on /admin/f for a dollar amount and an
+-- A platform admin mints a coupon on /a/admin/f for a dollar amount and an
 -- expiry, and shares the code. Whoever redeems it first, before it expires,
 -- from the top-up modal, gets the credits
 -- as a settled grant row on their owner. Anyone after that gets nothing: the

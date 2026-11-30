@@ -58,12 +58,12 @@ export function Sidebar() {
 const items = [
   {
     title: "Dashboard",
-    href: "/dashboard",
+    href: "/a/dashboard",
     icon: <LayoutDashboardIcon size={16} />,
   },
   {
     title: "Services",
-    href: "/services",
+    href: "/a/services",
     icon: <Box size={16} />,
   },
   // {
@@ -73,17 +73,17 @@ const items = [
   // },
   {
     title: "Transactions",
-    href: "/transactions",
+    href: "/a/transactions",
     icon: <CreditCardReaderIcon size={16} />,
   },
   {
     title: "Agents",
-    href: "/agents",
+    href: "/a/agents",
     icon: <BotIcon size={16} />,
   },
   {
     title: "Developers",
-    href: "/developer",
+    href: "/a/developer",
     icon: <Terminal size={16} />,
   },
 ];

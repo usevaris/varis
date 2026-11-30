@@ -71,7 +71,7 @@ describe("GET /v1/oauth/authorize", () => {
 
     expect(response.status).toBe(302);
     const to = location(response);
-    expect(to.pathname).toBe("/authorisation/agent");
+    expect(to.pathname).toBe("/a/authorisation/agent");
 
     const read = readOAuthRequest(to.searchParams.get("request")!);
     expect(read).toEqual({

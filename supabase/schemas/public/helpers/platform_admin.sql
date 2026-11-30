@@ -1,4 +1,4 @@
--- The admin portal's reads: platform-wide figures for /admin.
+-- The admin portal's reads: platform-wide figures for /a/admin.
 --
 -- THE DATABASE IS THE GATE. Every admin_ function takes the acting user
 -- explicitly and checks it against private.platform_admins before reading

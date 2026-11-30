@@ -8,7 +8,7 @@
 // checked: /sign-in?next=https://evil.example would hand a fresh session to a
 // phishing page. Only same-site paths pass.
 
-export const DEFAULT_SIGNED_IN_PATH = "/dashboard";
+export const DEFAULT_SIGNED_IN_PATH = "/a/dashboard";
 
 /** Any origin works here; it only has to be one no real path can escape to. */
 const PROBE_ORIGIN = "https://varis.invalid";

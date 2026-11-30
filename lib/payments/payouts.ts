@@ -34,8 +34,8 @@ export class PayoutsError extends Error {
  * one works once and expires within minutes.
  */
 const ONBOARDING_URLS = {
-  refreshUrl: `${VARIS_APP_URL}/dashboard/payouts/refresh`,
-  returnUrl: `${VARIS_APP_URL}/dashboard?panel=earnings`,
+  refreshUrl: `${VARIS_APP_URL}/a/dashboard/payouts/refresh`,
+  returnUrl: `${VARIS_APP_URL}/a/dashboard?panel=earnings`,
 };
 
 /**

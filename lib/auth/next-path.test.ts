@@ -3,11 +3,11 @@ import { safeNextPath } from "@/lib/auth/next-path";
 
 describe("safeNextPath", () => {
   it("keeps a same-site path with its query", () => {
-    expect(safeNextPath("/authorisation/device?code=WDJB-MJHT")).toBe(
-      "/authorisation/device?code=WDJB-MJHT",
+    expect(safeNextPath("/a/authorisation/device?code=WDJB-MJHT")).toBe(
+      "/a/authorisation/device?code=WDJB-MJHT",
     );
-    expect(safeNextPath("/services/var_srvc_abc#requests")).toBe(
-      "/services/var_srvc_abc#requests",
+    expect(safeNextPath("/a/services/var_srvc_abc#requests")).toBe(
+      "/a/services/var_srvc_abc#requests",
     );
   });
 

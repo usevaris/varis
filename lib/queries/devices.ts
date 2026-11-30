@@ -3,7 +3,7 @@ import {
   type Device,
   listDevicesAction,
   revokeDeviceAction,
-} from "@/app/(protected)/settings/actions";
+} from "@/app/a/(sidebar)/settings/actions";
 
 export type { Device };
 

@@ -15,7 +15,7 @@ import {
   type InvocationDetail,
   invocationDetailQuery,
 } from "@/lib/queries/invocations";
-import { toTitleCase } from "@/app/(protected)/services/_components/create-service-modal";
+import { toTitleCase } from "@/app/a/(sidebar)/services/_components/create-service-modal";
 import { creditToUsd } from "@/lib/money";
 
 // Invocation details in a SidePanel, opened from either Requests table. Every

@@ -12,10 +12,10 @@ describe("githubCallbackUrl", () => {
     expect(
       githubCallbackUrl(
         "https://usevaris.com",
-        "/authorisation/device?code=WDJB-MJHT",
+        "/a/authorisation/device?code=WDJB-MJHT",
       ),
     ).toBe(
-      "https://usevaris.com/auth/callback?next=%2Fauthorisation%2Fdevice%3Fcode%3DWDJB-MJHT",
+      "https://usevaris.com/auth/callback?next=%2Fa%2Fauthorisation%2Fdevice%3Fcode%3DWDJB-MJHT",
     );
   });
 

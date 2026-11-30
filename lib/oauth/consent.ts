@@ -5,7 +5,7 @@ import { centsToCredits, centsToDollarInput, CREDITS_PER_CENT, parseDollarsToCen
 import { authorisationResponseUrl } from "@/lib/oauth/redirect";
 import { type OAuthRequest, readOAuthRequest } from "@/lib/oauth/request";
 
-// The agent consent screen's logic, at usevaris.com/authorisation/agent.
+// The agent consent screen's logic, at usevaris.com/a/authorisation/agent.
 //
 // The page receives the signed request from /v1/oauth/authorize, shows who is
 // asking, collects spend limits, and on Approve creates or reuses the agent

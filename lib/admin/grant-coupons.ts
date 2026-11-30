@@ -3,7 +3,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { GRANT_COUPON_MAX_CENTS } from "@/lib/constants";
 import { centsToCredits, formatCredits, parseDollarsToCents } from "@/lib/money";
 
-// Minting and listing grant coupons on /admin/f. One function per admin_
+// Minting and listing grant coupons on /a/admin/f. One function per admin_
 // function in supabase/schemas/public/helpers/grant_coupons.sql. Each takes
 // the verified user's ID first, which the database checks against
 // private.platform_admins. Redeeming lives in lib/payments/grant-coupons.ts.

@@ -25,10 +25,10 @@ export const VARIS_APP_URL = IS_LOCAL_DEV
 
 /**
  * Where the CLI sends the developer to approve a sign-in (RFC 8628). Under
- * /authorisation so the agent consent screen can sit beside it at
- * /authorisation/agent.
+ * /a/authorisation so the agent consent screen can sit beside it at
+ * /a/authorisation/agent.
  */
-export const DEVICE_VERIFICATION_URL = `${VARIS_APP_URL}/authorisation/device`;
+export const DEVICE_VERIFICATION_URL = `${VARIS_APP_URL}/a/authorisation/device`;
 
 /**
  * The API's /v1 routes. On the API host the /v1 rewrite in next.config.ts

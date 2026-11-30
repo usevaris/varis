@@ -8,7 +8,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 // api.usevaris.com, which can't see the Supabase session; the consent screen
 // lives on usevaris.com, where the session cookies are. So the endpoint
 // validates the request, signs what it validated, and redirects to
-// /authorisation/agent?request=<signed>. Nothing is stored until the user
+// /a/authorisation/agent?request=<signed>. Nothing is stored until the user
 // clicks Approve.
 //
 // The HMAC makes the fields tamper-proof: a user can't swap the redirect URI

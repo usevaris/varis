@@ -1,4 +1,4 @@
--- platform_admins: users who may see platform-wide figures on /admin.
+-- platform_admins: users who may see platform-wide figures on /a/admin.
 --
 -- One question, one table: may this user read sign-ups, invocations, proof
 -- points, and the platform position across every owner? It is not owner

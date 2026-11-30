@@ -2,7 +2,7 @@
 --
 -- The OAuth 2.0 device authorisation grant (RFC 8628). The CLI asks for a
 -- device code and a user code, prints the user code, and polls with the device
--- code. The developer signs in to the dashboard at usevaris.com/authorisation/device, enters the
+-- code. The developer signs in to the dashboard at usevaris.com/a/authorisation/device, enters the
 -- user code, and approves or denies. Once approved, the next poll exchanges the
 -- device code for a device token, exactly once.
 --
@@ -36,7 +36,7 @@ create table public.device_authorisations (
     constraint device_authorisations_user_code_format
       check (user_code ~ '^[BCDFGHJKLMNPQRSTVWXZ]{8}$'),
 
-  -- 'pending'   waiting for the developer at usevaris.com/authorisation/device
+  -- 'pending'   waiting for the developer at usevaris.com/a/authorisation/device
   -- 'approved'  approved, token not yet collected by the CLI
   -- 'denied'    the developer said no
   -- 'consumed'  the CLI exchanged the device code for a token

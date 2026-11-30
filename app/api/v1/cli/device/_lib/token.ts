@@ -3,7 +3,7 @@
 // POST /v1/cli/device/token
 //
 // The CLI polls this with its device code every `interval` seconds until the
-// developer approves or denies at /authorisation/device. Unauthenticated: the
+// developer approves or denies at /a/authorisation/device. Unauthenticated: the
 // device code is the credential.
 //
 // Answers in OAuth's own shape (RFC 6749 section 5, RFC 8628 section 3.5)
