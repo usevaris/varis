@@ -2,13 +2,14 @@ import {
   Section,
   SectionError,
   StatCard,
-} from "@/app/a/(sidebar)/dashboard/_components/stat-card";
+} from "@/app/a/(users)/dashboard/_components/stat-card";
 import { reportError } from "@/lib/error-reporting";
 import { type AdminOverview, readAdminOverview } from "@/lib/admin/queries";
 import { count } from "./overview-panel";
 
 const TITLE = "Users";
-const DESCRIPTION = "Everyone who has signed up. Recent is the last 7 days, rolling.";
+const DESCRIPTION =
+  "Everyone who has signed up. Recent is the last 7 days, rolling.";
 
 export async function UsersPanel({ userId }: { userId: string }) {
   let overview: AdminOverview | null = null;

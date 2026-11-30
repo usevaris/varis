@@ -1,7 +1,7 @@
 import {
   Section,
   SectionError,
-} from "@/app/a/(sidebar)/dashboard/_components/stat-card";
+} from "@/app/a/(users)/dashboard/_components/stat-card";
 import { reportError } from "@/lib/error-reporting";
 import { barWidthPercent } from "@/lib/admin/metrics";
 import { type InvocationsDay, readInvocationsByDay } from "@/lib/admin/queries";

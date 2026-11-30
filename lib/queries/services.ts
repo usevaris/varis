@@ -1,10 +1,10 @@
 import { browserClient } from "@/lib/supabase/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { publishServiceAction } from "@/app/a/(sidebar)/services/actions";
+import { publishServiceAction } from "@/app/a/(users)/services/actions";
 import type {
   PublishServiceInput,
   ServiceType,
-} from "@/app/a/(sidebar)/services/types";
+} from "@/app/a/(users)/services/types";
 import { EMPTY_OBJECT_SCHEMA } from "@/lib/schema/json-schema";
 import { fetchWorkspace } from "@/lib/queries/identity";
 import type { ServiceMethod } from "@/lib/schema/flat-input";

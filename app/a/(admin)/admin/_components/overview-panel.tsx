@@ -2,14 +2,15 @@ import {
   Section,
   SectionError,
   StatCard,
-} from "@/app/a/(sidebar)/dashboard/_components/stat-card";
+} from "@/app/a/(users)/dashboard/_components/stat-card";
 import { reportError } from "@/lib/error-reporting";
 import { type AdminOverview, readAdminOverview } from "@/lib/admin/queries";
 
 // The headline counts. Each card opens the tab with the detail behind it.
 
 const TITLE = "Overview";
-const DESCRIPTION = "Totals across the platform. Recent counts are rolling: the last 7 or 30 days.";
+const DESCRIPTION =
+  "Totals across the platform. Recent counts are rolling: the last 7 or 30 days.";
 
 export async function OverviewPanel({ userId }: { userId: string }) {
   let overview: AdminOverview | null = null;
@@ -45,7 +46,9 @@ export async function OverviewPanel({ userId }: { userId: string }) {
         <StatCard
           label="Invocations, last 30 days"
           value={count(overview.invocations_30d)}
-          hint={`${count(overview.invocations_success_30d)} succeeded, ${count(overview.invocations_failed_30d)} failed`}
+          hint={`${count(overview.invocations_success_30d)} succeeded, ${
+            count(overview.invocations_failed_30d)
+          } failed`}
           href="/a/admin/i"
         />
       </div>

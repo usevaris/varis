@@ -1,5 +1,5 @@
 import { Skeleton } from "@/app/_shared/components/skeleton";
-import { StatCardSkeleton } from "@/app/a/(sidebar)/dashboard/_components/stat-card";
+import { StatCardSkeleton } from "@/app/a/(users)/dashboard/_components/stat-card";
 
 // Suspense fallbacks shared by every admin tab.
 

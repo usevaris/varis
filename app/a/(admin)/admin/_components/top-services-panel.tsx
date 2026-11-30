@@ -1,7 +1,7 @@
 import {
   Section,
   SectionError,
-} from "@/app/a/(sidebar)/dashboard/_components/stat-card";
+} from "@/app/a/(users)/dashboard/_components/stat-card";
 import { reportError } from "@/lib/error-reporting";
 import { readTopServices, type TopService } from "@/lib/admin/queries";
 import { TopServicesTable } from "./top-services-table";
@@ -16,7 +16,8 @@ export async function TopServicesPanel({
   userId: string;
   days: number;
 }) {
-  const description = `The ${LIMIT} most-called services in the last ${days} days. Consumers are calling owners other than the provider; spend is settled and unreversed.`;
+  const description =
+    `The ${LIMIT} most-called services in the last ${days} days. Consumers are calling owners other than the provider; spend is settled and unreversed.`;
 
   let rows: TopService[] | null = null;
   try {

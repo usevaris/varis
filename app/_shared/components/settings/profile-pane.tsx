@@ -10,7 +10,7 @@ import {
   profileQuery,
   profileQueryKey,
 } from "@/lib/queries/identity";
-import { deleteAccountAction } from "@/app/a/(sidebar)/dashboard/actions";
+import { deleteAccountAction } from "@/app/a/(users)/dashboard/actions";
 import { Button } from "../button";
 import { TextField } from "../inputs";
 import { PaneHeading } from "./pane-heading";

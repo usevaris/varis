@@ -1,7 +1,7 @@
 import {
   Section,
   SectionError,
-} from "@/app/a/(sidebar)/dashboard/_components/stat-card";
+} from "@/app/a/(users)/dashboard/_components/stat-card";
 import { reportError } from "@/lib/error-reporting";
 import { type GrantCoupon, readGrantCoupons } from "@/lib/admin/grant-coupons";
 import { GrantCouponsTable } from "./grant-coupons-table";

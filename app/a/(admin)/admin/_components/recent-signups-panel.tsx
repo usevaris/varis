@@ -1,7 +1,7 @@
 import {
   Section,
   SectionError,
-} from "@/app/a/(sidebar)/dashboard/_components/stat-card";
+} from "@/app/a/(users)/dashboard/_components/stat-card";
 import { reportError } from "@/lib/error-reporting";
 import { readRecentSignups, type RecentSignup } from "@/lib/admin/queries";
 import { RecentSignupsTable } from "./recent-signups-table";
@@ -15,7 +15,8 @@ export async function RecentSignupsPanel({
   userId: string;
   limit: number;
 }) {
-  const description = `The newest ${limit}, with what their owner has done. Spent is settled and unreversed.`;
+  const description =
+    `The newest ${limit}, with what their owner has done. Spent is settled and unreversed.`;
 
   let rows: RecentSignup[] | null = null;
   try {

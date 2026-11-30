@@ -2,7 +2,7 @@ import {
   Section,
   SectionError,
   StatCard,
-} from "@/app/a/(sidebar)/dashboard/_components/stat-card";
+} from "@/app/a/(users)/dashboard/_components/stat-card";
 import { reportError } from "@/lib/error-reporting";
 import {
   INDEPENDENT_SERVICES_TARGET,
@@ -18,7 +18,8 @@ import { formatCredits } from "@/lib/money";
 // never count: calling your own services proves nothing.
 
 const TITLE = "Proof points";
-const DESCRIPTION = "All time. Owners with a platform admin as a member are left out.";
+const DESCRIPTION =
+  "All time. Owners with a platform admin as a member are left out.";
 
 export async function ProofPointsPanel({ userId }: { userId: string }) {
   let overview: AdminOverview | null = null;
@@ -49,7 +50,11 @@ export async function ProofPointsPanel({ userId }: { userId: string }) {
               )}
             />
           }
-          hint={`${formatCredits(overview.outside_spend_credits)} settled and unreversed, spent by owners who have never published a service. ${formatCredits(overview.outside_paid_spend_credits)} of it beyond their grants.`}
+          hint={`${
+            formatCredits(overview.outside_spend_credits)
+          } settled and unreversed, spent by owners who have never published a service. ${
+            formatCredits(overview.outside_paid_spend_credits)
+          } of it beyond their grants.`}
         />
         <StatCard
           label="Independent services"

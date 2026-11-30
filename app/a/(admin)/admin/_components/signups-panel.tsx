@@ -1,7 +1,7 @@
 import {
   Section,
   SectionError,
-} from "@/app/a/(sidebar)/dashboard/_components/stat-card";
+} from "@/app/a/(users)/dashboard/_components/stat-card";
 import { reportError } from "@/lib/error-reporting";
 import { barWidthPercent } from "@/lib/admin/metrics";
 import { readSignupsByWeek, type SignupsWeek } from "@/lib/admin/queries";
@@ -16,7 +16,8 @@ export async function SignupsPanel({
   userId: string;
   weeks: number;
 }) {
-  const description = `Per UTC week starting Monday, the last ${weeks} weeks, newest first.`;
+  const description =
+    `Per UTC week starting Monday, the last ${weeks} weeks, newest first.`;
 
   let rows: SignupsWeek[] | null = null;
   try {

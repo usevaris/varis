@@ -1,7 +1,7 @@
 "use client";
 
 import { type SubmitEvent, useState, useTransition } from "react";
-import { changePasswordAction } from "@/app/a/(sidebar)/settings/actions";
+import { changePasswordAction } from "@/app/a/(users)/settings/actions";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth/password";
 import { Button } from "../button";
 import { TextField } from "../inputs";

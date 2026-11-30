@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, BoxIcon, KeyRound } from "lucide-react";
+import { Bot, BoxIcon, Puzzle } from "lucide-react";
 import Link from "next/link";
 import { Skeleton } from "@/app/_shared/components/skeleton";
 import { workspaceQuery } from "@/lib/queries/identity";
@@ -108,10 +108,10 @@ function GettingStarted() {
           body="Create services for autonomous agents everywhere. Make agents use your service for free or charge a fee per request."
         />
         <StartCard
-          href="/a/developer"
-          icon={<KeyRound size={24} className="text-fg/60" />}
-          title="Create an API key"
-          body="Publish services directly from the CLI, with SDKs that helps you push services from within your codebase."
+          href="/a/skills"
+          icon={<Puzzle size={24} className="text-fg/60" />}
+          title="Publish a skill"
+          body="Connect a GitHub repository, and every push to main delivers your skill's latest version to agents."
         />
       </div>
     </Section>

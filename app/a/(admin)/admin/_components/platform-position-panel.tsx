@@ -2,9 +2,12 @@ import {
   Section,
   SectionError,
   StatCard,
-} from "@/app/a/(sidebar)/dashboard/_components/stat-card";
+} from "@/app/a/(users)/dashboard/_components/stat-card";
 import { reportError } from "@/lib/error-reporting";
-import { type PlatformPosition, readPlatformPosition } from "@/lib/admin/queries";
+import {
+  type PlatformPosition,
+  readPlatformPosition,
+} from "@/lib/admin/queries";
 import { formatCredits } from "@/lib/money";
 
 // platform_position against the Stripe balance right now. Withdrawable leads:
@@ -42,7 +45,11 @@ export async function PlatformPositionPanel({ userId }: { userId: string }) {
         <StatCard
           label="Equity"
           value={
-            <span className={position.equity_credits < 0 ? "text-danger" : undefined}>
+            <span
+              className={position.equity_credits < 0
+                ? "text-danger"
+                : undefined}
+            >
               {formatCredits(position.equity_credits)}
             </span>
           }

@@ -15,7 +15,7 @@ import {
   type InvocationDetail,
   invocationDetailQuery,
 } from "@/lib/queries/invocations";
-import { toTitleCase } from "@/app/a/(sidebar)/services/_components/create-service-modal";
+import { toTitleCase } from "@/app/a/(users)/services/_components/create-service-modal";
 import { creditToUsd } from "@/lib/money";
 
 // Invocation details in a SidePanel, opened from either Requests table. Every
@@ -90,8 +90,10 @@ function InvocationDetails({ invocation }: { invocation: InvocationDetail }) {
         <MetadataItem label="Idempotency key">
           <Copyable value={invocation.idempotency_key} />
         </MetadataItem>
-        {/* The provider's price. The buyer paid this plus the fee, which the
-            transaction row records. */}
+        {
+          /* The provider's price. The buyer paid this plus the fee, which the
+            transaction row records. */
+        }
         <MetadataItem label="Service price (USD)">
           {creditToUsd(invocation.price_credits)}
         </MetadataItem>
