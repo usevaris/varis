@@ -241,6 +241,15 @@ function useField(
       height = box.height;
       canvas!.width = Math.round(width * dpr);
       canvas!.height = Math.round(height * dpr);
+      // Unlaid out, such as while a navigation swaps the page, the card can
+      // measure zero. The flow's coordinates divide by width and height, so
+      // every direction would be NaN and draw() would read past DIRECTIONS.
+      // No cells means draw() draws nothing until the card has a size.
+      if (!(width > 0) || !(height > 0)) {
+        columns = 0;
+        rows = 0;
+        return;
+      }
       visibleColumns = Math.floor(width / CELL_WIDTH);
       visibleRows = Math.floor(height / CELL_HEIGHT);
       outsideColumns = Math.ceil(beyond / CELL_WIDTH);
