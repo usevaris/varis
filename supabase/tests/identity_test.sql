@@ -35,7 +35,7 @@ select has_schema('private', 'private schema exists');
 select has_table('public', 'owners', 'owners table exists');
 select has_table('public', 'users', 'users table exists');
 select has_table('public', 'members', 'members table exists');
-select has_table('public', 'service_categories', 'service_categories table exists');
+select has_table('public', 'categories', 'categories table exists');
 
 select has_function('private', 'generate_id', array['text'], 'generate_id exists');
 select has_function('public', 'is_member', array['text'], 'is_member helper exists');
@@ -340,16 +340,16 @@ select throws_ok(
 
 -- Categories ----------------------------------------------------------------------------------
 
--- The list mirrors ServiceCategory in the SDK and openapi.yaml (usevaris/docs).
--- If this count changes, both sides changed together.
+-- The service categories mirror ServiceCategory in the SDK and openapi.yaml
+-- (usevaris/docs). If this count changes, both sides changed together.
 select is(
-  (select count(*)::int from public.service_categories),
+  (select count(*)::int from public.categories where 'service' = any (domains)),
   252,
-  'all 252 SDK categories are seeded'
+  'all 252 SDK categories are seeded as service categories'
 );
 
 select is(
-  (select count(*)::int from public.service_categories
+  (select count(*)::int from public.categories
    where slug in ('data', 'compute', 'communication', 'developer')),
   0,
   'the categories that drifted from the SDK are gone'

@@ -11,7 +11,7 @@
 
 create table agent_categories (
   agent_id text not null references agents (id) on delete cascade,
-  category_slug text not null references service_categories (slug) on delete restrict,
+  category_slug text not null references categories (slug) on delete restrict,
   primary key (agent_id, category_slug)
 );
 

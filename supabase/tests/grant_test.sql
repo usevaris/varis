@@ -46,7 +46,7 @@ select
     where user_id = '00000000-0000-0000-0000-0000000000a3') as topper,
   (select owner_id from public.members
     where user_id = '00000000-0000-0000-0000-0000000000a4') as caller,
-  (select slug from public.service_categories order by slug limit 1) as category;
+  (select slug from public.categories where 'service' = any (domains) order by slug limit 1) as category;
 
 create function pg_temp.grants (arg_owner_id text)
 returns text

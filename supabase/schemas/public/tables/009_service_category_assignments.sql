@@ -11,7 +11,7 @@ create table public.service_category_assignments (
   service_id text not null
     references public.services(id) on delete cascade,
   category_slug text not null
-    references public.service_categories(slug),
+    references public.categories(slug),
   primary key (service_id, category_slug)
 );
 

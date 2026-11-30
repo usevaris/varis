@@ -65,13 +65,13 @@ create policy members_select on members for
 select
   to authenticated using (is_member(owner_id));
 
--- service_categories ---------------------------------------------------------
+-- categories -------------------------------------------------------------------
 alter table
-  service_categories enable row level security;
+  categories enable row level security;
 
 -- Public reference data. Readable without a session so the docs site and the
 -- publish form can render it.
-create policy service_categories_select on service_categories for
+create policy categories_select on categories for
 select
   to anon,
   authenticated using (true);

@@ -149,11 +149,18 @@ async function fetchAgentDetail(agentId: string): Promise<AgentDetail> {
   };
 }
 
+/**
+ * The categories a service may take, for the service form and an agent's
+ * category scope. categories also holds skill-only ones, which neither
+ * accepts: a service tagged with one is rejected, and agent scope gates
+ * services.
+ */
 async function fetchServiceCategories(): Promise<ServiceCategory[]> {
   const supabase = browserClient();
   const { data, error } = await supabase
-    .from("service_categories")
+    .from("categories")
     .select("slug, label")
+    .contains("domains", ["service"])
     .order("sort_order", { ascending: true });
 
   if (error) throw error;
@@ -220,7 +227,7 @@ export function agentRequestsQuery(agentId: string, page: number) {
   });
 }
 
-/** service_categories is a closed, fixed list (see its schema comment) — safe to cache indefinitely. */
+/** categories is a closed, fixed list (see its schema comment), safe to cache indefinitely. */
 export function serviceCategoriesQuery() {
   return useQuery({
     queryKey: serviceCategoriesQueryKey,
