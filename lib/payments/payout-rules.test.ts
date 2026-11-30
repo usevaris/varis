@@ -7,6 +7,7 @@ import {
   PAYOUT_MINIMUM_CREDITS,
   PAYOUT_RUN_SCHEDULE,
   payoutCutoff,
+  payoutFeeText,
   payoutPeriod,
 } from "./payout-rules";
 
@@ -21,17 +22,21 @@ describe("payout rules", () => {
     expect(job?.schedule).toBe(PAYOUT_RUN_SCHEDULE);
   });
 
-  it("the $50 minimum is 500,000 credits", () => {
-    expect(PAYOUT_MINIMUM_CREDITS).toBe(500_000);
+  it("the $25 minimum is 250,000 credits", () => {
+    expect(PAYOUT_MINIMUM_CREDITS).toBe(250_000);
   });
 
-  it("the payout fee is $3 plus 1%, and never swallows a minimum payout", () => {
+  it("the payout fee is $3 flat, and never swallows a minimum payout", () => {
     expect(PAYOUT_FEE_FLAT_CREDITS).toBe(30_000);
-    expect(PAYOUT_FEE_PERCENT).toBe(1);
+    expect(PAYOUT_FEE_PERCENT).toBe(0);
     // record_payout raises on a fee at or above the payout.
     const feeOnMinimum = PAYOUT_FEE_FLAT_CREDITS +
       PAYOUT_MINIMUM_CREDITS * PAYOUT_FEE_PERCENT / 100;
     expect(feeOnMinimum).toBeLessThan(PAYOUT_MINIMUM_CREDITS);
+  });
+
+  it("states the fee as a provider reads it", () => {
+    expect(payoutFeeText()).toBe("$3.00");
   });
 
   it("cuts off 14 days before the run", () => {
