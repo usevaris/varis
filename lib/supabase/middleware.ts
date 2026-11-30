@@ -5,31 +5,23 @@ import { DEFAULT_SIGNED_IN_PATH, safeNextPath } from "@/lib/auth/next-path";
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 
-// Routes reachable without a session. Everything else (including any new
-// route added under app/(protected)) requires one.
-// /auth/callback is where GitHub sign-in lands, before any session exists.
-// /, /agent-services, and /research are the website's pages.
-const PUBLIC_ROUTES = [
-  "/",
-  "/agent-services",
-  "/research",
-  "/sign-in",
-  "/sign-up",
-  "/auth/callback",
-];
+// Every page that needs a session lives under app/a/, so /a is the only
+// protected prefix. Everything else (the website, sign-in, /auth/callback,
+// /fund/<token>) is public. A new protected page goes under app/a/; a new
+// public page needs no change here.
+const PROTECTED_PREFIX = "/a";
 
-// Route prefixes reachable without a session. /fund/<token> is the funding
-// link an agent hands its human, who is usually signed out; the token is the
-// page's own authority. /legal/ holds the terms and privacy policy, which
-// anyone must be able to read before signing up. /research/ holds each
-// research paper. /opengraph-image is the
-// website's link preview, fetched by crawlers that never sign in; Next adds
-// a hash to its path.
-const PUBLIC_PREFIXES = ["/fund/", "/legal/", "/research/", "/opengraph-image"];
-
-function isPublicRoute(pathname: string): boolean {
-  return PUBLIC_ROUTES.includes(pathname) ||
-    PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+// Decoded first, so an encoded path such as /%61/dashboard can't reach a page
+// under app/a/ unchecked. A path that won't decode counts as protected.
+export function isProtectedRoute(pathname: string): boolean {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return true;
+  }
+  return decoded === PROTECTED_PREFIX ||
+    decoded.startsWith(`${PROTECTED_PREFIX}/`);
 }
 
 // Auth routes an already-signed-in user shouldn't see.
@@ -67,7 +59,7 @@ export async function updateSession(request: NextRequest) {
   // Remember where they were going, query included, so the CLI's approval
   // link survives the trip through sign-in with its ?code= intact, and the
   // agent consent screen with its signed ?request=.
-  if (!user && !isPublicRoute(pathname)) {
+  if (!user && isProtectedRoute(pathname)) {
     const signIn = new URL("/sign-in", request.url);
     signIn.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(signIn);

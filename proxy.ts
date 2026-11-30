@@ -27,7 +27,8 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-// The session check runs on dashboard pages only. API requests carry their
+// The proxy refreshes the session on every page; only pages under /a send a
+// signed-out visitor to sign-in (lib/supabase/middleware.ts). API requests carry their
 // own credentials and must never be sent to sign-in: /api is the route
 // files' own path, and /v1 is the same routes on api.usevaris.com, before
 // next.config.ts rewrites them to /api/v1 (the proxy runs before rewrites).
