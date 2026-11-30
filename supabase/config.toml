@@ -191,7 +191,10 @@ enable_signup = true
 # Allow/disallow anonymous sign-ins to your project.
 enable_anonymous_sign_ins = false
 # Allow/disallow testing manual linking of accounts
-enable_manual_linking = false
+# On: a user who signed up by email links GitHub (linkIdentity) before
+# connecting a skill repository, so pushes can be matched to them.
+# Production sets this in Authentication, Sign In / Providers.
+enable_manual_linking = true
 # Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
 minimum_password_length = 6
 # Passwords that do not meet the following requirements will be rejected as weak. Supported values

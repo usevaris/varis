@@ -144,3 +144,11 @@ grant execute on function public.admin_grant_coupons(uuid, integer) to service_r
 grant execute on function public.redeem_grant_coupon(text, uuid, text) to service_role;
 
 revoke all on function private.generate_coupon_code() from public;
+
+-- Owner slugs and GitHub identities, for the dashboard and the GitHub
+-- publishing webhook, which run as service_role. A browser has no business
+-- probing which user owns a GitHub account.
+revoke all on function public.suggest_owner_slug(uuid) from public;
+grant execute on function public.suggest_owner_slug(uuid) to service_role;
+revoke all on function public.user_id_for_github_account(text) from public;
+grant execute on function public.user_id_for_github_account(text) to service_role;

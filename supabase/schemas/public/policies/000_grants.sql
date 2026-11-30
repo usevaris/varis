@@ -112,3 +112,10 @@ revoke execute on function public.redeem_grant_coupon(text, uuid, text)
   from anon, authenticated;
 grant execute on function public.redeem_grant_coupon(text, uuid, text)
   to service_role;
+
+-- Owner slugs and GitHub identities: see the matching block in
+-- configs/001_function_grants.sql.
+revoke execute on function public.suggest_owner_slug(uuid) from anon, authenticated;
+grant execute on function public.suggest_owner_slug(uuid) to service_role;
+revoke execute on function public.user_id_for_github_account(text) from anon, authenticated;
+grant execute on function public.user_id_for_github_account(text) to service_role;

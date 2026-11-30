@@ -23,11 +23,13 @@ create policy owners_update on owners for
 update
   to authenticated using (is_member(id)) with check (is_member(id));
 
--- A member renames their owner and changes nothing else. The policy decides
--- which rows; this grant decides which columns. Without it a member could
--- rewrite the id or any column added later.
+-- A member renames their owner or sets its slug, and changes nothing else.
+-- The policy decides which rows; this grant decides which columns. Without it
+-- a member could rewrite the id or any column added later. The slug's format,
+-- uniqueness, and lock are the table's own constraints and
+-- owners_guard_slug, so a direct write can't get around them.
 revoke update on public.owners from anon, authenticated;
-grant update (name) on public.owners to authenticated;
+grant update (name, slug) on public.owners to authenticated;
 
 create policy owners_select_published_providers on public.owners
   for select to authenticated
