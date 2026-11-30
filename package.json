@@ -1,6 +1,7 @@
 {
   "name": "varis",
   "version": "0.1.0",
+  "author": "Augustine O. Ojeh",
   "private": true,
   "scripts": {
     "dev": "next dev",
