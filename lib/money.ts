@@ -4,8 +4,10 @@
 // quotes and what the ledger stores goes through here.
 //
 // Prices are coarse: whole US cents, like every financial API. The ledger is
-// fine: credits at $0.0001 each. The 100:1 gap is what lets the 5% buyer fee
-// on a one cent call come out as an exact integer instead of rounding.
+// fine: credits at $0.0001 each. The 100:1 gap is what lets the fees come out
+// as whole credits: the 10% provider fee is always exact, and the 2.5% buyer
+// fee on a one cent call is 2.5 credits, rounded down to 2
+// (supabase/schemas/private/helpers/fee.sql).
 
 import {
   CREDITS_PER_USD,
@@ -39,8 +41,8 @@ export function creditToUsd(credits: number): number {
 /**
  * Credits as US dollars, for anything a user reads.
  *
- * INTEGER ARITHMETIC ONLY. Ledger amounts land between cents: the 5% fee on a
- * one cent call is 5 credits, a twentieth of a cent, so dividing into a float
+ * INTEGER ARITHMETIC ONLY. Ledger amounts land between cents: the buyer fee
+ * on a one cent call is 2 credits, a fiftieth of a cent, so dividing into a float
  * and calling toFixed would round real money away. Both halves here stay
  * exact: `abs % CREDITS_PER_USD` is exact, and the numerator of the division
  * is an exact multiple of CREDITS_PER_USD, so the quotient is exact too.

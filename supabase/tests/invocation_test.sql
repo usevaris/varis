@@ -200,8 +200,8 @@ select is (
   (select row (count (*), min (status), min (credits))::text
     from public.transactions
     where invocation_id = (select id from public.invocations where request_id = 'req-1')),
-  row (1, 'hold'::text, -262)::text,
-  'a new paid invocation holds its price plus the fee, once'
+  row (1, 'hold'::text, -256)::text,
+  'a new paid invocation holds its price plus the 2.5% buyer fee, rounded down, once'
 );
 
 -- Same key, different input or service: the agent's bug, never a replay.

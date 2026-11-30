@@ -50,10 +50,8 @@ select
       and t.pool = 'earnings'
   ), 0)::bigint as settled_earnings,
 
-  -- The fee taken from this owner's earnings, from the old model's 10%.
-  -- Earnings now carry a fee of 0, because the buyer pays Varis's fee on the
-  -- invocation row, so this only counts earnings written before that. It sums
-  -- earning rows only, so a reversed earning's fee still counts here.
+  -- The provider fee taken from this owner's earnings, over their lifetime.
+  -- It sums earning rows only, so a reversed earning's fee still counts here.
   -- Nothing reads it; platform_position is where fees are counted.
   coalesce(sum(t.fee_credits) filter (
     where t.status = 'settled'

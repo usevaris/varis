@@ -46,8 +46,8 @@ $$;
 --                                zero means money owed to someone is missing
 --   fees_earned_credits          every fee on a settled row, less the fees
 --                                reversals returned: buyer fees on
---                                invocations, payout fees, and the provider
---                                fee on earnings from the old model
+--                                invocations, provider fees on earnings,
+--                                and payout fees
 --   withdrawn_credits            what has already gone to the Ojehs bank
 --                                account
 --   withdrawable_credits         what may go next: unwithdrawn fees, but never

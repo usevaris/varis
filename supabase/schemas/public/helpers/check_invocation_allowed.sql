@@ -62,7 +62,7 @@ begin
 
   -- What the hold will charge: the price plus the buyer fee. price_credits
   -- comes back as this figure, because it is what the caller must fund.
-  let_price := let_price + private.fee_credits(let_price);
+  let_price := let_price + private.buyer_fee_credits(let_price);
 
   let_violation := private.agent_spend_limit_violation(arg_agent_id, let_price);
   if let_violation is not null then

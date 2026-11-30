@@ -72,7 +72,8 @@ select is (
   'a top-up alone earns no fee'
 );
 
--- The consumer calls the provider's $1 service, paying $1.05 with the fee.
+-- The consumer calls the provider's $1 service, paying $1.025 with the buyer
+-- fee; the provider keeps 90 cents after the provider fee.
 insert into public.agents (id, owner_id, name)
 select 'var_agnt_positiontest01', consumer, 'Position agent' from let_fixtures;
 
@@ -97,20 +98,20 @@ select * from public.platform_position ((select credits from let_plenty));
 
 select is (
   (select fees_earned_credits from let_spent) - (select fees_earned_credits from let_topped_up),
-  500::bigint,
-  'a $1 call earns the 5% buyer fee'
+  1250::bigint,
+  'a $1 call earns both fees: 250 from the buyer, 1,000 from the provider'
 );
 
 select is (
   (select provider_earnings_credits from let_spent) - (select provider_earnings_credits from let_topped_up),
-  10000::bigint,
-  'and owes the provider the whole dollar'
+  9000::bigint,
+  'and owes the provider the price less the provider fee'
 );
 
 select is (
   (select withdrawable_credits from let_spent) - (select withdrawable_credits from let_topped_up),
-  500::bigint,
-  'the fee becomes withdrawable'
+  1250::bigint,
+  'both fees become withdrawable'
 );
 
 -- Varis withdraws 5 cents, 500 credits.
@@ -148,7 +149,8 @@ select is (
   'with less in Stripe than is owed, nothing is withdrawable'
 );
 
--- The call is reversed after review: the fee goes back with the charge.
+-- The call is reversed after review: both fees go back with the charge and
+-- the earning.
 select public.reverse_invocation ((select id from let_call), 'test reversal');
 
 select is (

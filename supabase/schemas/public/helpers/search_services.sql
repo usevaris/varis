@@ -82,7 +82,7 @@ begin
     s.description,
     s.instructions,
     s.service_type,
-    s.price_credits + private.fee_credits(s.price_credits),
+    s.price_credits + private.buyer_fee_credits(s.price_credits),
     s.version,
     s.status,
     o.name as provider_name,
@@ -112,7 +112,7 @@ begin
     and (let_query is null or s.search_vector @@ let_query)
     and (
       arg_max_price_credits is null
-      or s.price_credits + private.fee_credits(s.price_credits) <= arg_max_price_credits
+      or s.price_credits + private.buyer_fee_credits(s.price_credits) <= arg_max_price_credits
     )
     -- Matches a service carrying ANY of the requested categories. && is array
     -- overlap. Requiring all of them would be @>, and would return almost

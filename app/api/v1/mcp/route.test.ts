@@ -168,8 +168,8 @@ describe("POST /api/v1/mcp", () => {
       name: "Weather",
       description: "Current weather for a city.",
       instructions: "Pass the city's full name, not a code.",
-      // 5 cents plus the 5% fee: what the hold takes.
-      price_usd: "0.0525",
+      // 5 cents plus the 2.5% buyer fee, rounded down: what the hold takes.
+      price_usd: "0.0512",
       categories: ["weather"],
       input_schema: db.services[0].input_schema,
       output_schema: db.services[0].output_schema,

@@ -22,6 +22,7 @@ declare
   let_hold public.transactions;
   let_provider_owner_id text;
   let_price integer;
+  let_provider_fee integer;
   let_earning_id text;
 begin
   select * into let_hold
@@ -48,21 +49,24 @@ begin
   set status = 'settled', completed_at = now()
   where id = let_hold.id;
 
-  -- The earning comes off the HOLD, not from services.price_credits or the
-  -- current fee rate. Re-reading either would let a change mid-flight make the
-  -- consumer's charge and the provider's earning disagree.
+  -- The price comes off the HOLD, not from services.price_credits. Re-reading
+  -- it would let a price change mid-flight make the consumer's charge and the
+  -- provider's earning disagree.
   --
-  -- The buyer paid price + fee; the provider earns the whole price and pays
-  -- no fee. The fee stays on the invocation row, where the buyer paid it.
+  -- The buyer paid price + buyer fee; the buyer fee stays on the invocation
+  -- row, where the buyer paid it. The provider earns the price less the
+  -- provider fee (private.provider_fee_credits), recorded on the earning:
+  -- gross is the price, fee is Varis's share, credits is what they keep.
   let_price := let_hold.gross_credits - let_hold.fee_credits;
+  let_provider_fee := private.provider_fee_credits(let_price);
 
   insert into public.transactions (
     owner_id, transaction_type, credits, gross_credits, fee_credits,
     status, invocation_id, completed_at
   )
   values (
-    let_provider_owner_id, 'earning', let_price, let_price, 0,
-    'settled', arg_invocation_id, now()
+    let_provider_owner_id, 'earning', let_price - let_provider_fee, let_price,
+    let_provider_fee, 'settled', arg_invocation_id, now()
   )
   returning id into let_earning_id;
 
@@ -73,4 +77,4 @@ $$;
 revoke all on function public.settle_invocation (text) from public, anon, authenticated, service_role;
 
 comment on function public.settle_invocation is
-  'Settles the hold and writes the provider earning, the full price, in one statement.';
+  'Settles the hold and writes the provider earning, the price less the provider fee, in one statement.';

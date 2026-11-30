@@ -42,8 +42,11 @@ create table public.transactions (
   -- Informational. The detail view shows these; no balance query touches
   -- them. Net is always gross_credits - fee_credits, so it is never stored:
   --
-  --   invocation  gross = price + fee paid, fee = Varis's, net = the price
-  --   earning     gross = the price, fee = 0 (10% on rows from the old model)
+  --   invocation  gross = price + buyer fee, fee = the buyer fee, net = the
+  --               price
+  --   earning     gross = the price, fee = the provider fee, net = what the
+  --               provider keeps (private.provider_fee_credits; 0 on rows
+  --               from the months when providers paid no fee)
   --   payout      gross = earnings taken, fee = payout fee, net = transferred
   --
   -- Invocation and payout rows written before fees moved there carry null.

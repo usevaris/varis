@@ -245,8 +245,8 @@ select pg_temp.paid_call ('var_agnt_admintestagt02', 'var_serv_admintestadmin', 
 
 select is (
   pg_temp.overview_change ('outside_spend_credits'),
-  10500::bigint,
-  'spend by someone who never published counts at what they paid, fee included'
+  10250::bigint,
+  'spend by someone who never published counts at what they paid, buyer fee included'
 );
 
 select is (
@@ -335,7 +335,7 @@ select is (
   (select (t.calls, t.distinct_consumers, t.spend_credits, t.is_admin_owned)::text
    from public.admin_top_services ('00000000-0000-0000-0000-00000000ad01', 30, 100) as t
    where t.service_id = 'var_serv_admintestindie'),
-  '(2,1,21000,f)',
+  '(2,1,20500,f)',
   'top services counts calls, other owners as consumers, and settled spend'
 );
 
@@ -343,7 +343,7 @@ select is (
   (select (t.calls, t.distinct_consumers, t.spend_credits, t.is_admin_owned)::text
    from public.admin_top_services ('00000000-0000-0000-0000-00000000ad01', 30, 100) as t
    where t.service_id = 'var_serv_admintestadmin'),
-  '(2,2,10500,t)',
+  '(2,2,10250,t)',
   'an admin''s service is marked, and a reversed call adds no spend'
 );
 
@@ -405,15 +405,15 @@ select is (
 
 -- Paid spend --------------------------------------------------------------
 --
--- The outsider has since topped up. Two more calls spend 21,000 credits
--- against a 20,000-credit grant, so 1,000 of it is their own money.
+-- The outsider has since topped up. Two more calls spend 20,500 credits
+-- against a 20,000-credit grant, so 500 of it is their own money.
 
 select pg_temp.paid_call ('var_agnt_admintestagt02', 'var_serv_admintestadmin', 'admin-test-paid-1');
 select pg_temp.paid_call ('var_agnt_admintestagt02', 'var_serv_admintestadmin', 'admin-test-paid-2');
 
 select is (
   pg_temp.overview_change ('outside_paid_spend_credits'),
-  1000::bigint,
+  500::bigint,
   'paid spend is spend beyond the owner''s grant'
 );
 
