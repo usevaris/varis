@@ -1,13 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const run = vi.hoisted(() => vi.fn());
-const send = vi.hoisted(() => vi.fn());
+const runJob = vi.hoisted(() => vi.fn());
+const deferred = vi.hoisted(() => [] as (() => Promise<void>)[]);
 
-vi.mock("./_lib/run-provider-transfers", () => ({ runProviderTransfers: run }));
-vi.mock("@/lib/payments/stripe", () => ({ paymentAdapter: () => ({}) }));
-vi.mock("@/lib/email/resend", () => ({ sendEmail: send }));
+vi.mock("./_lib/transfer-job", () => ({ runTransferJob: runJob }));
+vi.mock("next/server", () => ({ after: (callback: () => Promise<void>) => deferred.push(callback) }));
 
-import { GET, runSummary } from "./route";
+import { GET } from "./route";
 
 function call(authorization?: string) {
   return GET(
@@ -17,32 +16,11 @@ function call(authorization?: string) {
   );
 }
 
-const clean = {
-  runStartedAt: "2026-11-01T06:00:00.000Z",
-  cutoff: "2026-10-18T06:00:00.000Z",
-  period: "2026-11-01",
-  paid: [{ ownerId: "a", payoutId: "p", transferId: "tr_A", amountCents: 3_000 }],
-  paidTotalCents: 3_000,
-  skipped: [
-    { ownerId: "b", reason: "below_minimum", transferableCents: 100 },
-    { ownerId: "c", reason: "below_minimum", transferableCents: 200 },
-    { ownerId: "d", reason: "not_verified", transferableCents: 9_000 },
-  ],
-  alreadyDone: [],
-  failed: [],
-  errors: [],
-  insufficientBalance: null,
-};
-
 beforeEach(() => {
   process.env.CRON_SECRET = "cron-secret-for-tests";
-  process.env.PLATFORM_ALERT_EMAIL = "alerts@test.usevaris.com";
-  run.mockReset();
-  run.mockResolvedValue(clean);
-  send.mockReset();
-  send.mockResolvedValue({ ok: true, id: "email" });
-  vi.spyOn(console, "info").mockImplementation(() => {});
-  vi.spyOn(console, "error").mockImplementation(() => {});
+  runJob.mockReset();
+  runJob.mockResolvedValue({ report: {}, alerted: false });
+  deferred.length = 0;
 });
 
 describe("GET /api/jobs/provider-transfers", () => {
@@ -53,43 +31,18 @@ describe("GET /api/jobs/provider-transfers", () => {
     const response = await call(header);
 
     expect(response.status).toBe(401);
-    expect(run).not.toHaveBeenCalled();
+    expect(deferred).toHaveLength(0);
+    expect(runJob).not.toHaveBeenCalled();
   });
 
-  it("runs for Vercel's cron and mails nothing after a clean run", async () => {
+  it("accepts the scheduler's call at once and runs the transfers after the response", async () => {
     const response = await call("Bearer cron-secret-for-tests");
 
-    expect(response.status).toBe(200);
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(send).not.toHaveBeenCalled();
-  });
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ ok: true, accepted: true });
+    expect(runJob).not.toHaveBeenCalled();
 
-  it("mails when the balance couldn't cover the run", async () => {
-    run.mockResolvedValue({
-      ...clean,
-      paid: [],
-      paidTotalCents: 0,
-      insufficientBalance: { availableCents: 100, requiredCents: 3_000 },
-    });
-
-    const body = await (await call("Bearer cron-secret-for-tests")).json();
-
-    expect(body.alerted).toBe(true);
-    expect(send).toHaveBeenCalledWith(
-      expect.objectContaining({
-        to: "alerts@test.usevaris.com",
-        text: expect.stringContaining("Nothing was transferred"),
-      }),
-    );
-  });
-});
-
-describe("runSummary", () => {
-  it("counts paid owners and groups skipped owners by reason", () => {
-    expect(runSummary(clean as Parameters<typeof runSummary>[0])).toMatchObject({
-      paidCount: 1,
-      paidTotalCents: 3_000,
-      skippedByReason: { below_minimum: 2, not_verified: 1 },
-    });
+    await deferred[0]();
+    expect(runJob).toHaveBeenCalledTimes(1);
   });
 });

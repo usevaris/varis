@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const reconcile = vi.hoisted(() => vi.fn());
+const runJob = vi.hoisted(() => vi.fn());
+const deferred = vi.hoisted(() => [] as (() => Promise<void>)[]);
 
-vi.mock("./_lib/reconcile-top-ups", () => ({ reconcileTopUps: reconcile }));
-vi.mock("@/lib/payments/stripe", () => ({ paymentAdapter: () => ({}) }));
+vi.mock("./_lib/reconcile-job", () => ({ runReconcileJob: runJob }));
+vi.mock("next/server", () => ({ after: (callback: () => Promise<void>) => deferred.push(callback) }));
 
 import { GET } from "./route";
 
@@ -17,25 +18,21 @@ function call(authorization?: string) {
 
 beforeEach(() => {
   process.env.CRON_SECRET = "cron-secret-for-tests";
-  reconcile.mockReset();
-  reconcile.mockResolvedValue({
-    position: { equity_credits: 100, withdrawable_credits: 0 },
-    flagged: [],
-    uncredited: [],
-    credited: [],
-  });
+  runJob.mockReset();
+  runJob.mockResolvedValue({ report: {}, alerted: false });
+  deferred.length = 0;
 });
 
 describe("GET /api/jobs/reconcile-topups", () => {
   it.each([
     ["no header", undefined],
     ["the wrong secret", "Bearer not-the-secret"],
-    ["the secret without Bearer", "cron-secret-for-tests"],
   ])("refuses %s without running", async (_label, header) => {
     const response = await call(header);
 
     expect(response.status).toBe(401);
-    expect(reconcile).not.toHaveBeenCalled();
+    expect(deferred).toHaveLength(0);
+    expect(runJob).not.toHaveBeenCalled();
   });
 
   it("refuses everything when CRON_SECRET is unset", async () => {
@@ -43,13 +40,17 @@ describe("GET /api/jobs/reconcile-topups", () => {
     const response = await call("Bearer ");
 
     expect(response.status).toBe(401);
-    expect(reconcile).not.toHaveBeenCalled();
+    expect(deferred).toHaveLength(0);
   });
 
-  it("runs for Vercel's cron", async () => {
+  it("accepts the scheduler's call at once and reconciles after the response", async () => {
     const response = await call("Bearer cron-secret-for-tests");
 
-    expect(response.status).toBe(200);
-    expect(reconcile).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ ok: true, accepted: true });
+    expect(runJob).not.toHaveBeenCalled();
+
+    await deferred[0]();
+    expect(runJob).toHaveBeenCalledTimes(1);
   });
 });

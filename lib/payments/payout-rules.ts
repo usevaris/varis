@@ -5,8 +5,9 @@
 // Once a month, on PAYOUT_RUN_DAY at PAYOUT_RUN_HOUR_UTC, each eligible
 // owner's earnings older than PAYOUT_HOLD_DAYS move to their connected
 // account in one transfer, if they come to at least PAYOUT_MINIMUM_CENTS.
-// Stripe then pays the account out to the bank daily. vercel.json carries
-// the same schedule, and payout-rules.test.ts checks they agree.
+// Stripe then pays the account out to the bank daily. The provider-transfers
+// job in supabase/schemas/public/configs/002_cron_jobs.sql carries the same
+// schedule, and payout-rules.test.ts checks they agree.
 
 import { centsToCredits, formatCredits } from "@/lib/money";
 
@@ -58,7 +59,7 @@ export const PAYOUT_RUN_DAY = 1;
 /** Hour of that day the transfer job runs, in UTC. */
 export const PAYOUT_RUN_HOUR_UTC = 6;
 
-/** The cron expression for vercel.json. */
+/** The cron expression for the provider-transfers job in 002_cron_jobs.sql. */
 export const PAYOUT_RUN_SCHEDULE =
   `0 ${PAYOUT_RUN_HOUR_UTC} ${PAYOUT_RUN_DAY} * *`;
 

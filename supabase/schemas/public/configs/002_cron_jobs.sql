@@ -40,3 +40,56 @@ select cron.schedule_in_database(
   null,
   true
 );
+
+-- HTTP jobs. Each asks its Next.js route to run through private.call_job,
+-- which does nothing until the jobs_base_url and cron_secret Vault secrets
+-- are set. These replaced the Vercel crons in vercel.json, which the Hobby
+-- plan limits to once a day.
+
+-- Checks Stripe's balance against the ledger, and emails an alert when money
+-- doesn't add up. Daily at 06:00 UTC. See app/api/jobs/reconcile-topups.
+select cron.schedule_in_database(
+  'reconcile-topups',
+  '0 6 * * *',
+  'select private.call_job(''reconcile-topups'')',
+  'postgres',
+  null,
+  true
+);
+
+-- Pays providers their month's earnings, on PAYOUT_RUN_SCHEDULE in
+-- lib/payments/payout-rules.ts, which payout-rules.test.ts checks against
+-- this line. See app/api/jobs/provider-transfers.
+select cron.schedule_in_database(
+  'provider-transfers',
+  '0 6 1 * *',
+  'select private.call_job(''provider-transfers'')',
+  'postgres',
+  null,
+  true
+);
+
+-- Deletes pg_cron's own run history older than a week. pg_cron never cleans
+-- cron.job_run_details, and with jobs every minute it grows by thousands of
+-- rows a day.
+select cron.schedule_in_database(
+  'prune-cron-history',
+  '41 3 * * *',
+  'delete from cron.job_run_details where end_time < now() - interval ''7 days''',
+  'postgres',
+  null,
+  true
+);
+
+-- Sends one batch from the email queue: the retry behind lib/email/queue.ts.
+-- Checks every minute, but calls the route only when an email is ready to
+-- send (private.has_emails_to_send), so an empty queue costs a query, not a
+-- Vercel function. See app/api/jobs/send-emails.
+select cron.schedule_in_database(
+  'send-emails',
+  '* * * * *',
+  'select private.call_job(''send-emails'') where private.has_emails_to_send()',
+  'postgres',
+  null,
+  true
+);

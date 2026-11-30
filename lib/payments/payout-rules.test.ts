@@ -12,14 +12,18 @@ import {
 } from "./payout-rules";
 
 describe("payout rules", () => {
-  it("vercel.json runs the transfer job on the schedule the rules state", () => {
-    const vercel = JSON.parse(
-      readFileSync(fileURLToPath(new URL("../../vercel.json", import.meta.url)), "utf8"),
-    ) as { crons: { path: string; schedule: string }[] };
-    const job = vercel.crons.find((c) => c.path === "/api/jobs/provider-transfers");
+  it("pg_cron runs the transfer job on the schedule the rules state", () => {
+    const cronJobs = readFileSync(
+      fileURLToPath(
+        new URL("../../supabase/schemas/public/configs/002_cron_jobs.sql", import.meta.url),
+      ),
+      "utf8",
+    );
+    // cron.schedule_in_database('provider-transfers', '<schedule>', ...)
+    const schedule = /'provider-transfers',\s*'([^']+)'/.exec(cronJobs)?.[1];
 
     expect(PAYOUT_RUN_SCHEDULE).toBe("0 6 1 * *");
-    expect(job?.schedule).toBe(PAYOUT_RUN_SCHEDULE);
+    expect(schedule).toBe(PAYOUT_RUN_SCHEDULE);
   });
 
   it("the $25 minimum is 250,000 credits", () => {
