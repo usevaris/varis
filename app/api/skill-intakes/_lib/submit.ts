@@ -27,7 +27,7 @@ import { reportError } from "@/lib/error-reporting";
 import { apiError, apiSuccess, newRequestId } from "@/lib/api/response";
 import { hitRateLimit, ipSubject, rateLimitedResponse } from "@/lib/rate-limit";
 import { utmCookieValue, utmFromCookie } from "@/lib/attribution";
-import { sendEmail } from "@/lib/email/resend";
+import { queueEmail } from "@/lib/email/queue";
 import {
   SKILL_INTAKE_FROM,
   skillIntakeAcknowledgement,
@@ -141,7 +141,9 @@ async function acknowledgeSkillIntake(intake: SkillIntake, requestId: string): P
   }
 
   const message = skillIntakeAcknowledgement(intake);
-  const sent = await sendEmail({
+  // Queued like every email; it goes out as soon as this request ends, and
+  // the minute cron retries it if Resend refuses (lib/email/queue.ts).
+  const queued = await queueEmail({
     from: SKILL_INTAKE_FROM,
     to: intake.email,
     subject: message.subject,
@@ -151,8 +153,8 @@ async function acknowledgeSkillIntake(intake: SkillIntake, requestId: string): P
     idempotencyKey: `skill-intake-ack:${intake.email}`,
   });
 
-  if (!sent.ok) {
-    console.error("[skill-intake] acknowledgement not sent", { requestId, error: sent.error });
+  if (!queued.ok) {
+    console.error("[skill-intake] acknowledgement not queued", { requestId });
     reportError(new Error("Skill intake acknowledgement not sent"), {
       where: "skill_intake.acknowledgement",
       requestId,

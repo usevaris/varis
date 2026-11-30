@@ -152,3 +152,14 @@ revoke all on function public.suggest_owner_slug(uuid) from public;
 grant execute on function public.suggest_owner_slug(uuid) to service_role;
 revoke all on function public.user_id_for_github_account(text) from public;
 grant execute on function public.user_id_for_github_account(text) to service_role;
+
+-- The email queue (public/helpers/email_queue.sql), for lib/email/queue.ts on
+-- service_role. A browser that could enqueue would send mail as Varis.
+revoke all on function public.enqueue_email(jsonb) from public;
+grant execute on function public.enqueue_email(jsonb) to service_role;
+revoke all on function public.read_queued_emails(integer, integer) from public;
+grant execute on function public.read_queued_emails(integer, integer) to service_role;
+revoke all on function public.delete_queued_email(bigint) from public;
+grant execute on function public.delete_queued_email(bigint) to service_role;
+revoke all on function public.archive_queued_email(bigint) from public;
+grant execute on function public.archive_queued_email(bigint) to service_role;

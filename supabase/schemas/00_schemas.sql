@@ -16,3 +16,8 @@ create extension if not exists "uuid-ossp" with schema extensions;
 
 -- pg_cron runs the jobs declared in public/configs/002_cron_jobs.sql.
 create extension if not exists pg_cron;
+
+-- pgmq holds the email queue, declared in public/configs/003_queues.sql.
+-- Reached only through the wrappers in public/helpers/email_queue.sql; the
+-- pgmq_public API stays off.
+create extension if not exists pgmq;
