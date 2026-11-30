@@ -1,5 +1,5 @@
-// The Varis MCP server, served as https://api.usevaris.com/v1/mcp through the /v1
-// rewrite in next.config.ts. Streamable HTTP, stateless: no sessions, no SSE
+// The Varis MCP server, served as https://api.usevaris.com/v1/mcp through the
+// API host rewrite in next.config.ts. Streamable HTTP, stateless: no sessions, no SSE
 // store, so any instance answers any request.
 //
 // Two tools, search_services and invoke_service, in ./_lib/tools.ts. Agents

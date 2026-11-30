@@ -1,18 +1,26 @@
+/** True under `next dev`; Next sets NODE_ENV to production for every build. */
+const IS_LOCAL_DEV = process.env.NODE_ENV === "development";
 /**
  * Public hostname of the Varis API. Reference this, never the literal string.
+ *
+ * Under `next dev` it is api.localhost, which resolves to this machine, so
+ * http://api.localhost:3000/v1/... behaves like production: next.config.ts
+ * rewrites it into app/api, and proxy.ts lets it through. A hostname only,
+ * never a port: Next compares host rules against the Host header with its
+ * port removed, so "api.localhost:3000" would never match.
  */
-export const VARIS_API_HOST = "api.usevaris.com";
+export const VARIS_API_HOST = IS_LOCAL_DEV ? "api.localhost" : "api.usevaris.com";
 
-export const VARIS_API_BASE_URL = `https://${VARIS_API_HOST}`;
+/** The API origin: plain http and the dev server's port under `next dev`. */
+export const VARIS_API_BASE_URL = IS_LOCAL_DEV
+  ? `http://${VARIS_API_HOST}:3000`
+  : `https://${VARIS_API_HOST}`;
 
 /**
  * Public hostname of the dashboard, where a developer approves `varis login`.
  * Reference this, never the literal string.
  */
 export const VARIS_APP_HOST = "usevaris.com";
-
-/** True under `next dev`; Next sets NODE_ENV to production for every build. */
-const IS_LOCAL_DEV = process.env.NODE_ENV === "development";
 
 /**
  * The dashboard origin, for links the API hands out (CLI sign-in, funding
@@ -28,12 +36,14 @@ export const VARIS_APP_URL = IS_LOCAL_DEV
  * /a/authorisation so the agent consent screen can sit beside it at
  * /a/authorisation/agent.
  */
-export const DEVICE_VERIFICATION_URL = `${VARIS_APP_URL}/a/authorisation/device`;
+export const DEVICE_VERIFICATION_URL =
+  `${VARIS_APP_URL}/a/authorisation/device`;
 
 /**
- * The API's /v1 routes. On the API host the /v1 rewrite in next.config.ts
- * serves them; under `next dev` there is no API host, so they answer at
- * their file path, /api/v1, on the local app.
+ * The API's /v1 routes, as OAuth and MCP advertise them. On the API host the
+ * rewrite in next.config.ts serves them from app/api/v1. Under `next dev`
+ * these stay at their file path, /api/v1, on localhost:3000, so local OAuth
+ * sign-ins and MCP configs keep working; api.localhost:3000/v1 answers too.
  */
 const API_V1_URL = IS_LOCAL_DEV
   ? "http://localhost:3000/api/v1"
@@ -117,7 +127,14 @@ export const TOP_UP_MAX_CENTS = 200_000;
 export const GRANT_COUPON_MAX_CENTS = 10_000;
 
 /** The expiry presets the coupon mint modal offers, in days. */
-export const GRANT_COUPON_EXPIRY_PRESET_DAYS = [7, 14, 30, 90, 180, 365] as const;
+export const GRANT_COUPON_EXPIRY_PRESET_DAYS = [
+  7,
+  14,
+  30,
+  90,
+  180,
+  365,
+] as const;
 
 /** The amounts offered as one-tap buttons, in cents. */
 export const TOP_UP_PRESET_CENTS = [

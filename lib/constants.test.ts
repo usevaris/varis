@@ -11,6 +11,23 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+describe("the API host", () => {
+  it("is api.usevaris.com over https in production", async () => {
+    const c = await constantsUnder("production");
+
+    expect(c.VARIS_API_HOST).toBe("api.usevaris.com");
+    expect(c.VARIS_API_BASE_URL).toBe("https://api.usevaris.com");
+  });
+
+  // A hostname without a port, or next.config.ts's host rule never matches.
+  it("is api.localhost over http on the dev server's port under next dev", async () => {
+    const c = await constantsUnder("development");
+
+    expect(c.VARIS_API_HOST).toBe("api.localhost");
+    expect(c.VARIS_API_BASE_URL).toBe("http://api.localhost:3000");
+  });
+});
+
 describe("OAuth URLs", () => {
   it("point at the API host in production", async () => {
     const c = await constantsUnder("production");

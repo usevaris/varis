@@ -19,23 +19,32 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return {
-      // The public API lives at api.usevaris.com/v1/..., as openapi.yaml, the
-      // SDK, and the CLI describe it. The route files live under
-      // app/api/v1/, so on the API host each /v1 path is served from
-      // /api/v1. The /api prefix never appears in a public URL.
+      // The API host serves everything under app/api/: api.usevaris.com/<path>
+      // is app/api/<path>. So /v1/... is the public API, /webhooks/... the
+      // Stripe and GitHub webhooks, and /jobs/... the scheduled jobs, and a
+      // future /v2 needs no rule of its own. The /api prefix never appears in
+      // a public URL.
       //
-      // beforeFiles, so the rewrite applies before any page or file could
-      // match /v1. Only on the API host: usevaris.com/v1 stays unrouted.
-      // proxy.ts skips /v1 as well, or it would send these requests to
+      // beforeFiles, so the rewrite applies before any page could match.
+      // Only on the API host: usevaris.com/api/... keeps answering at its
+      // file path, and usevaris.com/v1 stays unrouted. proxy.ts lets every
+      // API host request through untouched, or it would send these to
       // sign-in.
       //
-      // /.well-known/varis-signing-keys needs no rewrite: that route
-      // already lives at the root, on every host.
+      // Two first segments stay as they are:
+      //   .well-known  OAuth metadata and the signing keys live at the app
+      //                root, because they're read on every host: locally
+      //                there's no API host, so OAuth discovery and
+      //                `varis test` fetch them from localhost:3000.
+      //   _next        Next.js's own assets, which a 404 page on this host
+      //                loads.
+      // The bare root, api.usevaris.com/, isn't matched either: the rule
+      // needs at least one segment.
       beforeFiles: [
         {
-          source: "/v1/:path*",
+          source: "/:first((?!(?:\\.well-known|_next)(?:/|$))[^/]+)/:rest*",
           has: [{ type: "host", value: VARIS_API_HOST }],
-          destination: "/api/v1/:path*",
+          destination: "/api/:first/:rest*",
         },
         // The docs are their own Next.js app (usevaris/docs) with basePath
         // /docs: a multi-zone. Every /docs path, its /docs/_next assets
