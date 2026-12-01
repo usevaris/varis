@@ -129,3 +129,24 @@ revoke execute on function public.delete_queued_email(bigint) from anon, authent
 grant execute on function public.delete_queued_email(bigint) to service_role;
 revoke execute on function public.archive_queued_email(bigint) from anon, authenticated;
 grant execute on function public.archive_queued_email(bigint) to service_role;
+
+-- The GitHub publishing app: see the matching block in
+-- configs/001_function_grants.sql.
+revoke execute on function public.connect_github_installation(bigint, text, uuid, bigint, text, text) from anon, authenticated;
+grant execute on function public.connect_github_installation(bigint, text, uuid, bigint, text, text) to service_role;
+revoke execute on function public.record_github_installation_event(bigint, text) from anon, authenticated;
+grant execute on function public.record_github_installation_event(bigint, text) to service_role;
+revoke execute on function public.record_github_delivery(text, bigint, bigint, text, text, text, bigint, text) from anon, authenticated;
+grant execute on function public.record_github_delivery(text, bigint, bigint, text, text, text, bigint, text) to service_role;
+revoke execute on function public.claim_github_delivery(text, integer) from anon, authenticated;
+grant execute on function public.claim_github_delivery(text, integer) to service_role;
+revoke execute on function public.due_github_deliveries(integer) from anon, authenticated;
+grant execute on function public.due_github_deliveries(integer) to service_role;
+revoke execute on function public.set_github_delivery_check_run(text, bigint) from anon, authenticated;
+grant execute on function public.set_github_delivery_check_run(text, bigint) to service_role;
+revoke execute on function public.record_github_delivery_error(text, text) from anon, authenticated;
+grant execute on function public.record_github_delivery_error(text, text) to service_role;
+revoke execute on function public.finish_github_delivery(text, text, text, uuid, text) from anon, authenticated;
+grant execute on function public.finish_github_delivery(text, text, text, uuid, text) to service_role;
+revoke execute on function public.rerun_github_delivery(bigint, bigint) from anon, authenticated;
+grant execute on function public.rerun_github_delivery(bigint, bigint) to service_role;

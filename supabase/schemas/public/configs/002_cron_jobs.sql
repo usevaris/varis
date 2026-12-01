@@ -93,3 +93,16 @@ select cron.schedule_in_database(
   null,
   true
 );
+
+-- Processes pushes from the GitHub publishing app that the webhook's own run
+-- didn't finish: the retry GitHub never does. Checks every minute, but calls
+-- the route only when a delivery is due (private.has_github_deliveries_due).
+-- See app/api/jobs/retry-github-deliveries.
+select cron.schedule_in_database(
+  'retry-github-deliveries',
+  '* * * * *',
+  'select private.call_job(''retry-github-deliveries'') where private.has_github_deliveries_due()',
+  'postgres',
+  null,
+  true
+);

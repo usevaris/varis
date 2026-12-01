@@ -123,10 +123,10 @@ select ok(
   and has_function_privilege('service_role', 'public.enqueue_email(jsonb)', 'execute')
   and (select array_agg(jobname order by jobname) from cron.job
        where command like '%private.call_job(%')
-      = array['provider-transfers', 'reconcile-topups', 'send-emails']
+      = array['provider-transfers', 'reconcile-topups', 'retry-github-deliveries', 'send-emails']
   and (select command from cron.job where jobname = 'send-emails')
       like '%where private.has_emails_to_send()%',
-  'only service_role reaches the queue; pg_cron calls the three HTTP jobs, send-emails only when ready');
+  'only service_role reaches the queue; pg_cron calls the HTTP jobs, send-emails only when ready');
 
 select * from finish();
 rollback;

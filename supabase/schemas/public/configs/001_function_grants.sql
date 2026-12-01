@@ -163,3 +163,26 @@ revoke all on function public.delete_queued_email(bigint) from public;
 grant execute on function public.delete_queued_email(bigint) to service_role;
 revoke all on function public.archive_queued_email(bigint) from public;
 grant execute on function public.archive_queued_email(bigint) to service_role;
+
+-- The GitHub publishing app (public/helpers/github_installations.sql and
+-- github_deliveries.sql), for the setup callback, the webhook, and the retry
+-- job on service_role. A browser that could call them would connect someone
+-- else's installation or forge pushes.
+revoke all on function public.connect_github_installation(bigint, text, uuid, bigint, text, text) from public;
+grant execute on function public.connect_github_installation(bigint, text, uuid, bigint, text, text) to service_role;
+revoke all on function public.record_github_installation_event(bigint, text) from public;
+grant execute on function public.record_github_installation_event(bigint, text) to service_role;
+revoke all on function public.record_github_delivery(text, bigint, bigint, text, text, text, bigint, text) from public;
+grant execute on function public.record_github_delivery(text, bigint, bigint, text, text, text, bigint, text) to service_role;
+revoke all on function public.claim_github_delivery(text, integer) from public;
+grant execute on function public.claim_github_delivery(text, integer) to service_role;
+revoke all on function public.due_github_deliveries(integer) from public;
+grant execute on function public.due_github_deliveries(integer) to service_role;
+revoke all on function public.set_github_delivery_check_run(text, bigint) from public;
+grant execute on function public.set_github_delivery_check_run(text, bigint) to service_role;
+revoke all on function public.record_github_delivery_error(text, text) from public;
+grant execute on function public.record_github_delivery_error(text, text) to service_role;
+revoke all on function public.finish_github_delivery(text, text, text, uuid, text) from public;
+grant execute on function public.finish_github_delivery(text, text, text, uuid, text) to service_role;
+revoke all on function public.rerun_github_delivery(bigint, bigint) from public;
+grant execute on function public.rerun_github_delivery(bigint, bigint) to service_role;
