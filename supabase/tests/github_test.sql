@@ -9,7 +9,7 @@ begin;
 
 -- Recount when you add or remove a test:
 --   grep -cE '^select (has_|col_|is\(|isnt\(|ok\(|matches\(|throws_ok\(|lives_ok\(|results_eq\()' github_test.sql
-select plan(54);
+select plan(55);
 
 -- Fixtures ------------------------------------------------------------------
 
@@ -234,6 +234,11 @@ select is(
    join t_owner as t on t.owner_id = o.id
    where t.user_id = 'b0000000-0000-0000-0000-000000000001'),
   'the claim carries the owner''s name'
+);
+
+select ok(
+  (select repository_id = 7001 and ref = 'refs/heads/main' from t_claim),
+  'the claim carries the repository ID and ref, for the branch-head check'
 );
 
 select is(

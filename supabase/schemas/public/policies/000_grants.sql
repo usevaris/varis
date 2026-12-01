@@ -150,3 +150,19 @@ revoke execute on function public.finish_github_delivery(text, text, text, uuid,
 grant execute on function public.finish_github_delivery(text, text, text, uuid, text) to service_role;
 revoke execute on function public.rerun_github_delivery(bigint, bigint) from anon, authenticated;
 grant execute on function public.rerun_github_delivery(bigint, bigint) to service_role;
+
+-- Publishing skills: see the matching block in configs/001_function_grants.sql.
+revoke execute on function public.publish_skill(text, uuid, text, text, text, text, jsonb, jsonb, jsonb) from anon, authenticated;
+grant execute on function public.publish_skill(text, uuid, text, text, text, text, jsonb, jsonb, jsonb) to service_role;
+revoke execute on function public.new_skill_id() from anon, authenticated;
+grant execute on function public.new_skill_id() to service_role;
+revoke execute on function public.deprecate_missing_skills(text, uuid, bigint, text[]) from anon, authenticated;
+grant execute on function public.deprecate_missing_skills(text, uuid, bigint, text[]) to service_role;
+revoke execute on function public.request_skill_link(text, text, text) from anon, authenticated;
+grant execute on function public.request_skill_link(text, text, text) to service_role;
+revoke execute on function public.approve_skill_link(bigint, uuid) from anon, authenticated;
+grant execute on function public.approve_skill_link(bigint, uuid) to service_role;
+revoke execute on function public.decline_skill_link(bigint, uuid) from anon, authenticated;
+grant execute on function public.decline_skill_link(bigint, uuid) to service_role;
+revoke execute on function public.disconnect_skill_repository(text, uuid) from anon, authenticated;
+grant execute on function public.disconnect_skill_repository(text, uuid) to service_role;

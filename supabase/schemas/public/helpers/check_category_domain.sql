@@ -9,7 +9,7 @@
 --
 -- One function for every assignment table, told its domain by the trigger
 -- argument: 'service' on service_category_assignments, and 'skill' on
--- skill_category_assignments once Phase 6 of the skills sprint adds it.
+-- skill_category_assignments.
 --
 -- Raises 23503, the foreign key violation code, on purpose: to a service, a
 -- skill-only category is as unknown as a misspelt one, and the publish and
@@ -44,3 +44,8 @@ create trigger service_category_assignments_domain_trigger
   before insert or update of category_slug on public.service_category_assignments
   for each row
   execute function private.check_category_domain('service');
+
+create trigger skill_category_assignments_domain_trigger
+  before insert or update of category_slug on public.skill_category_assignments
+  for each row
+  execute function private.check_category_domain('skill');

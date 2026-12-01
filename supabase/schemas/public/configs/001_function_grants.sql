@@ -186,3 +186,21 @@ revoke all on function public.finish_github_delivery(text, text, text, uuid, tex
 grant execute on function public.finish_github_delivery(text, text, text, uuid, text) to service_role;
 revoke all on function public.rerun_github_delivery(bigint, bigint) from public;
 grant execute on function public.rerun_github_delivery(bigint, bigint) to service_role;
+
+-- Publishing skills (public/helpers/skills.sql), for the GitHub delivery
+-- run and the dashboard on service_role. A browser that could call them
+-- would publish or relink skills as anyone.
+revoke all on function public.publish_skill(text, uuid, text, text, text, text, jsonb, jsonb, jsonb) from public;
+grant execute on function public.publish_skill(text, uuid, text, text, text, text, jsonb, jsonb, jsonb) to service_role;
+revoke all on function public.new_skill_id() from public;
+grant execute on function public.new_skill_id() to service_role;
+revoke all on function public.deprecate_missing_skills(text, uuid, bigint, text[]) from public;
+grant execute on function public.deprecate_missing_skills(text, uuid, bigint, text[]) to service_role;
+revoke all on function public.request_skill_link(text, text, text) from public;
+grant execute on function public.request_skill_link(text, text, text) to service_role;
+revoke all on function public.approve_skill_link(bigint, uuid) from public;
+grant execute on function public.approve_skill_link(bigint, uuid) to service_role;
+revoke all on function public.decline_skill_link(bigint, uuid) from public;
+grant execute on function public.decline_skill_link(bigint, uuid) to service_role;
+revoke all on function public.disconnect_skill_repository(text, uuid) from public;
+grant execute on function public.disconnect_skill_repository(text, uuid) to service_role;

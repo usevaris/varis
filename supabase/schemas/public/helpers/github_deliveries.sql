@@ -9,6 +9,8 @@
 --   record_github_delivery_error  the run failed; the lease stays.
 --   finish_github_delivery        the run is done, or gave up.
 --   rerun_github_delivery         someone re-ran the check on GitHub.
+--   reopen_github_delivery        sends a push round again, after a
+--                                 re-run or an approved skill link.
 --
 -- Security definer, service_role only.
 
@@ -83,8 +85,10 @@ returns table (
   owner_id text,
   owner_name text,
   connected_by_user_id uuid,
+  repository_id bigint,
   repository_full_name text,
   head_sha text,
+  ref text,
   sender_github_id bigint,
   sender_login text,
   check_run_id bigint,
@@ -111,7 +115,8 @@ begin
     returning d.*
   )
   select c.id, c.installation_id, c.owner_id, o.name, gi.connected_by_user_id,
-         c.repository_full_name, c.head_sha, c.sender_github_id, c.sender_login,
+         c.repository_id, c.repository_full_name, c.head_sha, c.ref,
+         c.sender_github_id, c.sender_login,
          c.check_run_id, c.attempts
   from claimed as c
   join public.owners as o on o.id = c.owner_id
@@ -226,24 +231,16 @@ $$;
 comment on function public.finish_github_delivery(text, text, text, uuid, text) is
   'Ends a pending GitHub delivery as done (with an outcome) or failed. False when already finished.';
 
--- rerun_github_delivery: someone clicked Re-run on the Varis check on
--- GitHub. Reopens the finished delivery that check run reported on, as if it
--- had just arrived: pending, no attempts, no check run (the run starts a new
--- one), no outcome. The sender stays: the publisher is still whoever pushed,
--- because GitHub may name its placeholder ghost user as a re-run's sender.
---
--- Returns the delivery's ID, or null when there's nothing to re-run: the
--- check run isn't one of this installation's, the delivery is still being
--- processed, or the installation has since been suspended or uninstalled.
--- The last error is kept, for a human.
-create or replace function public.rerun_github_delivery(
-  arg_check_run_id bigint,
-  arg_installation_id bigint
-)
+-- reopen_github_delivery: reopens a finished delivery as if it had just
+-- arrived: pending, no attempts, no check run (the next run starts a new
+-- one), no outcome. The sender stays, so the publisher is still whoever
+-- pushed. Returns its ID, or null when it's still being processed, unknown,
+-- or its installation has since been suspended or uninstalled. The last
+-- error is kept, for a human.
+create or replace function private.reopen_github_delivery(arg_delivery_id text)
 returns text
 language sql
 volatile
-security definer
 set search_path = public, pg_temp
 as $$
   update public.github_deliveries as d
@@ -254,8 +251,7 @@ as $$
       locked_until = null,
       check_run_id = null,
       completed_at = null
-  where d.check_run_id = arg_check_run_id
-    and d.installation_id = arg_installation_id
+  where d.id = arg_delivery_id
     and d.status <> 'pending'
     and exists (
       select 1
@@ -265,6 +261,32 @@ as $$
         and gi.suspended_at is null
     )
   returning d.id;
+$$;
+
+revoke all on function private.reopen_github_delivery(text) from public;
+
+-- rerun_github_delivery: someone clicked Re-run on the Varis check on
+-- GitHub. Reopens the delivery that check run reported on. GitHub may name
+-- its placeholder ghost user as a re-run's sender, which is why the
+-- original sender stays the publisher.
+--
+-- Returns the delivery's ID, or null when there's nothing to re-run: the
+-- check run isn't one of this installation's, or reopen_github_delivery
+-- refuses.
+create or replace function public.rerun_github_delivery(
+  arg_check_run_id bigint,
+  arg_installation_id bigint
+)
+returns text
+language sql
+volatile
+security definer
+set search_path = public, pg_temp
+as $$
+  select private.reopen_github_delivery(d.id)
+  from public.github_deliveries as d
+  where d.check_run_id = arg_check_run_id
+    and d.installation_id = arg_installation_id;
 $$;
 
 comment on function public.rerun_github_delivery(bigint, bigint) is
