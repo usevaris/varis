@@ -356,9 +356,9 @@ email_optional = false
 # http://127.0.0.1:54321/auth/v1/callback for local development.
 [auth.external.github]
 enabled = true
-client_id = "env(GITHUB_APP_CLIENT_ID)"
+client_id = "env(GITHUB_SIGNIN_APP_CLIENT_ID)"
 # DO NOT commit your OAuth provider secret to git.
-secret = "env(GITHUB_APP_SECRET)"
+secret = "env(GITHUB_SIGNIN_APP_SECRET)"
 redirect_uri = ""
 url = ""
 skip_nonce_check = false
