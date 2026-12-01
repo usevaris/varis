@@ -47,14 +47,15 @@ create table public.skill_versions (
   skill_md_hash text not null
     constraint skill_versions_skill_md_hash_format check (skill_md_hash ~ '^[0-9a-f]{64}$'),
 
-  -- How the licence settled at publish (lib/skills/discover.ts), so delivery
-  -- doesn't rerun the rules against a newer SPDX list:
-  --   default  no license field: Varis's default, proprietary and per agent.
-  --   file     the field names this licence file in the folder.
-  --   spdx     this SPDX identifier. Delivery generates LICENSE.txt when the
-  --            folder has no licence file of its own.
-  license_kind text not null
-    constraint skill_versions_license_kind check (license_kind in ('default', 'file', 'spdx')),
+  -- How the licence settled at publish (lib/skills/license.ts), so delivery
+  -- doesn't rerun the rules against a newer SPDX list. Every bundle carries
+  -- a licence file, and its frontmatter `license` names it:
+  --   license_file     the creator's own file, which ships as it is. Null
+  --                    when delivery generates LICENSE.txt instead.
+  --   license_spdx_id  the SPDX identifier the frontmatter names, such as
+  --                    MIT, for the listing. With no license_file, delivery
+  --                    generates LICENSE.txt from its template; with
+  --                    neither, from Varis's default.
   license_spdx_id text,
   license_file text,
 
@@ -81,11 +82,6 @@ create table public.skill_versions (
 
   constraint skill_versions_storage_prefix_shape check (
     storage_prefix like skill_id || '/versions/' || bundle_hash || '/%/'
-  ),
-
-  constraint skill_versions_license_shape check (
-    (license_kind = 'spdx') = (license_spdx_id is not null)
-    and (license_kind = 'file') = (license_file is not null)
   )
 );
 

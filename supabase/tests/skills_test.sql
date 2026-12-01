@@ -57,7 +57,7 @@ returns jsonb language sql as $$
                {"path": "scripts/run.sh", "blob_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "size": 300, "executable": true}]'::jsonb,
     'skill_md_hash', repeat('d', 64),
     'description', 'Writes release notes.',
-    'license_kind', 'spdx', 'license_spdx_id', 'MIT', 'license_file', null,
+    'license_spdx_id', 'MIT', 'license_file', null,
     'status', 'approved', 'tier', null);
 $$;
 
