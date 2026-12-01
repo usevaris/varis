@@ -1,8 +1,10 @@
 // The emails about a push from the GitHub publishing app, sent to the member
-// who connected the GitHub account (Q7) when a push isn't published:
+// who connected the GitHub account (Q7) when a push needs them:
 //
 //   rejected  the person who pushed isn't a member of the workspace. The
 //             creator has to act.
+//   report    a member's push, where some skills didn't publish or were
+//             listed with no category.
 //   failed    Varis tried and couldn't finish: a problem on Varis's side.
 //             Nothing for the creator to fix; they can retry.
 //
@@ -74,6 +76,25 @@ export function pushFailureWords(f: PushFailure): PushWords {
       `Sorry: Varis received commit ${shortSha(f.headSha)} to ${f.repositoryFullName}, but a problem on our side stopped us from publishing it. We tried several times before stopping. Nothing in your repository caused this.`,
       `${retry} Agents keep what they already have in the meantime.`,
       "We've been alerted, and we're looking into it.",
+    ],
+  };
+}
+
+/**
+ * What a member's push published, when some of it needs the creator: a
+ * skill that didn't publish, or one listed with no category.
+ * `paragraphs` are the pipeline's, one per skill (lib/skills/report.ts).
+ */
+export function pushReportWords(
+  p: PushDetails & { title: string },
+  paragraphs: string[],
+): PushWords {
+  return {
+    title: p.title,
+    paragraphs: [
+      `Varis checked commit ${shortSha(p.headSha)} to ${p.repositoryFullName}. These skills need your attention:`,
+      ...paragraphs,
+      "The Varis check on the commit has the details. Agents keep what they already have.",
     ],
   };
 }

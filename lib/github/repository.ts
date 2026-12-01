@@ -1,11 +1,13 @@
 import "server-only";
-import { githubRequest, repositoryPath } from "./api";
+import { githubRequest, githubRequestBytes, repositoryPath } from "./api";
 
 // What the publishing app does in a creator's repository: read a commit's
-// files, and report on the commit with a check run. Never a write to the
-// repository itself; the app has read-only access to contents.
+// files and a branch's head, and report on the commit with a check run. Never
+// a write to the repository itself; the app has read-only access to contents.
 //
 // https://docs.github.com/en/rest/git/trees
+// https://docs.github.com/en/rest/git/blobs
+// https://docs.github.com/en/rest/git/refs
 // https://docs.github.com/en/rest/checks/runs
 
 /** The check run's name, as the commit's checks list shows it. */
@@ -26,6 +28,8 @@ export type TreeEntry = {
 };
 
 export type CommitTree = {
+  /** The root tree's SHA. */
+  sha: string;
   entries: TreeEntry[];
   /**
    * GitHub cut the list short: past 100,000 entries or 7 MB. Varis can't tell
@@ -40,11 +44,40 @@ export async function readCommitTree(
   repositoryFullName: string,
   commitSha: string,
 ): Promise<CommitTree> {
-  const tree = await githubRequest<{ tree: TreeEntry[]; truncated: boolean }>(
+  const tree = await githubRequest<{ sha: string; tree: TreeEntry[]; truncated: boolean }>(
     `/repos/${repositoryPath(repositoryFullName)}/git/trees/${commitSha}?recursive=1`,
     { token },
   );
-  return { entries: tree.tree, truncated: tree.truncated };
+  return { sha: tree.sha, entries: tree.tree, truncated: tree.truncated };
+}
+
+/** A file's bytes, by blob SHA. GitHub serves blobs up to 100 MB. */
+export async function readBlob(
+  token: string,
+  repositoryFullName: string,
+  blobSha: string,
+): Promise<Uint8Array> {
+  return githubRequestBytes(
+    `/repos/${repositoryPath(repositoryFullName)}/git/blobs/${blobSha}`,
+    { token },
+  );
+}
+
+/**
+ * The commit a branch points at now. `ref` is the push's, such as
+ * `refs/heads/main`.
+ */
+export async function branchHead(
+  token: string,
+  repositoryFullName: string,
+  ref: string,
+): Promise<string> {
+  const name = ref.replace(/^refs\//, "");
+  const found = await githubRequest<{ object: { sha: string } }>(
+    `/repos/${repositoryPath(repositoryFullName)}/git/ref/${name.split("/").map(encodeURIComponent).join("/")}`,
+    { token },
+  );
+  return found.object.sha;
 }
 
 /** Starts a check run on a commit, shown as in progress. Returns its ID. */

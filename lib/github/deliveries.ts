@@ -5,6 +5,7 @@ import {
   type PushWords,
   pushFailureWords,
   pushRejectionWords,
+  pushReportWords,
 } from "@/lib/email/github-push";
 import { queueEmail } from "@/lib/email/queue";
 import { reportError } from "@/lib/error-reporting";
@@ -24,9 +25,10 @@ import { completeCheckRun, startCheckRun } from "./repository";
 //      run on the commit, and finds the publisher: the webhook's sender,
 //      matched by GitHub user ID to a Varis user, who must be a member of the
 //      owner. Never the commit author email.
-//   3. A member's push goes to publishPush. Anyone else's is rejected: the
-//      check run fails, and the member who connected the account gets an
-//      email.
+//   3. A member's push goes to publishPush, which publishes the commit's
+//      skills; the check run reports each one, and the member who connected
+//      the account gets an email when one needs them. Anyone else's push is
+//      rejected: the check run fails, and that member gets an email.
 //
 // RETRIES. GitHub never redelivers on its own. A run that dies leaves the
 // delivery pending; once its lease runs out, the retry-github-deliveries job
@@ -57,8 +59,10 @@ type ClaimedDelivery = {
   owner_id: string;
   owner_name: string;
   connected_by_user_id: string;
+  repository_id: number;
   repository_full_name: string;
   head_sha: string;
+  ref: string;
   sender_github_id: number;
   sender_login: string;
   check_run_id: number | null;
@@ -162,12 +166,25 @@ async function run(delivery: ClaimedDelivery): Promise<DeliveryRunResult> {
 
   const result = await publishPush({
     token,
+    deliveryId: delivery.id,
+    installationId: delivery.installation_id,
     ownerId: delivery.owner_id,
     publisherUserId: publisher.userId,
+    repositoryId: delivery.repository_id,
     repositoryFullName: delivery.repository_full_name,
     headSha: delivery.head_sha,
+    ref: delivery.ref,
   });
-  await completeCheckRun(token, delivery.repository_full_name, checkRunId, result);
+  await completeCheckRun(token, delivery.repository_full_name, checkRunId, result.check);
+
+  if (result.emailParagraphs) {
+    await emailConnectingMember(delivery, {
+      words: pushReportWords({ ...pushDetails(delivery), title: result.check.title }, result.emailParagraphs),
+      badge: "Needs attention",
+      idempotencyKey: `github-push-report-${delivery.id}-${checkRunId}`,
+    });
+  }
+
   await finish(delivery.id, "done", "accepted", publisher.userId, null);
   return "accepted";
 }

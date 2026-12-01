@@ -61,6 +61,24 @@ export async function githubRequest<T>(
 }
 
 /**
+ * One call whose answer is raw bytes, such as a blob with the
+ * application/vnd.github.raw+json media type.
+ */
+export async function githubRequestBytes(path: string, options: { token: string }): Promise<Uint8Array> {
+  const response = await fetch(`${GITHUB_API_URL}${path}`, {
+    headers: {
+      Accept: "application/vnd.github.raw+json",
+      Authorization: `Bearer ${options.token}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "Varis",
+    },
+    signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new GithubApiError(response.status, path.split("?")[0]);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+/**
  * The app's JWT: RS256, issued 60 seconds in the past against clock drift,
  * and expiring after 9 minutes, under GitHub's 10-minute ceiling.
  */

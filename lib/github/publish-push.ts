@@ -1,40 +1,92 @@
 import "server-only";
-import { type CheckRunResult, readCommitTree } from "./repository";
+import { publishSkills, type SkillStore } from "@/lib/skills/pipeline";
+import { reportEmailParagraphs, summariseReport } from "@/lib/skills/report";
+import { supabaseSkillStore } from "@/lib/skills/store";
+import { branchHead, type CheckRunResult, readCommitTree } from "./repository";
+import { githubSkillSource } from "./skill-source";
 
-// Where an accepted push meets the skill pipeline: the publisher is a
-// member, and this turns the commit's files into skill versions.
+// Where an accepted push meets the skill pipeline: the publisher is a member
+// of the owner, so the commit's skills publish (lib/skills/pipeline.ts).
 //
-// Phase 5 stops at reading the commit's tree, which proves the installation
-// token and the Trees API work against a real repository. Phase 6 replaces
-// the body with discovery, validation, and versioning, and returns the check
-// run's real result.
+// Only the branch's newest commit publishes. A delivery processed after a
+// later push, by a slow run, a retry, or a re-run of an old check, would
+// otherwise roll skills back to older content. So the push is checked
+// against the branch's head first, and an older commit reports itself
+// superseded and publishes nothing.
 
 export type AcceptedPush = {
   token: string;
+  deliveryId: string;
+  installationId: number;
   ownerId: string;
   publisherUserId: string;
+  repositoryId: number;
   repositoryFullName: string;
   headSha: string;
+  /** The pushed branch, such as refs/heads/main. */
+  ref: string;
 };
 
-/** Publishes the skills in a pushed commit. Returns the check run's result. */
-export async function publishPush(push: AcceptedPush): Promise<CheckRunResult> {
-  const tree = await readCommitTree(push.token, push.repositoryFullName, push.headSha);
+export type PushResult = {
+  check: CheckRunResult;
+  /** For the member who connected GitHub, or null when nothing needs them. */
+  emailParagraphs: string[] | null;
+};
 
-  if (tree.truncated) {
+/** Publishes the skills in a pushed commit. */
+export async function publishPush(
+  push: AcceptedPush,
+  store: SkillStore = supabaseSkillStore,
+): Promise<PushResult> {
+  // Is this commit still the branch's newest? If someone has pushed since,
+  // publish nothing: that later push publishes the newer content.
+  const head = await branchHead(push.token, push.repositoryFullName, push.ref);
+  if (head !== push.headSha) {
     return {
-      conclusion: "failure",
-      title: "Not published: the repository is too large to read",
-      summary:
-        "GitHub listed only part of this commit's files, so Varis can't tell which skills changed. Nothing was published.",
+      check: {
+        conclusion: "neutral",
+        title: "Superseded by a newer commit",
+        summary:
+          "A newer commit is on this branch, so Varis publishes that one instead. Nothing was published from this commit.",
+      },
+      emailParagraphs: null,
     };
   }
 
-  const files = tree.entries.filter((e) => e.type === "blob").length;
-  return {
-    conclusion: "neutral",
-    title: "Received",
-    summary:
-      `Varis read ${files} files from this commit. Publishing skills from GitHub isn't switched on yet, so nothing was published.`,
-  };
+  // Every file in the commit, in one call. GitHub cuts the list short for
+  // very large repositories; a partial list can't say which skills exist,
+  // so nothing publishes.
+  const tree = await readCommitTree(push.token, push.repositoryFullName, push.headSha);
+  if (tree.truncated) {
+    return {
+      check: {
+        conclusion: "failure",
+        title: "Not published: the repository is too large to read",
+        summary:
+          "GitHub listed only part of this commit's files, so Varis can't tell which skills changed. Nothing was published.",
+      },
+      emailParagraphs: [
+        "The repository is so large that GitHub listed only part of the commit's files, so Varis couldn't tell which skills changed and published nothing. Varis can't read repositories this large yet.",
+      ],
+    };
+  }
+
+  // Publish every skill in it, then turn the result into the check run's
+  // words and, when something needs the creator, the email's.
+  const report = await publishSkills(
+    githubSkillSource({
+      token: push.token,
+      tree,
+      ownerId: push.ownerId,
+      publisherUserId: push.publisherUserId,
+      installationId: push.installationId,
+      deliveryId: push.deliveryId,
+      repositoryId: push.repositoryId,
+      repositoryFullName: push.repositoryFullName,
+      commitSha: push.headSha,
+    }),
+    store,
+  );
+
+  return { check: summariseReport(report), emailParagraphs: reportEmailParagraphs(report) };
 }

@@ -16,6 +16,24 @@ const gh = vi.hoisted(() => ({
 }));
 
 const mail = vi.hoisted(() => ({ sent: [] as Record<string, unknown>[] }));
+
+// The skill pipeline, as lib/github/publish-push.ts returns it.
+const publish = vi.hoisted(() => ({
+  calls: [] as Record<string, unknown>[],
+  fail: false,
+  result: {
+    check: { conclusion: "success", title: "Published 1 skill", summary: "..." },
+    emailParagraphs: null as string[] | null,
+  },
+}));
+
+vi.mock("./publish-push", () => ({
+  publishPush: async (push: Record<string, unknown>) => {
+    publish.calls.push(push);
+    if (publish.fail) throw new Error("GitHub answered 502 for /repos/ada/skills/git/trees");
+    return publish.result;
+  },
+}));
 const reported = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/error-reporting", () => ({ reportError: reported }));
@@ -96,7 +114,9 @@ function claimed(overrides: Record<string, unknown> = {}) {
     owner_id: "var_ownr_AAAAAAAAAAAAAA",
     owner_name: "Ada's workspace",
     connected_by_user_id: "u-ada",
+    repository_id: 7001,
     repository_full_name: "ada/skills",
+    ref: "refs/heads/main",
     head_sha: "a".repeat(40),
     sender_github_id: 1001,
     sender_login: "ada",
@@ -118,6 +138,9 @@ beforeEach(() => {
   db.calls = [];
   gh.requests = [];
   gh.fail = null;
+  publish.calls = [];
+  publish.fail = false;
+  publish.result.emailParagraphs = null;
   mail.sent = [];
   reported.mockReset();
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -145,7 +168,7 @@ describe("processGithubDelivery", () => {
     expect(gh.requests.at(-1)).toMatchObject({
       path: "/repos/ada/skills/check-runs/9100",
       method: "PATCH",
-      body: { status: "completed", conclusion: "neutral" },
+      body: { status: "completed", conclusion: "success" },
     });
     expect(rpc("finish_github_delivery")).toEqual([{
       arg_delivery_id: "d-1",
@@ -155,6 +178,33 @@ describe("processGithubDelivery", () => {
       arg_error: null,
     }]);
     expect(mail.sent).toEqual([]);
+  });
+
+  it("hands the pipeline everything a push publishes from", async () => {
+    await processGithubDelivery("d-1");
+    expect(publish.calls).toEqual([{
+      token: "ghs_test",
+      deliveryId: "d-1",
+      installationId: 5001,
+      ownerId: "var_ownr_AAAAAAAAAAAAAA",
+      publisherUserId: "u-ada",
+      repositoryId: 7001,
+      repositoryFullName: "ada/skills",
+      headSha: "a".repeat(40),
+      ref: "refs/heads/main",
+    }]);
+  });
+
+  it("emails the member who connected GitHub when skills need attention", async () => {
+    publish.result.emailParagraphs = ["notes: Not published. `name` must match."];
+    expect(await processGithubDelivery("d-1")).toBe("accepted");
+
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]).toMatchObject({
+      to: "ada@example.test",
+      idempotencyKey: "github-push-report-d-1-9100",
+    });
+    expect(mail.sent[0].text).toContain("notes: Not published.");
   });
 
   it("reuses the check run an earlier try started", async () => {
@@ -184,7 +234,7 @@ describe("processGithubDelivery", () => {
       arg_outcome: "unknown_sender",
       arg_publisher_user_id: null,
     });
-    expect(gh.requests.some((r) => r.path.includes("/git/trees/"))).toBe(false);
+    expect(publish.calls).toEqual([]);
   });
 
   it("rejects a linked user who isn't a member of the owner", async () => {
@@ -203,7 +253,7 @@ describe("processGithubDelivery", () => {
   });
 
   it("leaves a failed try pending with its error, for the retry job", async () => {
-    gh.fail = "/git/trees/";
+    publish.fail = true;
     expect(await processGithubDelivery("d-1")).toBe("errored");
 
     expect(rpc("record_github_delivery_error")).toEqual([
