@@ -36,7 +36,7 @@ export type SkillDelivery = "link" | "inline";
 export type GetSkillInput = {
   actor: AgentActor;
   /** A skill ID, an owner/name handle, or a fingerprint. */
-  skill: string;
+  identifier: string;
   delivery: SkillDelivery;
   includeBundle: boolean;
   /** Counts only when the owner's setting is agent_decides. */
@@ -98,7 +98,7 @@ export const NOT_LICENSED_MESSAGE =
 export async function getSkill(input: GetSkillInput): Promise<GetSkillResult> {
   const db = adminClient();
   const { actor } = input;
-  const ref = input.skill.trim();
+  const ref = input.identifier.trim();
 
   // 1. What was asked for. A fingerprint names an install directly, and
   // only its own agent may use it.
@@ -115,7 +115,7 @@ export async function getSkill(input: GetSkillInput): Promise<GetSkillResult> {
     return failure(
       400,
       "invalid_request",
-      "`skill` must be a skill ID (var_skll_), an owner/name handle, or a fingerprint (var_fgpt_).",
+      "`identifier` must be a skill ID (var_skll_), an owner/name handle, or a fingerprint (var_fgpt_).",
     );
   }
   if (skillId === null) return notFound("No skill matches that.");
@@ -529,7 +529,7 @@ async function notLicensed(
           handle: listing.handle,
           price_usd: creditsToUsdDecimal(listing.price_credits),
           how:
-            `To buy this agent its own copy, call get_skill with skill: "${listing.id}".`,
+            `To buy this agent its own copy, call get_skill with identifier: "${listing.id}".`,
         },
       }
       : {},

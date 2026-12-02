@@ -91,7 +91,7 @@ export function registerSkillTools(server: McpServer) {
       title: "Get a skill",
       description: GET_DESCRIPTION,
       inputSchema: z.object({
-        skill: z.string().trim().min(1)
+        identifier: z.string().trim().min(1)
           .describe(
             "A skill id (var_skll_), an owner/name handle, or an install's fingerprint (var_fgpt_).",
           ),
@@ -112,13 +112,13 @@ export function registerSkillTools(server: McpServer) {
       annotations: { readOnlyHint: false, openWorldHint: false },
     },
     async (
-      { skill, delivery, include_bundle, accept_qualifying_update },
+      { identifier, delivery, include_bundle, accept_qualifying_update },
       ctx,
     ) => {
       const requestId = newRequestId();
       const result = await getSkill({
         actor: agentFrom(ctx.http?.authInfo),
-        skill,
+        identifier,
         delivery: delivery ?? "link",
         includeBundle: include_bundle ?? false,
         acceptQualifyingUpdate: accept_qualifying_update ?? null,
@@ -195,7 +195,7 @@ export function registerSkillTools(server: McpServer) {
       title: "Report a skill",
       description: REPORT_DESCRIPTION,
       inputSchema: z.object({
-        skill: z.string().trim().min(1)
+        identifier: z.string().trim().min(1)
           .describe(
             "A skill id (var_skll_), an owner/name handle, or your install's fingerprint (var_fgpt_).",
           ),
@@ -206,11 +206,11 @@ export function registerSkillTools(server: McpServer) {
       }),
       annotations: { readOnlyHint: false, openWorldHint: false },
     },
-    async ({ skill, reason, details }, ctx) => {
+    async ({ identifier, reason, details }, ctx) => {
       const requestId = newRequestId();
       const result = await reportSkill({
         actor: agentFrom(ctx.http?.authInfo),
-        skill,
+        identifier,
         reason,
         details,
       });

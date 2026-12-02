@@ -22,11 +22,12 @@ export type ReportResult =
 
 export async function reportSkill(args: {
   actor: AgentActor;
-  skill: string;
+  /** A skill ID, an owner/name handle, or a fingerprint. */
+  identifier: string;
   reason: ReportReason;
   details: string; 
 }): Promise<ReportResult> {
-  const subjectId = await reportSubject(args.skill.trim());
+  const subjectId = await reportSubject(args.identifier.trim());
   if (!subjectId) {
     return { ok: false, status: 404, error: { code: "not_found", message: "No skill matches that." } };
   }

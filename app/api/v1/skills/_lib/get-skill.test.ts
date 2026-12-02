@@ -58,7 +58,7 @@ const FINGERPRINT = "var_fgpt_grace000000001";
 
 const input = (overrides = {}) => ({
   actor: ACTOR,
-  skill: SKILL,
+  identifier: SKILL,
   delivery: "link" as const,
   includeBundle: false,
   acceptQualifyingUpdate: null,
@@ -110,7 +110,7 @@ describe("getSkill", () => {
   });
 
   it("finds a skill by its owner/name handle", async () => {
-    const result = await getSkill(input({ skill: "ada/notes" }));
+    const result = await getSkill(input({ identifier: "ada/notes" }));
     expect(result.ok && result.body.status).toBe("installed");
   });
 
@@ -151,7 +151,7 @@ describe("getSkill", () => {
       data: [{ status: "updated", fingerprint: FINGERPRINT, skill_version_id: VERSION, tier: "qualifying", charged_credits: 1025, problem: null, shortfall_credits: null, replaced_skill_id: null }],
     });
 
-    const result = await getSkill(input({ skill: FINGERPRINT }));
+    const result = await getSkill(input({ identifier: FINGERPRINT }));
     expect(result).toMatchObject({ ok: true, body: { status: "updated", charged_usd: "0.1025", notices: [] } });
     expect(result.ok && result.body.bundle).toBeDefined();
   });
@@ -174,7 +174,7 @@ describe("getSkill", () => {
       data: [{ status: "declined", fingerprint: FINGERPRINT, skill_version_id: VERSION, tier: "qualifying", charged_credits: 0, problem: "needs_acceptance", shortfall_credits: null, replaced_skill_id: null }],
     });
 
-    const result = await getSkill(input({ skill: FINGERPRINT }));
+    const result = await getSkill(input({ identifier: FINGERPRINT }));
     expect(result).toMatchObject({ ok: true, body: { status: "update_declined" } });
     expect(result.ok && result.body.notices[0]).toContain("accept_qualifying_update: true");
   });
@@ -185,14 +185,14 @@ describe("getSkill", () => {
       data: [{ status: "updated", fingerprint: FINGERPRINT, skill_version_id: VERSION, tier: "free", charged_credits: 0, problem: null, shortfall_credits: null, replaced_skill_id: "var_skll_oldnotes0000001" }],
     });
 
-    const result = await getSkill(input({ skill: FINGERPRINT }));
+    const result = await getSkill(input({ identifier: FINGERPRINT }));
     expect(result.ok && result.body.notices[0]).toContain("var_skll_oldnotes0000001, was deprecated");
   });
 
   it("refuses another agent's fingerprint, offering a copy of the agent's own", async () => {
     installFor("var_agnt_someoneelse001");
 
-    const result = await getSkill(input({ skill: FINGERPRINT }));
+    const result = await getSkill(input({ identifier: FINGERPRINT }));
     expect(result).toMatchObject({
       ok: false,
       status: 403,
@@ -201,6 +201,6 @@ describe("getSkill", () => {
   });
 
   it("rejects a reference that isn't an ID, a handle, or a fingerprint", async () => {
-    expect(await getSkill(input({ skill: "not a skill" }))).toMatchObject({ ok: false, status: 400 });
+    expect(await getSkill(input({ identifier: "not a skill" }))).toMatchObject({ ok: false, status: 400 });
   });
 });
