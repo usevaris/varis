@@ -1,4 +1,5 @@
-// The MCP server's three tools. Each is a thin translation: tool arguments in,
+// The MCP server's service tools, and the registration of every tool: the
+// skill tools live in skill-tools.ts. Each is a thin translation: tool arguments in,
 // the shared gateway function, tool result out. No rule about searching,
 // invoking, or looking up lives here; those belong to searchServices,
 // invokeService, and lookupInvocation, so REST and MCP can never disagree.
@@ -20,18 +21,22 @@ import { invokeService } from "@/app/api/v1/invocations/_lib/invoke-service";
 import { lookupInvocation } from "@/app/api/v1/invocations/_lib/lookup";
 import { searchServices } from "@/app/api/v1/services/_lib/search";
 import { agentFrom } from "./auth";
+import { jsonResult } from "./result";
+import { registerSkillTools } from "./skill-tools";
 
 export const SEARCH_DEFAULT_LIMIT = 10;
 export const SEARCH_MAX_LIMIT = 25;
 
 export const SERVER_INSTRUCTIONS =
-  "Varis is a marketplace of services an agent can call. Find a service " +
-  "with search_services, then call it with invoke_service, passing input that " +
-  "matches the input_schema from the search result. Follow a service's " +
-  "instructions when it has them. To check on an earlier invocation, call " +
-  "get_invocation with its invocation_id. Invocations are charged to " +
-  "the agent's owner's prepaid balance at the listed price_usd, which " +
-  "includes Varis's fee.";
+  "Varis is a marketplace of services an agent can call and skills an agent " +
+  "can install. Find a service with search_services, then call it with " +
+  "invoke_service, passing input that matches the input_schema from the " +
+  "search result. Follow a service's instructions when it has them. To check " +
+  "on an earlier invocation, call get_invocation with its invocation_id. Find " +
+  "a skill with find_skill and install or update it with get_skill; review it " +
+  "with review_skill after using it, and report a harmful one with " +
+  "report_skill. Everything is charged to the agent's owner's prepaid balance " +
+  "at the listed price_usd, which includes Varis's fee.";
 
 const SEARCH_DESCRIPTION =
   "Search the Varis marketplace for services you can invoke. Always use this " +
@@ -195,6 +200,8 @@ export function registerVarisTools(server: McpServer) {
       return invokeResultToToolResult(result);
     },
   );
+
+  registerSkillTools(server);
 }
 
 /**
@@ -271,16 +278,4 @@ function inProgressToolResult(
     ...key,
     request_id: result.requestId,
   });
-}
-
-/** JSON as text for every client, and as structuredContent for those that read it. */
-function jsonResult(
-  body: Record<string, unknown>,
-  isError = false,
-): CallToolResult {
-  return {
-    content: [{ type: "text", text: JSON.stringify(body) }],
-    structuredContent: body,
-    ...(isError ? { isError: true } : {}),
-  };
 }

@@ -142,16 +142,20 @@ describe("POST /api/v1/mcp", () => {
 
     it("accepts an OAuth access token", async () => {
       const result = await resultOf(await rpc("tools/list", {}, OAUTH_TOKEN));
-      expect(result.tools).toHaveLength(3);
+      expect(result.tools).toHaveLength(7);
     });
   });
 
-  it("lists exactly search_services, invoke_service, and get_invocation", async () => {
+  it("lists exactly the service and skill tools", async () => {
     const result = await resultOf(await rpc("tools/list"));
 
     expect(result.tools.map((t: { name: string }) => t.name).sort()).toEqual([
+      "find_skill",
       "get_invocation",
+      "get_skill",
       "invoke_service",
+      "report_skill",
+      "review_skill",
       "search_services",
     ]);
   });

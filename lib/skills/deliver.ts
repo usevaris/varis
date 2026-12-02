@@ -3,13 +3,22 @@ import { createHash } from "node:crypto";
 import { adminClient } from "@/lib/supabase/admin";
 import { buildBundle } from "./bundle";
 import { storageKey, supabaseSkillStore } from "./store";
-import { tarGzip } from "./tar";
+import { type TarFile, tarGzip } from "./tar";
 
 // Delivering a version to an agent: everything a bundle needs, read from the
 // database (one query) and the skills bucket on service_role, built into a
 // .tar.gz.
 // get_skill (Phase 9) calls deliveredArchive for the archive's SHA-256 and
 // the link; the link's route calls it again to serve the same bytes.
+
+export type DeliveredBundle = {
+  /** The skill's name: the folder the bundle sits in. */
+  skillName: string;
+  /** Every file, each path under the skill's name. */
+  files: TarFile[];
+  /** The version's publish time, which stamps every archive entry. */
+  publishedAt: Date;
+};
 
 export type DeliveredArchive = {
   /** The skill's name: the folder the archive unpacks to. */
@@ -44,6 +53,16 @@ type VersionRow = {
 export async function deliveredArchive(
   args: { versionId: string; fingerprint: string },
 ): Promise<DeliveredArchive | null> {
+  const bundle = await deliveredBundle(args);
+  if (!bundle) return null;
+  const bytes = tarGzip(bundle.files, bundle.publishedAt);
+  return { skillName: bundle.skillName, bytes, sha256: createHash("sha256").update(bytes).digest("hex") };
+}
+
+/** One agent's bundle of a version, as files, or null when the version doesn't exist. */
+export async function deliveredBundle(
+  args: { versionId: string; fingerprint: string },
+): Promise<DeliveredBundle | null> {
   // The version, its skill, and the skill's owner, in one read.
   const { data: version, error } = await adminClient()
     .from("skill_versions")
@@ -81,10 +100,5 @@ export async function deliveredArchive(
         storageKey(version.storage_prefix, path),
       ),
   });
-  const bytes = tarGzip(files, new Date(version.created_at));
-  return {
-    skillName: skill.name,
-    bytes,
-    sha256: createHash("sha256").update(bytes).digest("hex"),
-  };
+  return { skillName: skill.name, files, publishedAt: new Date(version.created_at) };
 }

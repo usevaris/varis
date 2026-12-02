@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
   // (lib/fill-template.ts).
   outputFileTracingIncludes: {
     "/api/v1/skills/**": ["./lib/licenses/templates/**", "./lib/skills/templates/**"],
+    "/api/v1/mcp": ["./lib/licenses/templates/**", "./lib/skills/templates/**"],
   },
   async headers() {
     return [
