@@ -172,6 +172,12 @@ revoke execute on function public.install_skill(text, text, text[], uuid) from a
 grant execute on function public.install_skill(text, text, text[], uuid) to service_role;
 revoke execute on function public.skill_install_stats(text, uuid, text) from anon, authenticated;
 grant execute on function public.skill_install_stats(text, uuid, text) to service_role;
+revoke execute on function public.search_skills(text, text, integer, text) from anon, authenticated;
+grant execute on function public.search_skills(text, text, integer, text) to service_role;
+revoke execute on function public.review_skill(text, text, integer, integer, integer, bigint, bigint, text, text, text) from anon, authenticated;
+grant execute on function public.review_skill(text, text, integer, integer, integer, bigint, bigint, text, text, text) to service_role;
+revoke execute on function public.submit_report(text, text, text, text) from anon, authenticated;
+grant execute on function public.submit_report(text, text, text, text) to service_role;
 revoke execute on function public.deliver_skill_update(text, text, boolean) from anon, authenticated;
 grant execute on function public.deliver_skill_update(text, text, boolean) to service_role;
 revoke execute on function public.reverse_charge(text, text, text) from anon, authenticated;
