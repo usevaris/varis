@@ -10,7 +10,7 @@
 
 begin;
 
-select plan (26);
+select plan (28);
 
 -- Fixtures -------------------------------------------------------------------
 --
@@ -248,6 +248,28 @@ select is (
     where invocation_id = (select id from let_paid) and transaction_type = 'reversal'),
   2::bigint,
   'one reversal per parent'
+);
+
+-- Reversing by the charge: reverse_charge takes the charge's ID and finds
+-- its earning, for calls as for skills.
+create temporary table let_paid_again as
+select id from public.begin_invocation (
+  'var_agnt_feetestagent01', 'var_serv_feetestpaid001', 'idem-fee-paid-again', 'req-fee-paid-again', null
+);
+
+select is (
+  (select acting_agent_id from pg_temp.charge_row ((select id from let_paid_again))),
+  'var_agnt_feetestagent01',
+  'a call''s hold names the agent that spent it'
+);
+
+select public.settle_invocation ((select id from let_paid_again));
+
+select is (
+  (select count (*) from public.reverse_charge (
+    (select (pg_temp.charge_row ((select id from let_paid_again))).id), 'test reversal by charge')),
+  2::bigint,
+  'reverse_charge reverses a call''s charge and its earning together'
 );
 
 -- A free call ----------------------------------------------------------------

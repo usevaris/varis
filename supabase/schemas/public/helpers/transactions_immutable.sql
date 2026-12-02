@@ -21,6 +21,7 @@ begin
     or new.gross_credits is distinct from old.gross_credits
     or new.fee_credits is distinct from old.fee_credits
     or new.invocation_id is distinct from old.invocation_id
+    or new.acting_agent_id is distinct from old.acting_agent_id
     or new.parent_transaction_id is distinct from old.parent_transaction_id
     or new.payout_period is distinct from old.payout_period
     or new.idempotency_key is distinct from old.idempotency_key

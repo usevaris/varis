@@ -51,12 +51,13 @@ begin
     -- date_trunc uses the database timezone, which is UTC. An owner in Lagos
     -- sees their day roll over at 1am local. Worth stating in the docs rather
     -- than solving.
+    --
+    -- Every spending row names its agent (acting_agent_id), so calls and
+    -- skill charges (Q13), and whatever comes next, are one sum.
     select coalesce(-sum(t.credits), 0) into let_spent_today
     from public.transactions as t
-    join public.invocations as i on i.id = t.invocation_id
-    where t.transaction_type = 'invocation'
+    where t.acting_agent_id = arg_agent_id
       and t.status in ('hold', 'settled')
-      and i.agent_id = arg_agent_id
       and t.created_at >= date_trunc('day', now());
 
     if let_spent_today + arg_credits > let_agent.daily_credit_limit then

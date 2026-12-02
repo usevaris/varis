@@ -61,7 +61,7 @@ as $$
     on p.id = t.parent_transaction_id
   where (arg_owner_id is null or t.owner_id = arg_owner_id)
     and (
-      (t.transaction_type = 'earning'
+      (t.transaction_type in ('earning', 'skill_earning')
         and t.status = 'settled'
         and t.completed_at <= arg_cutoff)
       or (t.transaction_type = 'payout'
@@ -70,7 +70,7 @@ as $$
         and t.status = 'settled')
       or (t.transaction_type = 'reversal'
         and (
-          (p.transaction_type = 'earning' and p.completed_at <= arg_cutoff)
+          (p.transaction_type in ('earning', 'skill_earning') and p.completed_at <= arg_cutoff)
           or p.transaction_type in ('payout', 'transfer_out')
         ))
     )

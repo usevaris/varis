@@ -98,11 +98,11 @@ begin
 
   insert into public.transactions (
     owner_id, transaction_type, credits, gross_credits, fee_credits,
-    status, invocation_id, held_at
+    status, invocation_id, acting_agent_id, held_at
   )
   values (
     let_invocation.agent_owner_id, 'invocation', -let_credits, let_credits, let_fee,
-    'hold', arg_invocation_id, now()
+    'hold', arg_invocation_id, let_invocation.agent_id, now()
   )
   returning id into let_transaction_id;
 
