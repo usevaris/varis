@@ -4,9 +4,10 @@ import { VARIS_API_HOST, VARIS_DOCS_ORIGIN } from "./lib/constants";
 
 const nextConfig: NextConfig = {
   // Files a route reads from disk, which Next can't see from imports alone:
-  // skill bundles generate LICENSE.txt from lib/licenses/templates/.
+  // skill bundles fill VARIS.md and LICENSE.txt from templates
+  // (lib/fill-template.ts).
   outputFileTracingIncludes: {
-    "/api/v1/skills/**": ["./lib/licenses/templates/**"],
+    "/api/v1/skills/**": ["./lib/licenses/templates/**", "./lib/skills/templates/**"],
   },
   async headers() {
     return [

@@ -1,5 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { fillTemplate, readTemplate } from "@/lib/fill-template";
 import spdx from "./spdx-licences.json";
 
 // Settling a skill's licence. Every bundle an agent receives carries a
@@ -156,7 +155,7 @@ function namedFile(value: string, paths: string[]): string | null {
 export const DEFAULT_LICENCE_ID = "LicenseRef-Varis";
 
 /** Where the templates live, one <identifier>.txt per licence. */
-const TEMPLATES = join(process.cwd(), "lib", "licenses", "templates");
+const TEMPLATES = "lib/licenses/templates";
 
 /**
  * LICENSE.txt for a version with no licence file of its own: the template
@@ -175,9 +174,9 @@ export async function generatedLicenceText(args: {
   if (id !== DEFAULT_LICENCE_ID && byLowerCase.get(id.toLowerCase())?.id !== id) {
     throw new Error(`${id} isn't an SPDX identifier`);
   }
-  const template = await readFile(join(TEMPLATES, `${id}.txt`), "utf8");
-  return template
-    .replaceAll("{{year}}", String(args.year))
-    .replaceAll("{{owner}}", args.ownerName)
-    .replaceAll("{{fingerprint}}", args.fingerprint);
+  return fillTemplate(await readTemplate(`${TEMPLATES}/${id}.txt`), {
+    year: args.year,
+    owner: args.ownerName,
+    fingerprint: args.fingerprint,
+  });
 }

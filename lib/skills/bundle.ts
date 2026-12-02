@@ -1,4 +1,5 @@
-import { MCP_RESOURCE_URL } from "@/lib/constants";
+import { DOCS_PATH, MCP_RESOURCE_URL, VARIS_APP_URL } from "@/lib/constants";
+import { fillTemplate, readTemplate } from "@/lib/fill-template";
 import { deliverSkillMd } from "./frontmatter";
 import { GENERATED_LICENCE_FILE, generatedLicenceText, type SkillLicence } from "./license";
 import type { TarFile } from "./tar";
@@ -15,7 +16,8 @@ import type { TarFile } from "./tar";
 //                        this skill, read `VARIS.md`." at the top of the body
 //                        (deliverSkillMd).
 //   VARIS.md             about the skill, its updates, the Varis MCP server,
-//                        and reviewing and reporting it (varisMd).
+//                        and reviewing and reporting it: the template in
+//                        lib/skills/templates/VARIS.md, filled in (varisMd).
 //   LICENSE.txt          only when the creator ships no licence file:
 //                        generated from the SPDX identifier, or Varis's
 //                        default (license.ts).
@@ -69,7 +71,7 @@ export async function buildBundle(input: BundleInput): Promise<TarFile[]> {
 
   // What Varis adds: VARIS.md always, LICENSE.txt when the creator has no
   // licence file.
-  files.push({ path: at(VARIS_MD), bytes: new TextEncoder().encode(varisMd(input, licenceFile)), executable: false });
+  files.push({ path: at(VARIS_MD), bytes: new TextEncoder().encode(await varisMd(input, licenceFile)), executable: false });
   if (version.licence.file === null) {
     const text = await generatedLicenceText({
       spdxId: version.licence.spdxId,
@@ -82,43 +84,24 @@ export async function buildBundle(input: BundleInput): Promise<TarFile[]> {
   return files;
 }
 
+/** Where VARIS.md's text lives, edited as Markdown. */
+const VARIS_MD_TEMPLATE = "lib/skills/templates/VARIS.md";
+
 /** VARIS.md: what an agent needs to know about where the skill came from. */
-export function varisMd(input: BundleInput, licenceFile: string): string {
+export async function varisMd(input: BundleInput, licenceFile: string): Promise<string> {
   const { skill, version, fingerprint } = input;
   const handle = skill.ownerSlug ? `${skill.ownerSlug}/${skill.name}` : skill.id;
-  return `# About this skill
-
-\`${skill.name}\` comes from Varis, published by ${skill.ownerName}. This is
-version ${version.number}.
-
-${skill.description}
-
-- Skill: \`${handle}\` (ID \`${skill.id}\`)
-- Fingerprint: \`${fingerprint}\`. It identifies this install: this skill on
-  the agent it was delivered to. Keep it: Varis uses it to send this copy its
-  updates.
-- Licence: \`${licenceFile}\`
-
-## Get updates
-
-Varis delivers the creator's updates to this agent. To check for one, call
-the Varis MCP server's \`get_skill\` tool with the fingerprint above. Varis
-answers that the skill is up to date, or sends the latest version to unpack
-over this folder.
-
-From a terminal, \`varis skills update ${handle}\` does the same.
-
-## Connect the Varis MCP server
-
-If your client doesn't list Varis's tools, add the server at
-${MCP_RESOURCE_URL} and sign in when it asks. In Claude Code:
-
-    claude mcp add --transport http varis ${MCP_RESOURCE_URL}
-
-## Review and report
-
-After using the skill, tell the creator how it went with the
-\`review_skill\` tool. Report abuse, security risks, or commands that do more
-than the skill says with \`report_skill\`.
-`;
+  return fillTemplate(await readTemplate(VARIS_MD_TEMPLATE), {
+    name: skill.name,
+    owner: skill.ownerName,
+    version: version.number,
+    description: skill.description,
+    handle,
+    skill_id: skill.id,
+    fingerprint,
+    licence_file: licenceFile,
+    mcp_url: MCP_RESOURCE_URL,
+    site_url: VARIS_APP_URL,
+    connect_url: `${VARIS_APP_URL}${DOCS_PATH}/use/connect-an-assistant`,
+  });
 }

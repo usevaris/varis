@@ -79,5 +79,7 @@ describe("buildBundle", () => {
     expect(varis).toContain("var_fgpt_00000000000001");
     expect(varis).toContain("varis skills update ada/notes");
     expect(varis).toContain("/mcp");
+    expect(varis).toContain("/docs/use/connect-an-assistant");
+    expect(varis).not.toMatch(/claude/i);
   });
 });
