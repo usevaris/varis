@@ -149,6 +149,10 @@ comment on function public.new_skill_id() is
 --                               publishes (L4).
 -- Both linked_ errors carry the repository's owner/name as their detail.
 --
+-- owner_slug_required: the owner has no slug yet. Skills are installed as
+-- owner/name, so the dashboard asks for one before the first repository or
+-- upload; this is the backstop.
+--
 -- arg_predecessor_skill_id names the skill this one replaces, found by
 -- rename or re-add detection: it's deprecated, and points here.
 create or replace function public.publish_skill(
@@ -185,6 +189,9 @@ declare
 begin
   if not public.is_member(arg_owner_id, arg_user_id) then
     raise exception 'not_a_member' using errcode = '42501';
+  end if;
+  if (select o.slug from public.owners as o where o.id = arg_owner_id) is null then
+    raise exception 'owner_slug_required' using errcode = 'P0001';
   end if;
   if let_kind is null or let_kind not in ('github', 'upload') then
     raise exception 'invalid_source' using errcode = '22023';

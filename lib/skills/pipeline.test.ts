@@ -9,6 +9,7 @@ import {
   type SkillSource,
   type SkillStore,
   type StoredSkill,
+  OWNER_SLUG_REQUIRED,
   UNCATEGORISED_NOTICE,
 } from "./pipeline";
 import type { SourceFile } from "./discover";
@@ -159,6 +160,12 @@ function storePrevious(skill: StoredSkill, repo: Repo): void {
 }
 
 describe("publishSkills", () => {
+  it("fails a skill when the owner has no slug yet, saying how to fix it", async () => {
+    store.nextResult = { kind: "owner_slug_required" };
+    const report = await publishSkills(source(REPO), store);
+    expect(report.skills[0].outcome).toEqual({ kind: "failed", problems: [OWNER_SLUG_REQUIRED] });
+  });
+
   it("publishes a new skill's first version under a new ID, storing its files there", async () => {
     const report = await publishSkills(source(REPO), store);
 

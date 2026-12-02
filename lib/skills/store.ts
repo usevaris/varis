@@ -361,6 +361,8 @@ function publishRefusal(
       return { kind: "linked_elsewhere", repository: error.details ?? "another repository" };
     case "skill_linked_to_repository":
       return { kind: "linked_to_repository", repository: error.details ?? "a repository" };
+    case "owner_slug_required":
+      return { kind: "owner_slug_required" };
     default:
       throw new Error(`publish_skill failed: ${error.code} ${error.message}`);
   }

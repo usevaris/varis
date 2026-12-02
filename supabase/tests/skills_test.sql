@@ -9,20 +9,29 @@ begin;
 
 -- Recount when you add or remove a test:
 --   grep -cE '^select (has_|col_|is\(|isnt\(|ok\(|matches\(|throws_ok\(|lives_ok\(|results_eq\()' skills_test.sql
-select plan(63);
+select plan(64);
 
 -- Fixtures ------------------------------------------------------------------
 
 -- Ada and Grace each sign up, and each gets an owner of their own.
 insert into auth.users (id, email) values
   ('c0000000-0000-0000-0000-000000000001', 'ada@example.test'),
-  ('c0000000-0000-0000-0000-000000000002', 'grace@example.test');
+  ('c0000000-0000-0000-0000-000000000002', 'grace@example.test'),
+  ('c0000000-0000-0000-0000-000000000003', 'brook@example.test');
 
 create temporary table t_owner on commit drop as
 select m.user_id, m.owner_id
 from public.members as m
 where m.user_id in ('c0000000-0000-0000-0000-000000000001',
-                    'c0000000-0000-0000-0000-000000000002');
+                    'c0000000-0000-0000-0000-000000000002',
+                    'c0000000-0000-0000-0000-000000000003');
+
+-- Ada and Grace pick their slugs, as the dashboard asks before a first
+-- publish. Brook doesn't.
+update public.owners set slug = 'ada-skills'
+where id = (select owner_id from t_owner where user_id = 'c0000000-0000-0000-0000-000000000001');
+update public.owners set slug = 'grace-skills'
+where id = (select owner_id from t_owner where user_id = 'c0000000-0000-0000-0000-000000000002');
 
 create temporary table t_ids (key text primary key, value text) on commit drop;
 
@@ -129,6 +138,15 @@ select throws_ok(
       '{"kind": "upload"}', '{"price_credits": 0, "categories": []}', null)$$,
   '42501', 'not_a_member',
   'a user cannot publish to an owner they are not a member of'
+);
+
+select throws_ok(
+  $$select * from public.publish_skill(
+      (select owner_id from t_owner where user_id = 'c0000000-0000-0000-0000-000000000003'),
+      'c0000000-0000-0000-0000-000000000003', public.new_skill_id(), 'release-notes', null, null,
+      '{"kind": "upload"}', '{"price_credits": 0, "categories": []}', null)$$,
+  'P0001', 'owner_slug_required',
+  'an owner publishes only once it has a slug'
 );
 
 select throws_ok(

@@ -1,9 +1,29 @@
 import { bundleChange } from "./diff";
-import { type BundleFile, bundleHash, gitBlobSha, isOutsideBundle } from "./hashes";
-import { type DiscoveredSkill, discoverSkills, type SourceFile } from "./discover";
+import {
+  type BundleFile,
+  bundleHash,
+  gitBlobSha,
+  isOutsideBundle,
+} from "./hashes";
+import {
+  type DiscoveredSkill,
+  discoverSkills,
+  type SourceFile,
+} from "./discover";
 import { resolveLicence, type SkillLicence } from "./license";
-import { parseSkillMd, prepareSkillMd, skillMdNameFreeHash } from "./frontmatter";
-import { type Listing, MAX_BUNDLE_BYTES, MAX_FILE_BYTES, MAX_FILES, MAX_PATH_LENGTH, readListing } from "./listing";
+import {
+  parseSkillMd,
+  prepareSkillMd,
+  skillMdNameFreeHash,
+} from "./frontmatter";
+import {
+  type Listing,
+  MAX_BUNDLE_BYTES,
+  MAX_FILE_BYTES,
+  MAX_FILES,
+  MAX_PATH_LENGTH,
+  readListing,
+} from "./listing";
 import { storageKey, versionStoragePrefix } from "./store";
 import {
   changeBasisPoints,
@@ -13,7 +33,10 @@ import {
   SUCCESSOR_SIMILARITY,
   type UpdateTier,
 } from "./updates";
-import { validateSkillVersion, type ValidationVerdict } from "./validate-version";
+import {
+  validateSkillVersion,
+  type ValidationVerdict,
+} from "./validate-version";
 
 // Publishing the skills in a set of files: a push's commit or an uploaded
 // folder. Source-agnostic: GitHub (lib/github/skill-source.ts) and uploads
@@ -134,7 +157,8 @@ export type PublishResult =
   | { kind: "published"; versionNumber: number | null; created: boolean }
   | { kind: "link_required" }
   | { kind: "linked_elsewhere"; repository: string }
-  | { kind: "linked_to_repository"; repository: string };
+  | { kind: "linked_to_repository"; repository: string }
+  | { kind: "owner_slug_required" };
 
 /** The database and Storage, as the pipeline uses them (lib/skills/store.ts). */
 export interface SkillStore {
@@ -157,7 +181,9 @@ export interface SkillStore {
     presentNames: string[];
   }): Promise<string[]>;
   /** Asks the owner to let the push's repository take over a dashboard skill. */
-  requestSkillLink(args: { ownerId: string; name: string; deliveryId: string }): Promise<void>;
+  requestSkillLink(
+    args: { ownerId: string; name: string; deliveryId: string },
+  ): Promise<void>;
 }
 
 export type SkillOutcome =
@@ -196,9 +222,16 @@ export type PipelineReport = {
 export const UNCATEGORISED_NOTICE =
   "Listed with no category, so agents searching by category won't find it. Add `categories` to the frontmatter's `metadata`, such as `categories: \"writing, productivity\"`.";
 
+export const OWNER_SLUG_REQUIRED =
+  "Your workspace needs a handle before it publishes. Skills are installed as handle/name. Pick a handle from the Varis dashboard, then push again.";
+
 /** The notice for category names Varis doesn't have. */
 export function droppedCategoriesNotice(names: string[]): string {
-  return `Left out ${names.map((n) => `\`${n}\``).join(", ")}: ${names.length === 1 ? "it isn't a recognised skill category" : "they aren't recognised skill categories"}.`;
+  return `Left out ${names.map((n) => `\`${n}\``).join(", ")}: ${
+    names.length === 1
+      ? "it isn't a recognised skill category"
+      : "they aren't recognised skill categories"
+  }.`;
 }
 
 /** Files read or written at once. */
@@ -222,14 +255,19 @@ type Plan = {
 };
 
 /** Publishes every skill in `source`, and reports what happened to each. */
-export async function publishSkills(source: SkillSource, store: SkillStore): Promise<PipelineReport> {
+export async function publishSkills(
+  source: SkillSource,
+  store: SkillStore,
+): Promise<PipelineReport> {
   // Set up. Find the skill folders in the files (no file is read yet), and
   // load the owner's existing skills once, by name, to compare against.
   // `blobs` reads each file at most once, however many steps ask for it.
   // The skill categories are loaded only when the first skill needs them,
   // then reused.
   const discovery = discoverSkills(source.files, source.rootName);
-  const existing = new Map((await store.loadOwnerSkills(source.ownerId)).map((s) => [s.name, s]));
+  const existing = new Map(
+    (await store.loadOwnerSkills(source.ownerId)).map((s) => [s.name, s]),
+  );
   const blobs = blobReader(source.readBlob);
   let categories: Promise<Set<string>> | null = null;
   const skillCategories = () => (categories ??= store.skillCategorySlugs());
@@ -248,7 +286,14 @@ export async function publishSkills(source: SkillSource, store: SkillStore): Pro
   // new skills at once.
   const plans: Plan[] = [];
   for (const skill of discovery.skills) {
-    const step = await planSkill(skill, existing.get(skill.name), source, store, blobs, skillCategories);
+    const step = await planSkill(
+      skill,
+      existing.get(skill.name),
+      source,
+      store,
+      blobs,
+      skillCategories,
+    );
     if ("report" in step) reports.push(step.report);
     else plans.push(step.plan);
   }
@@ -256,8 +301,15 @@ export async function publishSkills(source: SkillSource, store: SkillStore): Pro
   // Every skill folder in this push, failed ones included: a skill that
   // failed is still in the repository, so it mustn't be deprecated. Match
   // new skills to skills that disappeared, for renames and re-adds.
-  const presentNames = [...discovery.skills, ...discovery.failed].map((s) => s.name);
-  assignPredecessors(plans, [...existing.values()], source, new Set(presentNames));
+  const presentNames = [...discovery.skills, ...discovery.failed].map((s) =>
+    s.name
+  );
+  assignPredecessors(
+    plans,
+    [...existing.values()],
+    source,
+    new Set(presentNames),
+  );
 
   // Carry out each plan: store its files, then write it to the database.
   for (const plan of plans) {
@@ -277,7 +329,10 @@ export async function publishSkills(source: SkillSource, store: SkillStore): Pro
     : [];
 
   // Report in folder order, the order the creator sees in their repository.
-  reports.sort((a, b) => (a.folder < b.folder ? -1 : a.folder > b.folder ? 1 : 0));
+  reports.sort((
+    a,
+    b,
+  ) => (a.folder < b.folder ? -1 : a.folder > b.folder ? 1 : 0));
   return { skills: reports, deprecated, warnings: discovery.warnings };
 }
 
@@ -300,7 +355,9 @@ async function planSkill(
   //    dashboard skill also asks the owner to approve the link.
   const conflict = sourceConflict(existing, source);
   if (conflict) {
-    if (conflict.kind === "link_required") await requestLink(skill.name, source, store);
+    if (conflict.kind === "link_required") {
+      await requestLink(skill.name, source, store);
+    }
     return report(conflict);
   }
 
@@ -311,8 +368,10 @@ async function planSkill(
   //    a push that changed some other skill or no skill at all.
   const treeSha = source.folderTreeShas?.get(skill.folder) ?? null;
   if (
-    source.github && existing && !existing.deprecated && existing.latest && treeSha &&
-    existing.githubRepositoryId === source.github.repositoryId && existing.lastTreeSha === treeSha
+    source.github && existing && !existing.deprecated && existing.latest &&
+    treeSha &&
+    existing.githubRepositoryId === source.github.repositoryId &&
+    existing.lastTreeSha === treeSha
   ) {
     // A retry of the push that published it reports what it did.
     return existing.latest.githubDeliveryId === source.github.deliveryId
@@ -338,25 +397,42 @@ async function planSkill(
   for (const f of skill.files) {
     if (isOutsideBundle(f.path)) continue;
     if (f.mode === "120000") {
-      notices.push(`\`${f.path}\` is a symbolic link, which a skill can't hold, so it's left out.`);
+      notices.push(
+        `\`${f.path}\` is a symbolic link, which a skill can't hold, so it's left out.`,
+      );
       continue;
     }
-    files.push({ path: f.path, blobSha: f.blobSha, size: f.size, executable: f.mode === "100755" });
+    files.push({
+      path: f.path,
+      blobSha: f.blobSha,
+      size: f.size,
+      executable: f.mode === "100755",
+    });
   }
 
   //    Then the size limits. The file list already gives every size, so a
   //    skill that's too big fails here, before anything is downloaded.
   const limitProblems = checkLimits(files);
-  if (limitProblems.length > 0) return report({ kind: "failed", problems: limitProblems }, notices);
+  if (limitProblems.length > 0) {
+    return report({ kind: "failed", problems: limitProblems }, notices);
+  }
 
   //    Then SKILL.md, the one file read: download it, and refuse it if it
   //    isn't text.
   const skillMd = files.find((f) => f.path === "SKILL.md");
   if (!skillMd) {
-    return report({ kind: "failed", problems: ["`SKILL.md` must be a regular file, not a link."] }, notices);
+    return report({
+      kind: "failed",
+      problems: ["`SKILL.md` must be a regular file, not a link."],
+    }, notices);
   }
   const text = await blobs.text(skillMd.blobSha);
-  if (text === null) return report({ kind: "failed", problems: ["`SKILL.md` isn't UTF-8 text."] }, notices);
+  if (text === null) {
+    return report({
+      kind: "failed",
+      problems: ["`SKILL.md` isn't UTF-8 text."],
+    }, notices);
+  }
 
   //    Then what SKILL.md declares: its frontmatter, the listing in its
   //    metadata, and its licence. Each later check needs the frontmatter,
@@ -384,8 +460,12 @@ async function planSkill(
   //    the skill: a deprecated licence identifier, categories Varis doesn't
   //    have, or no category at all.
   notices.push(...licence.warnings);
-  if (listing.listing.dropped.length > 0) notices.push(droppedCategoriesNotice(listing.listing.dropped));
-  if (listing.listing.categories.length === 0) notices.push(UNCATEGORISED_NOTICE);
+  if (listing.listing.dropped.length > 0) {
+    notices.push(droppedCategoriesNotice(listing.listing.dropped));
+  }
+  if (listing.listing.categories.length === 0) {
+    notices.push(UNCATEGORISED_NOTICE);
+  }
 
   //    Take `price` and `categories` out of SKILL.md. If that changed the
   //    file, keep the new bytes in `rewritten`, for upload, and give
@@ -396,7 +476,10 @@ async function planSkill(
   if (storedText !== text) {
     const bytes = new TextEncoder().encode(storedText);
     rewritten.set("SKILL.md", bytes);
-    Object.assign(skillMd, { blobSha: gitBlobSha(bytes), size: bytes.byteLength });
+    Object.assign(skillMd, {
+      blobSha: gitBlobSha(bytes),
+      size: bytes.byteLength,
+    });
   }
 
   // 4. A new version, or only a new listing?
@@ -406,7 +489,10 @@ async function planSkill(
   //    size) are for rename detection later.
   const hash = bundleHash(files);
   const skillMdHash = skillMdNameFreeHash(storedText);
-  const fingerprint = files.map((f) => ({ hash: f.path === "SKILL.md" ? skillMdHash : f.blobSha, size: f.size }));
+  const fingerprint = files.map((f) => ({
+    hash: f.path === "SKILL.md" ? skillMdHash : f.blobSha,
+    size: f.size,
+  }));
 
   //    A new skill needs its ID now: its files go in a folder named after
   //    it, before the database has a row for it.
@@ -432,7 +518,14 @@ async function planSkill(
     });
     verdictReasons = verdict.reasons;
     const update = existing?.latest
-      ? await classifyUpdate(existing, existing.latest, files, rewritten, store, blobs)
+      ? await classifyUpdate(
+        existing,
+        existing.latest,
+        files,
+        rewritten,
+        store,
+        blobs,
+      )
       : null;
     version = {
       bundleHash: hash,
@@ -482,13 +575,18 @@ async function classifyUpdate(
   // Read each file at most once: the diff and the heading check both want
   // SKILL.md.
   const reads = new Map<string, Promise<Uint8Array>>();
-  const read = (side: "before" | "after", file: { path: string; blobSha: string }) => {
+  const read = (
+    side: "before" | "after",
+    file: { path: string; blobSha: string },
+  ) => {
     const key = `${side}:${file.path}`;
     let pending = reads.get(key);
     if (!pending) {
       pending = side === "before"
         ? store.downloadObject(storageKey(previous.storagePrefix, file.path))
-        : Promise.resolve(rewritten.get(file.path) ?? blobs.bytes(file.blobSha));
+        : Promise.resolve(
+          rewritten.get(file.path) ?? blobs.bytes(file.blobSha),
+        );
       reads.set(key, pending);
     }
     return pending;
@@ -505,7 +603,11 @@ async function classifyUpdate(
   const sameSkillMd = oldSkillMd?.blobSha === newSkillMd.blobSha;
   const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
   const afterSkillMd = decode(await read("after", newSkillMd));
-  const beforeSkillMd = sameSkillMd ? afterSkillMd : oldSkillMd ? decode(await read("before", oldSkillMd)) : "";
+  const beforeSkillMd = sameSkillMd
+    ? afterSkillMd
+    : oldSkillMd
+    ? decode(await read("before", oldSkillMd))
+    : "";
 
   const tier = classifyUpdateTier({
     before: previous.files,
@@ -519,7 +621,10 @@ async function classifyUpdate(
 }
 
 /** Why this source may not publish this skill, before reading anything. */
-function sourceConflict(stored: StoredSkill | undefined, source: SkillSource): SkillOutcome | null {
+function sourceConflict(
+  stored: StoredSkill | undefined,
+  source: SkillSource,
+): SkillOutcome | null {
   // A skill the owner doesn't have yet: anyone may create it.
   if (!stored) return null;
 
@@ -528,37 +633,66 @@ function sourceConflict(stored: StoredSkill | undefined, source: SkillSource): S
   // skill left its repository, so this one may take it over.
   if (source.github) {
     if (stored.githubRepositoryId === null) return { kind: "link_required" };
-    if (stored.githubRepositoryId !== source.github.repositoryId && !stored.deprecated) {
-      return { kind: "linked_elsewhere", repository: stored.githubRepositoryFullName ?? "another repository" };
+    if (
+      stored.githubRepositoryId !== source.github.repositoryId &&
+      !stored.deprecated
+    ) {
+      return {
+        kind: "linked_elsewhere",
+        repository: stored.githubRepositoryFullName ?? "another repository",
+      };
     }
     return null;
   }
 
   // An upload. Refused while a repository publishes the skill.
   if (stored.githubRepositoryId !== null) {
-    return { kind: "linked_to_repository", repository: stored.githubRepositoryFullName ?? "a repository" };
+    return {
+      kind: "linked_to_repository",
+      repository: stored.githubRepositoryFullName ?? "a repository",
+    };
   }
   return null;
 }
 
-async function requestLink(name: string, source: SkillSource, store: SkillStore): Promise<void> {
+async function requestLink(
+  name: string,
+  source: SkillSource,
+  store: SkillStore,
+): Promise<void> {
   if (!source.github) return;
-  await store.requestSkillLink({ ownerId: source.ownerId, name, deliveryId: source.github.deliveryId });
+  await store.requestSkillLink({
+    ownerId: source.ownerId,
+    name,
+    deliveryId: source.github.deliveryId,
+  });
 }
 
 function checkLimits(files: BundleFile[]): string[] {
   const problems: string[] = [];
   if (files.length > MAX_FILES) {
-    problems.push(`The skill has ${files.length} files. The limit is ${MAX_FILES}.`);
+    problems.push(
+      `The skill has ${files.length} files. The limit is ${MAX_FILES}.`,
+    );
   }
   for (const f of files) {
-    if (f.size > MAX_FILE_BYTES) problems.push(`\`${f.path}\` is over 1 MB, the limit for one file.`);
+    if (f.size > MAX_FILE_BYTES) {
+      problems.push(`\`${f.path}\` is over 1 MB, the limit for one file.`);
+    }
     if (f.path.length > MAX_PATH_LENGTH) {
-      problems.push(`\`${f.path.slice(0, 40)}…\` has a path over ${MAX_PATH_LENGTH} characters.`);
+      problems.push(
+        `\`${
+          f.path.slice(0, 40)
+        }…\` has a path over ${MAX_PATH_LENGTH} characters.`,
+      );
     }
   }
   const total = files.reduce((sum, f) => sum + f.size, 0);
-  if (total > MAX_BUNDLE_BYTES) problems.push("The skill's files add up to over 5 MB, the limit for a skill.");
+  if (total > MAX_BUNDLE_BYTES) {
+    problems.push(
+      "The skill's files add up to over 5 MB, the limit for a skill.",
+    );
+  }
   return problems;
 }
 
@@ -579,7 +713,8 @@ function assignPredecessors(
   const candidates = stored.filter((s) =>
     s.latest && !presentNames.has(s.name) && !s.hasSuccessor && (
       s.deprecated ||
-      (source.github !== null && s.githubRepositoryId === source.github.repositoryId)
+      (source.github !== null &&
+        s.githubRepositoryId === source.github.repositoryId)
     )
   );
   // Score every brand-new skill against every candidate, comparing file
@@ -629,7 +764,13 @@ async function executePlan(
     name: plan.skill.name,
     expectedVersionId: plan.existing?.latest?.id ?? null,
     predecessorSkillId: plan.predecessor?.id ?? null,
-    source: source.github ? { ...source.github, treeSha: plan.treeSha, sourcePath: plan.skill.folder } : null,
+    source: source.github
+      ? {
+        ...source.github,
+        treeSha: plan.treeSha,
+        sourcePath: plan.skill.folder,
+      }
+      : null,
     listing: plan.listing,
     version: plan.version,
     files: plan.files,
@@ -637,13 +778,25 @@ async function executePlan(
 
   // Turn the database's answer into this skill's report. It can still
   // refuse on source rules, if another run linked the skill meanwhile.
-  const base = { name: plan.skill.name, folder: plan.skill.folder, notices: plan.notices };
+  const base = {
+    name: plan.skill.name,
+    folder: plan.skill.folder,
+    notices: plan.notices,
+  };
   if (result.kind === "link_required") {
     await requestLink(plan.skill.name, source, store);
     return { ...base, outcome: result };
   }
+  if (result.kind === "owner_slug_required") {
+    return {
+      ...base,
+      outcome: { kind: "failed", problems: [OWNER_SLUG_REQUIRED] },
+    };
+  }
   if (result.kind !== "published") return { ...base, outcome: result };
-  if (result.versionNumber === null) return { ...base, outcome: { kind: "listing_updated" } };
+  if (result.versionNumber === null) {
+    return { ...base, outcome: { kind: "listing_updated" } };
+  }
   return {
     ...base,
     outcome: {
@@ -664,12 +817,18 @@ async function executePlan(
  * against its blob SHA, and uploaded. Safe to repeat: the folder is named
  * by the bundle hash, so a retry writes the same bytes to the same keys.
  */
-async function storeVersionFiles(plan: Plan, store: SkillStore, blobs: BlobReader): Promise<void> {
+async function storeVersionFiles(
+  plan: Plan,
+  store: SkillStore,
+  blobs: BlobReader,
+): Promise<void> {
   // Index the previous version's files by content, so a file with the same
   // content can be found whatever path it had.
   const prefix = plan.version!.storagePrefix;
   const previous = plan.existing?.latest ?? null;
-  const previousPathBySha = new Map(previous?.files.map((f) => [f.blobSha, f.path]) ?? []);
+  const previousPathBySha = new Map(
+    previous?.files.map((f) => [f.blobSha, f.path]) ?? [],
+  );
 
   // Handle up to FILE_CONCURRENCY files at a time.
   await forEachLimited(plan.files, FILE_CONCURRENCY, async (file) => {
@@ -686,7 +845,8 @@ async function storeVersionFiles(plan: Plan, store: SkillStore, blobs: BlobReade
     // download the file. Before uploading, check its bytes hash to the blob
     // SHA the file list promised, so a corrupted download never becomes a
     // version.
-    const bytes = plan.rewritten.get(file.path) ?? (await blobs.bytes(file.blobSha));
+    const bytes = plan.rewritten.get(file.path) ??
+      (await blobs.bytes(file.blobSha));
     if (file.blobSha.length === 40 && gitBlobSha(bytes) !== file.blobSha) {
       throw new Error(`${file.path} didn't match its blob SHA`);
     }
@@ -733,10 +893,17 @@ function blobReader(read: (sha: string) => Promise<Uint8Array>): BlobReader {
  * workers; each takes the next unclaimed item, works on it, and takes
  * another, until none are left. Fails as soon as any item fails.
  */
-async function forEachLimited<T>(items: T[], limit: number, work: (item: T) => Promise<void>): Promise<void> {
+async function forEachLimited<T>(
+  items: T[],
+  limit: number,
+  work: (item: T) => Promise<void>,
+): Promise<void> {
   let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) await work(items[next++]);
-  });
+  const workers = Array.from(
+    { length: Math.min(limit, items.length) },
+    async () => {
+      while (next < items.length) await work(items[next++]);
+    },
+  );
   await Promise.all(workers);
 }
