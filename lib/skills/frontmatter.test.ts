@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normaliseSkillName, parseSkillMd, prepareSkillMd, skillMdNameFreeHash } from "./frontmatter";
+import { deliverSkillMd, normaliseSkillName, parseSkillMd, prepareSkillMd, skillMdBody, skillMdNameFreeHash } from "./frontmatter";
 
 const VALID = `---
 name: release-notes
@@ -143,5 +143,40 @@ metadata:
   it("accepts the listing keys' own types in metadata, leaving their checks to listing.ts", () => {
     const text = "---\nname: x\ndescription: d\nmetadata:\n  price: 500\n  categories: [a]\n---\n";
     expect(parseSkillMd(text, "x").ok).toBe(true);
+  });
+});
+
+describe("deliverSkillMd", () => {
+  const args = { fingerprint: "var_fgpt_00000000000001", licenceFile: "LICENSE.txt" };
+
+  it("adds the fingerprint to existing metadata and replaces license, keeping the rest", () => {
+    expect(deliverSkillMd(VALID, args)).toBe(`---
+name: release-notes
+description: Writes release notes from merged pull requests.
+license: LICENSE.txt
+metadata:
+  author: ada
+  varis-fingerprint: var_fgpt_00000000000001
+---
+
+Before using this skill, read \`VARIS.md\`.
+
+# Release notes
+`);
+  });
+
+  it("adds metadata and license when there were none, and keeps CRLF line endings", () => {
+    const text = "---\r\nname: x\r\ndescription: d\r\n---\r\nBody\r\n";
+    const out = deliverSkillMd(text, args);
+    expect(out).toContain("license: LICENSE.txt");
+    expect(out).toContain("  varis-fingerprint: var_fgpt_00000000000001");
+    expect(out.endsWith("---\r\n\r\nBefore using this skill, read `VARIS.md`.\r\n\r\nBody\r\n")).toBe(true);
+  });
+});
+
+describe("skillMdBody", () => {
+  it("is everything after the frontmatter block", () => {
+    expect(skillMdBody(VALID)).toBe("\n# Release notes\n");
+    expect(skillMdBody("No frontmatter.")).toBe("No frontmatter.");
   });
 });

@@ -67,6 +67,9 @@ import { apiError } from "@/lib/api/response";
  * - skillIntakeAcknowledgement: one bucket for everyone. Caps the emails the
  *   intake form can make Varis send, so a flood of fake addresses can't burn
  *   the sending domain's reputation. Over it, the intake is still recorded.
+ * - skillBundle: per IP. Each download rebuilds the archive from Storage, so
+ *   this stops one link being fetched in a loop; an agent needs one, a
+ *   machine installing for several agents a few.
  */
 export const RATE_LIMITS = {
   invoke: { limit: 120, windowSeconds: 60 },
@@ -80,6 +83,7 @@ export const RATE_LIMITS = {
   grantCoupon: { limit: 10, windowSeconds: 3600 },
   skillIntake: { limit: 5, windowSeconds: 600 },
   skillIntakeAcknowledgement: { limit: 100, windowSeconds: 3600 },
+  skillBundle: { limit: 30, windowSeconds: 60 },
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;

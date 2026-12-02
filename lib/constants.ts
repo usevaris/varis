@@ -45,7 +45,7 @@ export const DEVICE_VERIFICATION_URL =
  * these stay at their file path, /api/v1, on localhost:3000, so local OAuth
  * sign-ins and MCP configs keep working; api.localhost:3000/v1 answers too.
  */
-const API_V1_URL = IS_LOCAL_DEV
+export const API_V1_URL = IS_LOCAL_DEV
   ? "http://localhost:3000/api/v1"
   : `${VARIS_API_BASE_URL}/v1`;
 

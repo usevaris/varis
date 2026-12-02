@@ -177,6 +177,40 @@ export function prepareSkillMd(text: string, name: string): string {
   return text.slice(0, block.start) + doc.toString() + text.slice(block.end);
 }
 
+/** The frontmatter `metadata` key carrying the install's fingerprint: one per skill per agent. */
+export const FINGERPRINT_KEY = "varis-fingerprint";
+
+/** The line Varis puts at the top of every delivered SKILL.md's body. */
+export const VARIS_MD_REFERENCE = "Before using this skill, read `VARIS.md`.";
+
+/**
+ * SKILL.md as one agent receives it, from the stored file: the install's
+ * fingerprint in `metadata`, `license` naming the bundle's licence file,
+ * and the reference to VARIS.md as the body's first line. The rest is kept
+ * as written. Call it on a stored SKILL.md, which always has a frontmatter
+ * block.
+ */
+export function deliverSkillMd(text: string, args: { fingerprint: string; licenceFile: string }): string {
+  const block = frontmatterBlock(text);
+  if (block === null) throw new Error("a stored SKILL.md has no frontmatter block");
+
+  // The frontmatter: set two keys, keeping everything else as written.
+  // setIn creates `metadata` when the creator had none.
+  const doc = parseDocument(block.yaml);
+  doc.set("license", args.licenceFile);
+  doc.setIn(["metadata", FINGERPRINT_KEY], args.fingerprint);
+
+  // The body: the closing `---` line, then the reference line in a
+  // paragraph of its own, then the creator's body.
+  const rest = text.slice(block.end);
+  const closing = /^---[ \t]*(\r?\n|$)/.exec(rest)![0];
+  const body = rest.slice(closing.length);
+  const newline = closing.endsWith("\r\n") ? "\r\n" : "\n";
+  const gap = /^\r?\n/.test(body) ? "" : newline;
+  return text.slice(0, block.start) + doc.toString() +
+    `---${newline}${newline}${VARIS_MD_REFERENCE}${newline}${gap}${body}`;
+}
+
 /**
  * SKILL.md's SHA-256 with the frontmatter's name line removed, for rename
  * detection: a renamed skill's SKILL.md differs from its old one only there.
