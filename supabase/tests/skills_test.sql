@@ -9,7 +9,7 @@ begin;
 
 -- Recount when you add or remove a test:
 --   grep -cE '^select (has_|col_|is\(|isnt\(|ok\(|matches\(|throws_ok\(|lives_ok\(|results_eq\()' skills_test.sql
-select plan(61);
+select plan(63);
 
 -- Fixtures ------------------------------------------------------------------
 
@@ -284,7 +284,25 @@ select public.publish_skill(
   'release-notes', pg_temp.latest('skill'), null, pg_temp.github('sk-d1', 8001, '5'),
   '{"price_credits": 70000, "categories": []}',
   pg_temp.version((select value from t_ids where key = 'skill'), 'release-notes', '5')
-    || '{"status": "held", "description": "A held rewrite."}'::jsonb);
+    || '{"status": "held", "description": "A held rewrite.", "tier": "qualifying", "change_basis_points": 3150}'::jsonb);
+
+select ok(
+  (select tier = 'qualifying' and change_basis_points = 3150
+   from public.skill_versions where id = pg_temp.latest('skill')),
+  'an update records its tier and how much it changed'
+);
+
+select throws_ok(
+  $$select public.publish_skill(
+      (select owner_id from t_owner where user_id = 'c0000000-0000-0000-0000-000000000001'),
+      'c0000000-0000-0000-0000-000000000001', (select value from t_ids where key = 'skill'),
+      'release-notes', pg_temp.latest('skill'), null, pg_temp.github('sk-d1', 8001, '4'),
+      '{"price_credits": 70000, "categories": []}',
+      pg_temp.version((select value from t_ids where key = 'skill'), 'release-notes', '4')
+        || '{"tier": "free"}'::jsonb)$$,
+  '23514', null,
+  'a tier comes with the change it was decided on'
+);
 
 select is(
   (select description from public.skills where id = (select value from t_ids where key = 'skill')),

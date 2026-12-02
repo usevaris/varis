@@ -64,10 +64,18 @@ create table public.skill_versions (
   status text not null
     constraint skill_versions_status check (status in ('approved', 'held', 'blocked')),
 
-  -- The update tier, decided once at publish time (Phase 7). Null for a
-  -- skill's first version, which nothing updates from.
+  -- The update tier, decided once at publish time (lib/skills/updates.ts).
+  -- Null for a skill's first version, which nothing updates from.
   tier text
     constraint skill_versions_tier check (tier in ('free', 'qualifying', 'overhaul')),
+
+  -- How much this update changed, in basis points (1% is 100) of the
+  -- previous version's bytes: bytes added plus removed, from a line diff
+  -- (lib/skills/diff.ts). Over 10000 for a rewrite. Kept because a later
+  -- update's tier sums it since the last qualifying update, and working it
+  -- out again would mean downloading every version. Null with the tier.
+  change_basis_points integer
+    constraint skill_versions_change_basis_points_positive check (change_basis_points >= 0),
 
   -- The member who published it.
   created_by_user_id uuid not null references public.users (id),
@@ -79,6 +87,8 @@ create table public.skill_versions (
   created_at timestamptz not null default now(),
 
   constraint skill_versions_number_unique unique (skill_id, number),
+
+  constraint skill_versions_tier_shape check ((tier is null) = (change_basis_points is null)),
 
   constraint skill_versions_storage_prefix_shape check (
     storage_prefix like skill_id || '/versions/' || bundle_hash || '/%/'

@@ -128,7 +128,8 @@ comment on function public.new_skill_id() is
 -- arg_listing: { "price_credits", "categories" }.
 -- arg_version: null when only the listing changed, else { "bundle_hash",
 --   "storage_prefix", "files", "skill_md_hash", "description",
---   "license_spdx_id", "license_file", "status", "tier" },
+--   "license_spdx_id", "license_file", "status", "tier",
+--   "change_basis_points" },
 --   with every file already in the bucket under storage_prefix. Its
 --   description becomes the skill's when the version is approved: search
 --   shows what agents receive.
@@ -240,7 +241,7 @@ begin
   if arg_version is not null then
     insert into public.skill_versions (
       skill_id, number, bundle_hash, storage_prefix, files, skill_md_hash,
-      license_spdx_id, license_file, status, tier,
+      license_spdx_id, license_file, status, tier, change_basis_points,
       created_by_user_id, github_delivery_id
     )
     values (
@@ -254,6 +255,7 @@ begin
       arg_version ->> 'license_file',
       arg_version ->> 'status',
       arg_version ->> 'tier',
+      (arg_version ->> 'change_basis_points')::integer,
       arg_user_id,
       case when let_kind = 'github' then arg_source ->> 'delivery_id' end
     )
