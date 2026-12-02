@@ -72,6 +72,7 @@ beforeEach(() => {
     owners: [{ id: "var_ownr_ada00000000001", slug: "ada" }],
     skills: [{ id: SKILL, owner_id: "var_ownr_ada00000000001", name: "notes", successor_skill_id: null }],
     skill_installs: [],
+    skill_version_installs: [],
     agents: [{ id: ACTOR.agentId, client_name: "Claude Code" }],
     skill_versions: [{ id: VERSION, number: 2, skills: { id: SKILL, name: "notes", owners: { slug: "ada" } } }],
   };
@@ -80,6 +81,14 @@ beforeEach(() => {
     search_skills: () => ({ data: [{ id: SKILL, handle: "ada/notes", price_credits: 10250 }] }),
   };
 });
+
+// An install of the skill at VERSION, owned by `agentId`: the install row, and
+// its delivery with the install embedded, as the upward read returns it.
+function installFor(agentId: string) {
+  const install = { fingerprint: FINGERPRINT, agent_id: agentId, skill_id: SKILL, closed_at: null };
+  tables.skill_installs = [install];
+  tables.skill_version_installs = [{ fingerprint: FINGERPRINT, skill_version_id: VERSION, skill_installs: install }];
+}
 
 describe("getSkill", () => {
   it("installs a skill the agent doesn't have, with a link that unpacks into its app's skills folder", async () => {
@@ -137,7 +146,7 @@ describe("getSkill", () => {
   });
 
   it("updates an install the agent has, by fingerprint", async () => {
-    tables.skill_installs = [{ fingerprint: FINGERPRINT, agent_id: ACTOR.agentId, skill_id: SKILL, closed_at: null }];
+    installFor(ACTOR.agentId);
     rpcs.deliver_skill_update = () => ({
       data: [{ status: "updated", fingerprint: FINGERPRINT, skill_version_id: VERSION, tier: "qualifying", charged_credits: 1025, problem: null, shortfall_credits: null, replaced_skill_id: null }],
     });
@@ -148,7 +157,7 @@ describe("getSkill", () => {
   });
 
   it("updates the install when the agent names the skill it already has, never buying it twice", async () => {
-    tables.skill_installs = [{ fingerprint: FINGERPRINT, agent_id: ACTOR.agentId, skill_id: SKILL, closed_at: null }];
+    installFor(ACTOR.agentId);
     rpcs.deliver_skill_update = () => ({
       data: [{ status: "up_to_date", fingerprint: FINGERPRINT, skill_version_id: VERSION, tier: null, charged_credits: 0, problem: null, shortfall_credits: null, replaced_skill_id: null }],
     });
@@ -160,7 +169,7 @@ describe("getSkill", () => {
   });
 
   it("explains a declined paid update and keeps the version the agent has", async () => {
-    tables.skill_installs = [{ fingerprint: FINGERPRINT, agent_id: ACTOR.agentId, skill_id: SKILL, closed_at: null }];
+    installFor(ACTOR.agentId);
     rpcs.deliver_skill_update = () => ({
       data: [{ status: "declined", fingerprint: FINGERPRINT, skill_version_id: VERSION, tier: "qualifying", charged_credits: 0, problem: "needs_acceptance", shortfall_credits: null, replaced_skill_id: null }],
     });
@@ -171,7 +180,7 @@ describe("getSkill", () => {
   });
 
   it("tells the agent when a deprecated skill's successor was delivered instead", async () => {
-    tables.skill_installs = [{ fingerprint: FINGERPRINT, agent_id: ACTOR.agentId, skill_id: SKILL, closed_at: null }];
+    installFor(ACTOR.agentId);
     rpcs.deliver_skill_update = () => ({
       data: [{ status: "updated", fingerprint: FINGERPRINT, skill_version_id: VERSION, tier: "free", charged_credits: 0, problem: null, shortfall_credits: null, replaced_skill_id: "var_skll_oldnotes0000001" }],
     });
@@ -181,7 +190,7 @@ describe("getSkill", () => {
   });
 
   it("refuses another agent's fingerprint, offering a copy of the agent's own", async () => {
-    tables.skill_installs = [{ fingerprint: FINGERPRINT, agent_id: "var_agnt_someoneelse001", skill_id: SKILL, closed_at: null }];
+    installFor("var_agnt_someoneelse001");
 
     const result = await getSkill(input({ skill: FINGERPRINT }));
     expect(result).toMatchObject({

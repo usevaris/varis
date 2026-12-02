@@ -11,7 +11,7 @@ import { queuePlatformAlert } from "@/lib/email/platform-alert";
 import { adminClient } from "@/lib/supabase/admin";
 import type { AgentActor } from "@/lib/supabase/gateway-actor";
 import { ALERT_FROM } from "@/app/api/jobs/reconcile-topups/_lib/alert-email";
-import { FINGERPRINT, resolveSkillId } from "./resolve";
+import { FINGERPRINT, resolveSkillId, resolveSkillIdFromFingerprint } from "./resolve";
 
 export const REPORT_REASONS = ["abuse", "security", "overreach", "other"] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
@@ -53,12 +53,7 @@ export async function reportSkill(args: {
 async function reportSubject(ref: string): Promise<string | null> {
   const db = adminClient();
   if (FINGERPRINT.test(ref)) {
-    const { data, error } = await db
-      .from("skill_version_installs").select("skill_version_id").eq("fingerprint", ref)
-      .order("delivered_at", { ascending: false }).limit(1)
-      .overrideTypes<{ skill_version_id: string }[], { merge: false }>();
-    if (error) throw new Error(`skill_version_installs read failed: ${error.code}`);
-    return data?.[0]?.skill_version_id ?? null;
+    return (await resolveSkillIdFromFingerprint(db, ref))?.skillVersionId ?? null;
   }
   return (await resolveSkillId(db, ref)) ?? null;
 }

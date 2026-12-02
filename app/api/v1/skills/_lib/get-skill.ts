@@ -29,7 +29,7 @@ import type { AgentActor } from "@/lib/supabase/gateway-actor";
 import { createBundleLink } from "@/lib/skills/bundle-link";
 import { skillsFolderFor, unpackCommand } from "@/lib/skills/client-folders";
 import { deliveredArchive, deliveredBundle } from "@/lib/skills/deliver";
-import { FINGERPRINT, resolveSkillId } from "./resolve";
+import { FINGERPRINT, resolveSkillId, resolveSkillIdFromFingerprint } from "./resolve";
 
 export type SkillDelivery = "link" | "inline";
 
@@ -100,27 +100,16 @@ export async function getSkill(input: GetSkillInput): Promise<GetSkillResult> {
   const { actor } = input;
   const ref = input.skill.trim();
 
-  // 1. What was asked for. A fingerprint names an install directly.
+  // 1. What was asked for. A fingerprint names an install directly, and
+  // only its own agent may use it.
   if (FINGERPRINT.test(ref)) {
-    const { data: install, error } = await db
-      .from("skill_installs")
-      .select("fingerprint, agent_id, skill_id")
-      .eq("fingerprint", ref)
-      .maybeSingle()
-      .overrideTypes<
-        { fingerprint: string; agent_id: string; skill_id: string },
-        { merge: false }
-      >();
-    if (error) throw new Error(`skill_installs read failed: ${error.code}`);
-    if (!install) {
-      return notFound("No skill installation has that fingerprint.");
-    }
-    if (install.agent_id !== actor.agentId) {
-      return notLicensed(db, install.skill_id);
-    }
-    return update(db, input, install.fingerprint);
+    const install = await resolveSkillIdFromFingerprint(db, ref);
+    if (!install) return notFound("No skill installation has that fingerprint.");
+    if (install.agentId !== actor.agentId) return notLicensed(db, install.skillId);
+    return update(db, input, ref);
   }
 
+  // A skill ID, or an owner/name handle looked up by owner slug and name.
   const skillId = await resolveSkillId(db, ref);
   if (skillId === undefined) {
     return failure(
