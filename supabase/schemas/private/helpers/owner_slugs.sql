@@ -35,7 +35,7 @@ as $$
     'invocations', 'credits', 'earnings', 'sdk', 'cli', 'api',
     -- paths and web app words
     'a', 'about', 'account', 'accounts', 'admin', 'administrator', 'app',
-    'apps', 'assets', 'auth', 'authorisation', 'authorization', 'blog',
+    'apps', 'assets', 'auth', 'authorisation', 'authorization', 'blog', 'bundles',
     'callback', 'careers', 'changelog', 'contact', 'dashboard', 'developer',
     'developers', 'docs', 'download', 'downloads', 'explore', 'fund', 'help',
     'home', 'jobs', 'login', 'logout', 'me', 'new', 'null', 'oauth', 'owner',
