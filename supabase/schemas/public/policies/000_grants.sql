@@ -166,3 +166,13 @@ revoke execute on function public.decline_skill_link(bigint, uuid) from anon, au
 grant execute on function public.decline_skill_link(bigint, uuid) to service_role;
 revoke execute on function public.disconnect_skill_repository(text, uuid) from anon, authenticated;
 grant execute on function public.disconnect_skill_repository(text, uuid) to service_role;
+
+-- Installing skills: see the matching block in configs/001_function_grants.sql.
+revoke execute on function public.install_skill(text, text, text[], uuid) from anon, authenticated;
+grant execute on function public.install_skill(text, text, text[], uuid) to service_role;
+revoke execute on function public.skill_install_stats(text, uuid, text) from anon, authenticated;
+grant execute on function public.skill_install_stats(text, uuid, text) to service_role;
+revoke execute on function public.deliver_skill_update(text, text, boolean) from anon, authenticated;
+grant execute on function public.deliver_skill_update(text, text, boolean) to service_role;
+revoke execute on function public.reverse_charge(text, text, text) from anon, authenticated;
+grant execute on function public.reverse_charge(text, text, text) to service_role;

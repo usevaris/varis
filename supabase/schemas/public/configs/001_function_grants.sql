@@ -204,3 +204,15 @@ revoke all on function public.decline_skill_link(bigint, uuid) from public;
 grant execute on function public.decline_skill_link(bigint, uuid) to service_role;
 revoke all on function public.disconnect_skill_repository(text, uuid) from public;
 grant execute on function public.disconnect_skill_repository(text, uuid) to service_role;
+
+-- Installing skills and charging for them (public/helpers/skill_installs.sql),
+-- for get_skill and the CLI on service_role. A browser that could call them
+-- would install on, and charge, any agent.
+revoke all on function public.install_skill(text, text, text[], uuid) from public;
+grant execute on function public.install_skill(text, text, text[], uuid) to service_role;
+revoke all on function public.skill_install_stats(text, uuid, text) from public;
+grant execute on function public.skill_install_stats(text, uuid, text) to service_role;
+revoke all on function public.deliver_skill_update(text, text, boolean) from public;
+grant execute on function public.deliver_skill_update(text, text, boolean) to service_role;
+revoke all on function public.reverse_charge(text, text, text) from public;
+grant execute on function public.reverse_charge(text, text, text) to service_role;

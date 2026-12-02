@@ -32,6 +32,16 @@ create table owners (
       slug ~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$' and char_length(slug) <= 39
     ),
 
+  -- Whether the owner's agents take paid skill updates (spec, "Consent"):
+  --   always  charged and delivered. The default.
+  --   agent_decides  the agent's accept_qualifying_update flag decides; no
+  --                  flag means decline.
+  --   never   not charged or delivered: agents keep the version they have.
+  -- It covers qualifying and overhaul updates alike; free updates always
+  -- deliver. No UI until /a/settings.
+  allow_qualifying_update text not null default 'always'
+    constraint owners_allow_qualifying_update check (allow_qualifying_update in ('always', 'agent_decides', 'never')),
+
   created_at timestamptz not null default now()
 );
 

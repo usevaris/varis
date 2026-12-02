@@ -49,3 +49,29 @@ create policy skill_link_requests_select_member
     select 1 from public.skills as s
     where s.id = skill_id and public.is_member(s.owner_id)
   ));
+
+-- Installs: members read their own agents' installs and the versions each
+-- received. Installs and charges are written only by the functions in
+-- public/helpers/skill_installs.sql.
+alter table public.skill_installs enable row level security;
+
+create policy skill_installs_select_member
+  on public.skill_installs
+  for select
+  to authenticated
+  using (exists (
+    select 1 from public.agents as a
+    where a.id = agent_id and public.is_member(a.owner_id)
+  ));
+
+alter table public.skill_version_installs enable row level security;
+
+create policy skill_version_installs_select_member
+  on public.skill_version_installs
+  for select
+  to authenticated
+  using (exists (
+    select 1 from public.skill_installs as si
+    join public.agents as a on a.id = si.agent_id
+    where si.fingerprint = skill_version_installs.fingerprint and public.is_member(a.owner_id)
+  ));
