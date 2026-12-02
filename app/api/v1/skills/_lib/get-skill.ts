@@ -12,6 +12,10 @@
 //   3. An agent with an install gets the latest approved version
 //      (deliver_skill_update), charged by tier as its owner allows, or keeps
 //      the version it has, with a notice saying why.
+//      Every check on an existing copy adds to its version's usage count
+//      (record_skill_check_in), before the agent is matched to the
+//      fingerprint: VARIS.md asks for a check before each task, so even a
+//      copied skill that's turned away shows it's in use.
 //   4. The bundle: a 10-minute download link with its SHA-256 and the
 //      command that unpacks it into the agent's app's skills folder, or
 //      every file inline, for an agent without a shell. Sent on an install
@@ -22,6 +26,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ErrorCode } from "@/lib/api/response";
+import { reportError } from "@/lib/error-reporting";
 import { creditsToUsdDecimal } from "@/lib/money";
 import { createFundingLink } from "@/lib/payments/funding-link";
 import { adminClient } from "@/lib/supabase/admin";
@@ -103,6 +108,7 @@ export async function getSkill(input: GetSkillInput): Promise<GetSkillResult> {
   // 1. What was asked for. A fingerprint names an install directly, and
   // only its own agent may use it.
   if (FINGERPRINT.test(ref)) {
+    await recordCheckIn(db, actor, ref);
     const install = await resolveSkillIdFromFingerprint(db, ref);
     if (!install) return notFound("No skill installation has that fingerprint.");
     if (install.agentId !== actor.agentId) return notLicensed(db, install.skillId);
@@ -124,15 +130,15 @@ export async function getSkill(input: GetSkillInput): Promise<GetSkillResult> {
   // replaced: that one moves here on delivery, free, rather than the agent
   // buying it again.
   const fingerprint = await liveInstall(db, actor.agentId, skillId);
-  return fingerprint
-    ? update(db, input, fingerprint)
-    : install(db, input, skillId);
+  if (!fingerprint) return install(db, input, skillId);
+  await recordCheckIn(db, actor, fingerprint);
+  return update(db, input, fingerprint);
 }
 
 // RESOLVING ----------------------------------------------------------------------
 
 /** The agent's live install of the skill, or of a skill it succeeded. */
-async function liveInstall(
+export async function liveInstall(
   db: SupabaseClient,
   agentId: string,
   skillId: string,
@@ -162,10 +168,13 @@ async function liveInstall(
 
 // INSTALLING ---------------------------------------------------------------------
 
-type InstallRow = {
+export type InstallRow = {
+  agent_id: string;
   fingerprint: string;
   skill_version_id: string;
   charged_credits: number;
+  /** False when the agent already had the skill: nothing was charged. */
+  installed: boolean;
 };
 
 async function install(
@@ -174,7 +183,8 @@ async function install(
   skillId: string,
 ): Promise<GetSkillResult> {
   const { actor } = input;
-  let attempt = await callInstall(db, actor, skillId);
+  const call = { ownerId: actor.ownerId, skillId, agentIds: [actor.agentId], userId: null };
+  let attempt = await callInstall(db, call);
 
   // A first paid action the balance can't cover earns the first-action
   // grant when the grant covers it; then install again.
@@ -184,34 +194,40 @@ async function install(
       actor.ownerId,
       await installChargeCredits(db, skillId),
     );
-    if (granted > 0) attempt = await callInstall(db, actor, skillId);
+    if (granted > 0) attempt = await callInstall(db, call);
   }
 
   if ("problem" in attempt) return installRefusal(attempt, actor.ownerId);
+  const row = attempt.rows[0];
   return deliver(db, input, {
     status: "installed",
-    fingerprint: attempt.row.fingerprint,
-    versionId: attempt.row.skill_version_id,
-    chargedCredits: attempt.row.charged_credits,
+    fingerprint: row.fingerprint,
+    versionId: row.skill_version_id,
+    chargedCredits: row.charged_credits,
     notices: [],
     sendBundle: true,
   });
 }
 
-type InstallAttempt = { row: InstallRow } | {
+export type InstallAttempt = { rows: InstallRow[] } | {
   problem: string;
   detail: string | null;
 };
 
-async function callInstall(
+/**
+ * install_skill, all or none: an agent installing for itself (userId null),
+ * or a member installing on their agents from the CLI. A refusal comes back
+ * as its code for the caller to word.
+ */
+export async function callInstall(
   db: SupabaseClient,
-  actor: AgentActor,
-  skillId: string,
+  args: { ownerId: string; skillId: string; agentIds: string[]; userId: string | null },
 ): Promise<InstallAttempt> {
   const { data, error } = await db.rpc("install_skill", {
-    arg_owner_id: actor.ownerId,
-    arg_skill_id: skillId,
-    arg_agent_ids: [actor.agentId],
+    arg_owner_id: args.ownerId,
+    arg_skill_id: args.skillId,
+    arg_agent_ids: args.agentIds,
+    arg_user_id: args.userId,
   });
   if (error) {
     if (KNOWN_INSTALL_PROBLEMS.has(error.message)) {
@@ -219,10 +235,11 @@ async function callInstall(
     }
     throw new Error(`install_skill failed: ${error.code} ${error.message}`);
   }
-  return { row: (data as InstallRow[])[0] };
+  return { rows: data as InstallRow[] };
 }
 
 const KNOWN_INSTALL_PROBLEMS = new Set([
+  "not_a_member",
   "insufficient_funds",
   "per_call_limit_exceeded",
   "daily_limit_exceeded",
@@ -327,15 +344,51 @@ async function update(
   input: GetSkillInput,
   fingerprint: string,
 ): Promise<GetSkillResult> {
+  const outcome = await deliverSkillUpdate(db, {
+    agentId: input.actor.agentId,
+    ownerId: input.actor.ownerId,
+    fingerprint,
+    acceptQualifyingUpdate: input.acceptQualifyingUpdate,
+  });
+  if ("ok" in outcome) return outcome;
+  return deliver(db, input, outcome);
+}
+
+export type DeliveryOutcome = {
+  status: GetSkillStatus;
+  fingerprint: string;
+  versionId: string;
+  chargedCredits: number;
+  notices: string[];
+  /** True when the agent moved to a new version and needs its files. */
+  sendBundle: boolean;
+  fundingUrl?: string;
+};
+
+/**
+ * Moves one agent's install to the latest approved version, as its owner's
+ * consent allows, with a notice for anything the agent or person asking
+ * should know. Shared by get_skill and the CLI's installs route; only
+ * get_skill counts the call as a check-in.
+ */
+export async function deliverSkillUpdate(
+  db: SupabaseClient,
+  args: {
+    agentId: string;
+    ownerId: string;
+    fingerprint: string;
+    acceptQualifyingUpdate: boolean | null;
+  },
+): Promise<DeliveryOutcome | GetSkillFailure> {
   const { data, error } = await db.rpc("deliver_skill_update", {
-    arg_agent_id: input.actor.agentId,
-    arg_fingerprint: fingerprint,
-    arg_accept_qualifying: input.acceptQualifyingUpdate,
+    arg_agent_id: args.agentId,
+    arg_fingerprint: args.fingerprint,
+    arg_accept_qualifying: args.acceptQualifyingUpdate,
   });
   if (error) {
     if (error.message === "install_closed") {
       return notFound(
-        "This install was replaced. Call get_skill with the skill's ID.",
+        "This install was replaced. Ask for the skill by its ID or handle.",
       );
     }
     throw new Error(
@@ -344,6 +397,8 @@ async function update(
   }
   const row = (data as UpdateRow[])[0];
 
+  // Worded for either reader: an agent through get_skill, or a person
+  // through the CLI. Both pass accept_qualifying_update the same way.
   const notices: string[] = [];
   if (row.replaced_skill_id) {
     notices.push(
@@ -354,30 +409,30 @@ async function update(
   if (row.status === "declined") {
     notices.push(
       row.problem === "needs_acceptance"
-        ? `A paid ${row.tier} update is available. To accept it, call get_skill again with accept_qualifying_update: true. You keep the version you have until then.`
-        : `A paid ${row.tier} update is available, but your owner's settings don't accept paid updates. You keep the version you have.`,
+        ? `A paid ${row.tier} update is available. To accept it, ask again with accept_qualifying_update set to true. Until then, the version you have stays.`
+        : `A paid ${row.tier} update is available, but the owner's settings don't accept paid updates. The version you have stays.`,
     );
   }
   if (row.status === "unpaid") {
     if (row.problem === "insufficient_funds") {
       const shortfallCredits = row.shortfall_credits ?? 0;
       fundingUrl = createFundingLink({
-        ownerId: input.actor.ownerId,
+        ownerId: args.ownerId,
         shortfallCredits,
       });
       notices.push(
         `A paid ${row.tier} update is available, but the balance is ${
           creditsToUsdDecimal(shortfallCredits)
-        } USD short. Show the funding_url to the user; you keep the version you have.`,
+        } USD short. Top up at the funding_url. Until then, the version you have stays.`,
       );
     } else {
       notices.push(
-        `A paid ${row.tier} update is available, but it's over the agent's spend limit. You keep the version you have.`,
+        `A paid ${row.tier} update is available, but it's over the agent's spend limit. The version you have stays.`,
       );
     }
   }
 
-  return deliver(db, input, {
+  return {
     status: ({
       up_to_date: "up_to_date",
       updated: "updated",
@@ -390,7 +445,29 @@ async function update(
     notices,
     sendBundle: row.status === "updated",
     fundingUrl,
+  };
+}
+
+/**
+ * Adds one to the usage count of the version a copy has. Best effort: a
+ * usage estimate never fails the agent's call, so a failure is reported and
+ * the call goes on.
+ */
+async function recordCheckIn(
+  db: SupabaseClient,
+  actor: AgentActor,
+  fingerprint: string,
+): Promise<void> {
+  const { error } = await db.rpc("record_skill_check_in", {
+    arg_fingerprint: fingerprint,
   });
+  if (error) {
+    reportError(error, {
+      where: "skills.record_skill_check_in",
+      agentId: actor.agentId,
+      ownerId: actor.ownerId,
+    });
+  }
 }
 
 // DELIVERING ---------------------------------------------------------------------
@@ -398,36 +475,11 @@ async function update(
 async function deliver(
   db: SupabaseClient,
   input: GetSkillInput,
-  outcome: {
-    status: GetSkillStatus;
-    fingerprint: string;
-    versionId: string;
-    chargedCredits: number;
-    notices: string[];
-    sendBundle: boolean;
-    fundingUrl?: string;
-  },
+  outcome: DeliveryOutcome,
 ): Promise<GetSkillSuccess> {
-  // The version with its skill and owner, read upwards in one query.
-  const { data: version, error } = await db
-    .from("skill_versions")
-    .select("number, skills (id, name, owners (slug))")
-    .eq("id", outcome.versionId)
-    .single()
-    .overrideTypes<{
-      number: number;
-      skills: { id: string; name: string; owners: { slug: string } };
-    }, { merge: false }>();
-  if (error) throw new Error(`skill_versions read failed: ${error.code}`);
-
   const body: GetSkillSuccess["body"] = {
     status: outcome.status,
-    skill: {
-      id: version.skills.id,
-      handle: `${version.skills.owners.slug}/${version.skills.name}`,
-      name: version.skills.name,
-      version: version.number,
-    },
+    skill: await describeVersion(db, outcome.versionId),
     fingerprint: outcome.fingerprint,
     charged_usd: creditsToUsdDecimal(outcome.chargedCredits),
     notices: outcome.notices,
@@ -442,6 +494,29 @@ async function deliver(
     );
   }
   return { ok: true, body };
+}
+
+/** A version's skill, handle, and number, read upwards in one query. */
+export async function describeVersion(
+  db: SupabaseClient,
+  versionId: string,
+): Promise<GetSkillSuccess["body"]["skill"]> {
+  const { data: version, error } = await db
+    .from("skill_versions")
+    .select("number, skills (id, name, owners (slug))")
+    .eq("id", versionId)
+    .single()
+    .overrideTypes<{
+      number: number;
+      skills: { id: string; name: string; owners: { slug: string } };
+    }, { merge: false }>();
+  if (error) throw new Error(`skill_versions read failed: ${error.code}`);
+  return {
+    id: version.skills.id,
+    handle: `${version.skills.owners.slug}/${version.skills.name}`,
+    name: version.skills.name,
+    version: version.number,
+  };
 }
 
 /** The bundle as a link and unpack command, or inline files. */
@@ -466,7 +541,17 @@ async function bundleFor(
       })),
     };
   }
+  return linkBundle(versionId, fingerprint, folder);
+}
 
+export type LinkBundle = Extract<SkillBundle, { delivery: "link" }>;
+
+/** A 10-minute download link for one install's bundle, and its unpack command. */
+export async function linkBundle(
+  versionId: string,
+  fingerprint: string,
+  folder: string,
+): Promise<LinkBundle> {
   const archive = await deliveredArchive({ versionId, fingerprint });
   if (!archive) throw new Error(`skill version ${versionId} vanished`);
   const link = createBundleLink({ versionId, fingerprint });
@@ -481,7 +566,7 @@ async function bundleFor(
 }
 
 /** The app the agent runs in, as its OAuth client registered it. */
-async function clientName(
+export async function clientName(
   db: SupabaseClient,
   agentId: string,
 ): Promise<string | null> {
@@ -536,11 +621,11 @@ async function notLicensed(
   );
 }
 
-function notFound(message: string): GetSkillFailure {
+export function notFound(message: string): GetSkillFailure {
   return failure(404, "not_found", message);
 }
 
-function failure(
+export function failure(
   status: number,
   code: ErrorCode,
   message: string,

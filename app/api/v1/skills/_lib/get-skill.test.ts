@@ -77,8 +77,9 @@ beforeEach(() => {
     skill_versions: [{ id: VERSION, number: 2, skills: { id: SKILL, name: "notes", owners: { slug: "ada" } } }],
   };
   rpcs = {
-    install_skill: () => ({ data: [{ fingerprint: FINGERPRINT, skill_version_id: VERSION, charged_credits: 10250 }] }),
+    install_skill: () => ({ data: [{ agent_id: ACTOR.agentId, fingerprint: FINGERPRINT, skill_version_id: VERSION, charged_credits: 10250, installed: true }] }),
     search_skills: () => ({ data: [{ id: SKILL, handle: "ada/notes", price_credits: 10250 }] }),
+    record_skill_check_in: () => ({}),
   };
 });
 
@@ -128,7 +129,7 @@ describe("getSkill", () => {
     rpcs.install_skill = () =>
       ++attempts === 1
         ? { error: { message: "insufficient_funds", details: "10250" } }
-        : { data: [{ fingerprint: FINGERPRINT, skill_version_id: VERSION, charged_credits: 10250 }] };
+        : { data: [{ agent_id: ACTOR.agentId, fingerprint: FINGERPRINT, skill_version_id: VERSION, charged_credits: 10250, installed: true }] };
     rpcs.grant_first_invocation_credits = () => ({ data: 20000 });
 
     const result = await getSkill(input());
@@ -165,7 +166,18 @@ describe("getSkill", () => {
     const result = await getSkill(input());
     expect(result).toMatchObject({ ok: true, body: { status: "up_to_date", charged_usd: "0.00" } });
     expect(result.ok && result.body.bundle).toBeUndefined();
-    expect(rpcCalls).toEqual(["deliver_skill_update"]);
+    expect(rpcCalls).toEqual(["record_skill_check_in", "deliver_skill_update"]);
+  });
+
+  it("still delivers when recording the check-in fails", async () => {
+    installFor(ACTOR.agentId);
+    rpcs.deliver_skill_update = () => ({
+      data: [{ status: "up_to_date", fingerprint: FINGERPRINT, skill_version_id: VERSION, tier: null, charged_credits: 0, problem: null, shortfall_credits: null, replaced_skill_id: null }],
+    });
+    rpcs.record_skill_check_in = () => ({ error: { message: "boom" } });
+
+    const result = await getSkill(input({ identifier: FINGERPRINT }));
+    expect(result.ok && result.body.status).toBe("up_to_date");
   });
 
   it("explains a declined paid update and keeps the version the agent has", async () => {
@@ -176,7 +188,7 @@ describe("getSkill", () => {
 
     const result = await getSkill(input({ identifier: FINGERPRINT }));
     expect(result).toMatchObject({ ok: true, body: { status: "update_declined" } });
-    expect(result.ok && result.body.notices[0]).toContain("accept_qualifying_update: true");
+    expect(result.ok && result.body.notices[0]).toContain("accept_qualifying_update set to true");
   });
 
   it("tells the agent when a deprecated skill's successor was delivered instead", async () => {
@@ -187,6 +199,14 @@ describe("getSkill", () => {
 
     const result = await getSkill(input({ identifier: FINGERPRINT }));
     expect(result.ok && result.body.notices[0]).toContain("var_skll_oldnotes0000001, was deprecated");
+  });
+
+  it("counts a check on another agent's copy before turning the agent away", async () => {
+    installFor("var_agnt_someoneelse001");
+
+    const result = await getSkill(input({ identifier: FINGERPRINT }));
+    expect(result).toMatchObject({ ok: false, status: 403 });
+    expect(rpcCalls[0]).toBe("record_skill_check_in");
   });
 
   it("refuses another agent's fingerprint, offering a copy of the agent's own", async () => {
