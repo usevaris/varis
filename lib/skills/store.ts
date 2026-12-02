@@ -85,6 +85,8 @@ type SkillRow = {
 type VersionRow = {
   id: string;
   skill_id: string;
+  tier: string | null;
+  change_basis_points: number | null;
   number: number;
   bundle_hash: string;
   storage_prefix: string;
@@ -109,11 +111,14 @@ export const supabaseSkillStore: SkillStore = {
     if (error) throw new Error(`skills read failed: ${error.code}`);
 
     const rows = data ?? [];
-    const [latest, names] = await Promise.all([
+    const [versions, names] = await Promise.all([
       latestVersions(rows.map((r) => r.id)),
       repositoryNames(rows.map((r) => r.github_repository_id).filter((id): id is number => id !== null)),
     ]);
-    return rows.map((row) => toStoredSkill(row, latest.get(row.id) ?? null, names));
+    return rows.map((row) => {
+      const v = versions.get(row.id);
+      return toStoredSkill(row, v?.latest ?? null, v?.changeSinceQualifying ?? 0, names);
+    });
   },
 
   /** Every category a skill may take: those with `skill` in their domains. */
@@ -131,6 +136,13 @@ export const supabaseSkillStore: SkillStore = {
     const { data, error } = await adminClient().rpc("new_skill_id");
     if (error) throw new Error(`new_skill_id failed: ${error.code}`);
     return data as string;
+  },
+
+  /** Reads one file, such as a previous version's, to diff against. */
+  async downloadObject(key) {
+    const { data, error } = await adminClient().storage.from(SKILLS_BUCKET).download(key);
+    if (error) throw new Error(`skill file download failed: ${error.message}`);
+    return new Uint8Array(await data.arrayBuffer());
   },
 
   /** Writes one file. `upsert: false` means an existing file is never replaced. */
@@ -198,36 +210,57 @@ export const supabaseSkillStore: SkillStore = {
 };
 
 /**
- * Each skill's latest version, by skill ID; a skill with none is absent.
- * Two reads: every version's number first, which is small, then the full
- * rows of only the latest ones, so older versions' file lists never load.
+ * Each skill's latest version and running total, by skill ID; a skill with
+ * no version is absent. Two reads: every version's number, tier, and
+ * change first, which are small, then the full rows of only the latest
+ * ones, so older versions' file lists never load.
  */
-async function latestVersions(skillIds: string[]): Promise<Map<string, VersionRow>> {
-  const latest = new Map<string, VersionRow>();
-  if (skillIds.length === 0) return latest;
+async function latestVersions(
+  skillIds: string[],
+): Promise<Map<string, { latest: VersionRow; changeSinceQualifying: number }>> {
+  const result = new Map<string, { latest: VersionRow; changeSinceQualifying: number }>();
+  if (skillIds.length === 0) return result;
 
-  // Highest number first, so the first row seen for each skill is its latest.
-  const { data: numbers, error: numbersError } = await adminClient()
+  // Highest number first, so the first row seen for each skill is its
+  // latest. Walking down from there, add up each update's change until a
+  // qualifying or overhaul update, or the first version (no tier), which
+  // is where the running total last started.
+  const { data: history, error: historyError } = await adminClient()
     .from("skill_versions")
-    .select("id, skill_id")
+    .select("id, skill_id, tier, change_basis_points")
     .in("skill_id", skillIds)
     .order("number", { ascending: false })
-    .overrideTypes<{ id: string; skill_id: string }[], { merge: false }>();
-  if (numbersError) throw new Error(`skill_versions read failed: ${numbersError.code}`);
+    .overrideTypes<
+      { id: string; skill_id: string; tier: string | null; change_basis_points: number | null }[],
+      { merge: false }
+    >();
+  if (historyError) throw new Error(`skill_versions read failed: ${historyError.code}`);
   const latestIds = new Map<string, string>();
-  for (const row of numbers ?? []) {
+  const totals = new Map<string, { sum: number; done: boolean }>();
+  for (const row of history ?? []) {
     if (!latestIds.has(row.skill_id)) latestIds.set(row.skill_id, row.id);
+    const total = totals.get(row.skill_id) ?? { sum: 0, done: false };
+    if (!total.done) {
+      if (row.tier === null || row.tier === "qualifying" || row.tier === "overhaul") total.done = true;
+      else total.sum += row.change_basis_points ?? 0;
+    }
+    totals.set(row.skill_id, total);
   }
-  if (latestIds.size === 0) return latest;
+  if (latestIds.size === 0) return result;
 
   const { data, error } = await adminClient()
     .from("skill_versions")
-    .select("id, skill_id, number, bundle_hash, storage_prefix, files, skill_md_hash, github_delivery_id")
+    .select(
+      "id, skill_id, tier, change_basis_points, number, bundle_hash, storage_prefix, files, skill_md_hash, " +
+        "github_delivery_id",
+    )
     .in("id", [...latestIds.values()])
     .overrideTypes<VersionRow[], { merge: false }>();
   if (error) throw new Error(`skill_versions read failed: ${error.code}`);
-  for (const row of data ?? []) latest.set(row.skill_id, row);
-  return latest;
+  for (const row of data ?? []) {
+    result.set(row.skill_id, { latest: row, changeSinceQualifying: totals.get(row.skill_id)?.sum ?? 0 });
+  }
+  return result;
 }
 
 /**
@@ -251,7 +284,12 @@ async function repositoryNames(repositoryIds: number[]): Promise<Map<number, str
   return names;
 }
 
-function toStoredSkill(row: SkillRow, latest: VersionRow | null, names: Map<number, string>): StoredSkill {
+function toStoredSkill(
+  row: SkillRow,
+  latest: VersionRow | null,
+  changeSinceQualifying: number,
+  names: Map<number, string>,
+): StoredSkill {
   return {
     id: row.id,
     name: row.name,
@@ -260,6 +298,7 @@ function toStoredSkill(row: SkillRow, latest: VersionRow | null, names: Map<numb
     deprecated: row.deprecated_at !== null,
     hasSuccessor: row.successor_skill_id !== null,
     lastTreeSha: row.last_tree_sha,
+    changeSinceQualifying,
     latest: latest
       ? {
         id: latest.id,
@@ -305,6 +344,7 @@ function versionJson(request: PublishRequest): Record<string, unknown> | null {
     license_file: v.licence.file,
     status: v.status,
     tier: v.tier,
+    change_basis_points: v.changeBasisPoints,
   };
 }
 

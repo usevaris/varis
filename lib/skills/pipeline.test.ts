@@ -12,7 +12,7 @@ import {
   UNCATEGORISED_NOTICE,
 } from "./pipeline";
 import type { SourceFile } from "./discover";
-import { versionStoragePrefix } from "./store";
+import { storageKey, versionStoragePrefix } from "./store";
 
 // A repository's files, by path, as text.
 type Repo = Record<string, string>;
@@ -47,6 +47,11 @@ class FakeStore implements SkillStore {
   }
   async copyObject(fromKey: string, toKey: string) {
     this.copies.push([fromKey, toKey]);
+  }
+  async downloadObject(key: string) {
+    const bytes = this.objects.get(key);
+    if (!bytes) throw new Error(`nothing stored at ${key}`);
+    return bytes;
   }
   async publishSkill(request: PublishRequest): Promise<PublishResult> {
     this.published.push(request);
@@ -130,6 +135,7 @@ function storedFrom(src: SkillSource, name: string, overrides: Partial<StoredSki
     deprecated: false,
     hasSuccessor: false,
     lastTreeSha: "0".repeat(40),
+    changeSinceQualifying: 0,
     latest: {
       id: `var_skvr_${name}`,
       number: 1,
@@ -141,6 +147,15 @@ function storedFrom(src: SkillSource, name: string, overrides: Partial<StoredSki
     },
     ...overrides,
   };
+}
+
+/** Puts a stored skill's previous version in the bucket, for the update diff. */
+function storePrevious(skill: StoredSkill, repo: Repo): void {
+  for (const [path, text] of Object.entries(repo)) {
+    const relative = path.slice(skill.name.length + 1);
+    const stored = relative === "SKILL.md" ? prepareSkillMd(text, skill.name) : text;
+    store.objects.set(storageKey(skill.latest!.storagePrefix, relative), Buffer.from(stored));
+  }
 }
 
 describe("publishSkills", () => {
@@ -228,19 +243,46 @@ describe("publishSkills", () => {
     const previous = storedFrom(src, "release-notes");
     previous.latest!.files.find((f) => f.path === "SKILL.md")!.blobSha = storedSkillMdSha(SKILL_MD("release-notes"));
     store.skills = [previous];
+    storePrevious(previous, { "release-notes/SKILL.md": SKILL_MD("release-notes") });
+    const previousKeys = new Set(store.objects.keys());
 
     const report = await publishSkills(src, store);
 
     expect(report.skills[0].outcome).toMatchObject({ kind: "published", versionNumber: 2, created: false });
     const request = store.published[0];
+    // "More.\n" is 6 bytes added to 549: 1.09%, rounded down to 109.
+    const previousBytes = previous.latest!.files.reduce((t, f) => t + f.size, 0);
     expect(request).toMatchObject({
       skillId: "var_skll_release-notes",
       expectedVersionId: "var_skvr_release-notes",
-      version: { tier: "free" },
+      version: { tier: "free", changeBasisPoints: Math.floor((6 * 10_000) / previousBytes) },
     });
     const prefix = request.version!.storagePrefix;
     expect(store.copies).toEqual([[`${previous.latest!.storagePrefix}scripts/notes.sh`, `${prefix}scripts/notes.sh`]]);
-    expect([...store.objects.keys()]).toEqual([`${prefix}SKILL.md`]);
+    expect([...store.objects.keys()].filter((k) => !previousKeys.has(k))).toEqual([`${prefix}SKILL.md`]);
+  });
+
+  it("charges an update that adds a script as qualifying, without reading unchanged files", async () => {
+    const src = source({ ...REPO, "release-notes/scripts/draft.py": "print('draft')\n".repeat(20) });
+    const previous = storedFrom(src, "release-notes");
+    previous.latest!.files = previous.latest!.files.filter((f) => f.path !== "scripts/draft.py");
+    store.skills = [previous];
+
+    await publishSkills(src, store);
+
+    expect(store.published[0].version).toMatchObject({ tier: "qualifying" });
+  });
+
+  it("charges the update that takes the running total past 30% as qualifying", async () => {
+    const src = source({ ...REPO, "release-notes/SKILL.md": SKILL_MD("release-notes", undefined, "More.\n") });
+    const previous = storedFrom(src, "release-notes", { changeSinceQualifying: 2950 });
+    previous.latest!.files.find((f) => f.path === "SKILL.md")!.blobSha = storedSkillMdSha(SKILL_MD("release-notes"));
+    store.skills = [previous];
+    storePrevious(previous, { "release-notes/SKILL.md": SKILL_MD("release-notes") });
+
+    await publishSkills(src, store);
+
+    expect(store.published[0].version).toMatchObject({ tier: "qualifying" });
   });
 
   it("fails one skill's problems without stopping the others", async () => {

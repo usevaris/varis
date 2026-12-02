@@ -193,6 +193,17 @@ export function skillMdNameFreeHash(text: string): string {
   return createHash("sha256").update(nameFree, "utf8").digest("hex");
 }
 
+/**
+ * SKILL.md's body: everything after the frontmatter block, or the whole
+ * text when there's no block.
+ */
+export function skillMdBody(text: string): string {
+  const block = frontmatterBlock(text);
+  if (block === null) return text;
+  const rest = text.slice(block.end);
+  return rest.replace(/^---[ \t]*(\r?\n|$)/, "");
+}
+
 /** The YAML between the opening and closing `---` lines, and where it sits. */
 function frontmatterBlock(text: string): { yaml: string; start: number; end: number } | null {
   // The file must open with `---` on its own line. Some editors put an

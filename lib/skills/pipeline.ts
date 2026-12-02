@@ -1,10 +1,18 @@
+import { bundleChange } from "./diff";
 import { type BundleFile, bundleHash, gitBlobSha, isOutsideBundle } from "./hashes";
 import { type DiscoveredSkill, discoverSkills, type SourceFile } from "./discover";
 import { resolveLicence, type SkillLicence } from "./license";
 import { parseSkillMd, prepareSkillMd, skillMdNameFreeHash } from "./frontmatter";
 import { type Listing, MAX_BUNDLE_BYTES, MAX_FILE_BYTES, MAX_FILES, MAX_PATH_LENGTH, readListing } from "./listing";
 import { storageKey, versionStoragePrefix } from "./store";
-import { classifyUpdateTier, type FileFingerprint, similarity, SUCCESSOR_SIMILARITY, type UpdateTier } from "./updates";
+import {
+  changeBasisPoints,
+  classifyUpdateTier,
+  type FileFingerprint,
+  similarity,
+  SUCCESSOR_SIMILARITY,
+  type UpdateTier,
+} from "./updates";
 import { validateSkillVersion, type ValidationVerdict } from "./validate-version";
 
 // Publishing the skills in a set of files: a push's commit or an uploaded
@@ -24,9 +32,10 @@ import { validateSkillVersion, type ValidationVerdict } from "./validate-version
 //      skill only. The listing keys come out of SKILL.md before anything is
 //      hashed or stored.
 //   4. If the bundle hash matches the latest version's, only the listing can
-//      have changed: update it, no version. Otherwise validate, classify the
-//      tier, store the files in the skills bucket (store.ts), and publish
-//      a new version.
+//      have changed: update it, no version. Otherwise validate, measure the
+//      change against the latest version and decide its tier (diff.ts,
+//      updates.ts), store the files in the skills bucket (store.ts), and
+//      publish a new version.
 //
 // THEN
 //   - A new skill that shares 70% of its bytes with one that just left the
@@ -69,6 +78,12 @@ export type StoredSkill = {
   deprecated: boolean;
   hasSuccessor: boolean;
   lastTreeSha: string | null;
+  /**
+   * The change, in basis points, summed over the versions since the last
+   * qualifying or overhaul update (or since the first version), for the
+   * running total.
+   */
+  changeSinceQualifying: number;
   latest: {
     id: string;
     number: number;
@@ -88,7 +103,9 @@ export type VersionDraft = {
   description: string;
   licence: SkillLicence;
   status: ValidationVerdict["status"];
+  /** Null, with changeBasisPoints, for a skill's first version. */
   tier: UpdateTier | null;
+  changeBasisPoints: number | null;
 };
 
 /** Where a GitHub version came from, for its row. */
@@ -129,6 +146,8 @@ export interface SkillStore {
   uploadObject(key: string, bytes: Uint8Array): Promise<void>;
   /** Copies an object within the bucket. A destination already there is left as it is. */
   copyObject(fromKey: string, toKey: string): Promise<void>;
+  /** Reads an object from the bucket, such as a previous version's file to diff. */
+  downloadObject(key: string): Promise<Uint8Array>;
   /** Throws SkillVersionConflictError (store.ts) when another run published first. */
   publishSkill(request: PublishRequest): Promise<PublishResult>;
   deprecateMissingSkills(args: {
@@ -412,6 +431,9 @@ async function planSkill(
       },
     });
     verdictReasons = verdict.reasons;
+    const update = existing?.latest
+      ? await classifyUpdate(existing, existing.latest, files, rewritten, store, blobs)
+      : null;
     version = {
       bundleHash: hash,
       storagePrefix: versionStoragePrefix(skillId, hash, skill.name),
@@ -419,7 +441,8 @@ async function planSkill(
       description: parsed.frontmatter.description,
       licence: licence.licence,
       status: verdict.status,
-      tier: existing?.latest ? classifyUpdateTier() : null,
+      tier: update?.tier ?? null,
+      changeBasisPoints: update?.change ?? null,
     };
   }
 
@@ -439,6 +462,60 @@ async function planSkill(
       notices,
     },
   };
+}
+
+/**
+ * An update's change against the skill's latest version, in basis points,
+ * and the tier that gives it. Only files whose content changed at the same
+ * path are read: the new ones from the source (or `rewritten`), the old
+ * ones from the latest version's folder in the bucket. Both SKILL.md files
+ * are as stored, without the listing keys.
+ */
+async function classifyUpdate(
+  existing: StoredSkill,
+  previous: NonNullable<StoredSkill["latest"]>,
+  files: BundleFile[],
+  rewritten: Map<string, Uint8Array>,
+  store: SkillStore,
+  blobs: BlobReader,
+): Promise<{ tier: UpdateTier; change: number }> {
+  // Read each file at most once: the diff and the heading check both want
+  // SKILL.md.
+  const reads = new Map<string, Promise<Uint8Array>>();
+  const read = (side: "before" | "after", file: { path: string; blobSha: string }) => {
+    const key = `${side}:${file.path}`;
+    let pending = reads.get(key);
+    if (!pending) {
+      pending = side === "before"
+        ? store.downloadObject(storageKey(previous.storagePrefix, file.path))
+        : Promise.resolve(rewritten.get(file.path) ?? blobs.bytes(file.blobSha));
+      reads.set(key, pending);
+    }
+    return pending;
+  };
+
+  const byteChange = await bundleChange(previous.files, files, read);
+  const previousBytes = previous.files.reduce((total, f) => total + f.size, 0);
+  const change = changeBasisPoints(byteChange, previousBytes);
+
+  // SKILL.md, before and after, for the new-heading rule. Unchanged
+  // content has no new heading, so it isn't read.
+  const oldSkillMd = previous.files.find((f) => f.path === "SKILL.md");
+  const newSkillMd = files.find((f) => f.path === "SKILL.md")!;
+  const sameSkillMd = oldSkillMd?.blobSha === newSkillMd.blobSha;
+  const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+  const afterSkillMd = decode(await read("after", newSkillMd));
+  const beforeSkillMd = sameSkillMd ? afterSkillMd : oldSkillMd ? decode(await read("before", oldSkillMd)) : "";
+
+  const tier = classifyUpdateTier({
+    before: previous.files,
+    after: files,
+    beforeSkillMd,
+    afterSkillMd,
+    change,
+    changeSinceQualifying: existing.changeSinceQualifying,
+  });
+  return { tier, change };
 }
 
 /** Why this source may not publish this skill, before reading anything. */

@@ -39,6 +39,7 @@ const store: SkillStore = {
   newSkillId: async () => "var_skll_NewSkill000001",
   uploadObject: async () => {},
   copyObject: async () => {},
+  downloadObject: async () => new Uint8Array(),
   publishSkill: async (request) => {
     published.push(request);
     return { kind: "published", versionNumber: 1, created: true };
