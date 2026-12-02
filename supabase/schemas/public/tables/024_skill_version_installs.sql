@@ -1,9 +1,9 @@
 -- skill_version_installs: every version an install has been moved to.
 --
 -- A row is written each time an agent receives a version it didn't have:
--- its first delivery and each update. Never updated or deleted, so the
--- newest row, by delivered_at, is the version the agent has now, and the
--- rows before it are its history. Downloading the version it already has
+-- its first delivery and each update. Never deleted, and only usage_count
+-- ever changes, so the newest row, by delivered_at, is the version the agent
+-- has now, and the rows before it are its history. Downloading the version it already has
 -- again writes nothing and charges nothing.
 --
 -- A paid delivery points to its charge (transaction_id): the install charge
@@ -25,7 +25,14 @@ create table public.skill_version_installs (
 
   -- The clock, not the transaction's start, so two rows written in one
   -- transaction still order.
-  delivered_at timestamptz not null default clock_timestamp()
+  delivered_at timestamptz not null default clock_timestamp(),
+
+  -- How many times the agent checked this copy for an update while on this
+  -- version (public.record_skill_check_in). VARIS.md asks for a check before
+  -- each task, so it estimates how often each version is used; summed over
+  -- an install's rows, how often the skill is.
+  usage_count integer not null default 0
+    constraint skill_version_installs_usage_count_non_negative check (usage_count >= 0)
 );
 
 create index skill_version_installs_fingerprint_idx

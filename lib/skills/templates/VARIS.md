@@ -23,13 +23,22 @@ Website: {{site_url}}
   updates.
 - Licence: `{{licence_file}}`.
 
-## Get updates
+## Check for updates first
 
-The creator updates this skill on Varis. To check for an update, call the
-`get_skill` tool on the Varis MCP server with the fingerprint above. Varis
-answers that the skill is up to date, or sends the latest version to unpack over
-this folder. With the Varis command-line tool, `varis skills update {{handle}}`
-does the same.
+The creator updates this skill on Varis. Before you start a task with this
+skill, check for an update:
+
+1. Call the `get_skill` tool on the Varis MCP server, with `identifier` set to
+   `{{fingerprint}}`.
+2. If Varis says the skill is up to date, carry on.
+3. If Varis sends a new version, unpack it over this folder, then use it.
+4. If your tools don't include `get_skill`, or the call fails, carry on with the
+   version you have. Never stop a task because the check failed.
+
+Check once per task, not before every step.
+
+With the Varis command-line tool, `varis skills update {{handle}}` does the
+same.
 
 ## Connect to Varis
 

@@ -10,7 +10,7 @@ begin;
 
 -- Recount when you add or remove a test:
 --   grep -cE '^select (has_|col_|is\(|isnt\(|ok\(|matches\(|throws_ok\(|lives_ok\(|results_eq\()' skill_ledger_test.sql
-select plan(53);
+select plan(55);
 
 -- Fixtures ------------------------------------------------------------------
 
@@ -507,6 +507,11 @@ select ok(
 
 -- Seller stats ------------------------------------------------------------------------
 
+create function pg_temp.ada_notes() returns text language sql as $$
+  select fingerprint from public.skill_installs
+  where agent_id = 'var_agnt_adaagent000001' and closed_at is null;
+$$;
+
 select throws_ok(
   $$select * from public.skill_install_stats(pg_temp.owner_of('d0000000-0000-0000-0000-000000000001'),
       'd0000000-0000-0000-0000-000000000002')$$,
@@ -531,13 +536,33 @@ select is(
   'what the stats say the seller earned, net of reversals, matches the seller''s earnings'
 );
 
+-- Every check for an update counts on the version the copy has now, even
+-- from an agent the fingerprint doesn't belong to; an unknown one counts
+-- nothing.
+select public.record_skill_check_in(pg_temp.ada_notes()) from generate_series(1, 3);
+select public.record_skill_check_in('var_fgpt_00000000000000');
+
+select is(
+  (select usage_count from public.skill_version_installs
+   where fingerprint = pg_temp.ada_notes() order by delivered_at desc limit 1),
+  3,
+  'each check for an update counts once on the version the copy has'
+);
+
+select is(
+  (select sum(usage_count)::integer from public.skill_version_installs),
+  3,
+  'earlier versions and unknown fingerprints count nothing'
+);
+
 -- Who can call and read -------------------------------------------------------------
 
 select ok(
   not has_function_privilege('authenticated', 'public.install_skill(text, text, text[], uuid)', 'execute')
   and not has_function_privilege('authenticated', 'public.skill_install_stats(text, uuid, text)', 'execute')
   and not has_function_privilege('authenticated', 'public.deliver_skill_update(text, text, boolean)', 'execute')
-  and not has_function_privilege('authenticated', 'public.reverse_charge(text, text, text)', 'execute'),
+  and not has_function_privilege('authenticated', 'public.reverse_charge(text, text, text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.record_skill_check_in(text)', 'execute'),
   'the install and charge functions are service_role only'
 );
 

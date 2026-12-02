@@ -11,6 +11,8 @@
 --   deliver_skill_update     an agent with an install asks for the latest
 --                            version. Charges by the update tier, as the
 --                            owner's consent setting allows.
+--   record_skill_check_in    counts a check for an update on the version a
+--                            copy has: a usage estimate.
 --
 -- MONEY. A paid install or update writes two rows in one transaction, both
 -- settled at once (Q9): the buyer's skill_charge, the price plus the buyer
@@ -520,6 +522,32 @@ begin
     null::text, null::integer, let_replaced_skill_id;
 end;
 $$;
+
+-- Someone checked a skill copy for an update with its fingerprint (VARIS.md
+-- asks the agent to, before each task with the skill): add one to the
+-- usage count of the version the copy has now, its newest delivery.
+--
+-- Counted before anyone checks whose fingerprint it is. A copy that an agent
+-- took from another and is turned away for is still a copy in use, and the
+-- creator should see it. An unknown fingerprint counts nothing.
+create or replace function public.record_skill_check_in(arg_fingerprint text)
+returns void
+language sql
+volatile
+security definer
+set search_path = public, pg_temp
+as $$
+  update public.skill_version_installs as svi
+  set usage_count = svi.usage_count + 1
+  where svi.id = (
+    select newest.id
+    from public.skill_version_installs as newest
+    where newest.fingerprint = arg_fingerprint
+    order by newest.delivered_at desc
+    limit 1
+  );
+$$;
+
 
 -- A seller's installs and updates, for the dashboard: counts only, never
 -- which agent or member installed what, so sellers see their skills' use
