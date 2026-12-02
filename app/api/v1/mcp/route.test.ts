@@ -160,6 +160,22 @@ describe("POST /api/v1/mcp", () => {
     ]);
   });
 
+  // Anthropic's connector directory rejects a tool without a title and a
+  // safety hint; every tool sets all four hints so no client has to guess.
+  it("gives every tool a title and all four annotation hints", async () => {
+    const result = await resultOf(await rpc("tools/list"));
+
+    for (const tool of result.tools) {
+      expect(tool.title, tool.name).toEqual(expect.any(String));
+      expect(tool.annotations, tool.name).toEqual({
+        readOnlyHint: expect.any(Boolean),
+        destructiveHint: expect.any(Boolean),
+        idempotentHint: expect.any(Boolean),
+        openWorldHint: expect.any(Boolean),
+      });
+    }
+  });
+
   it("search_services returns what a model needs to build a call", async () => {
     const { result, body } = await callTool("search_services", {
       query: "weather",

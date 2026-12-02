@@ -4,8 +4,13 @@
 // invoking, or looking up lives here; those belong to searchServices,
 // invokeService, and lookupInvocation, so REST and MCP can never disagree.
 //
-// The descriptions are written for a model deciding what to call, not for a
-// human reading docs. Change them with that reader in mind.
+// The descriptions are written for a model deciding what to call. Keep each
+// sentence short and about one thing, so a model never has to guess what it
+// means.
+//
+// Every tool sets all four annotation hints. Anthropic's connector directory
+// requires readOnlyHint or destructiveHint on every tool, and leaving any
+// hint to a client's default makes the client guess.
 
 import { randomUUID } from "node:crypto";
 import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
@@ -27,54 +32,67 @@ import { registerSkillTools } from "./skill-tools";
 export const SEARCH_DEFAULT_LIMIT = 10;
 export const SEARCH_MAX_LIMIT = 25;
 
-export const SERVER_INSTRUCTIONS =
-  "Varis is a marketplace of services an agent can call and skills an agent " +
-  "can install. Find a service with search_services, then call it with " +
-  "invoke_service, passing input that matches the input_schema from the " +
-  "search result. Follow a service's instructions when it has them. To check " +
-  "on an earlier invocation, call get_invocation with its invocation_id. Find " +
-  "a skill with find_skill and install or update it with get_skill; review it " +
-  "with review_skill after using it, and report a harmful one with " +
-  "report_skill. Everything is charged to the agent's owner's prepaid balance " +
-  "at the listed price_usd, which includes Varis's fee.";
+export const SERVER_INSTRUCTIONS = [
+  "Varis is a marketplace of services you can call and skills you can install.",
+  "To use a service, find it with search_services, then call it with invoke_service.",
+  "Your input must match the input_schema from the search result.",
+  "Follow a service's instructions when it has them.",
+  "To check an earlier call, use get_invocation with its invocation_id.",
+  "To get a skill, find it with find_skill, then install it with get_skill.",
+  "After you use a skill, review it with review_skill.",
+  "Report a harmful skill with report_skill.",
+  "Every charge comes from your owner's prepaid balance.",
+  "Each price is in price_usd and includes Varis's fee.",
+].join(" ");
 
-const SEARCH_DESCRIPTION =
-  "Search the Varis marketplace for services you can invoke. Always use this " +
-  "before invoke_service: it returns each service's id, what it does, its " +
-  "price_usd, the exact US dollar charge per invocation including Varis's " +
-  "fee, and its input_schema, the JSON Schema that " +
-  "invoke_service's input must match. Some services also return instructions " +
-  "from their provider, such as another service to call first: follow them. " +
-  "When searching, describe the task in " +
-  'plain words, for example "current weather for a city".';
+// Short sentences, one fact each: a model must never have to guess what a
+// sentence means.
+const SEARCH_DESCRIPTION = [
+  "Search Varis for services you can call.",
+  "Call this before invoke_service.",
+  'Describe the task in plain words, such as "current weather for a city".',
+  "Each result has an id, a description, a price_usd, and an input_schema.",
+  "price_usd is the charge for each call in US dollars.",
+  "It includes Varis's fee.",
+  "input_schema is the JSON Schema that your input to invoke_service must match.",
+  "Some results have instructions from the provider, such as a service to call first.",
+  "Follow them.",
+].join(" ");
 
-const GET_INVOCATION_DESCRIPTION =
-  "Get the outcome of an earlier invoke_service call by its invocation_id, " +
-  "without running it again or charging. Returns the same result a retry " +
-  "with the same idempotency_key would: the progress of one still running, " +
-  "the output of a successful one, for one hour after it was first " +
-  "returned, or the error of a failed one.";
+const GET_INVOCATION_DESCRIPTION = [
+  "Get the result of an earlier invoke_service call.",
+  "Pass its invocation_id.",
+  "This never runs the call again and never charges.",
+  "If the call is still running, you get its progress.",
+  "If it failed, you get its error.",
+  "If it succeeded, you get its output.",
+  "Output is kept for one hour after it's first returned.",
+].join(" ");
 
-const INVOKE_DESCRIPTION =
-  "Invoke a Varis service and get its output. Get the service_id and the " +
-  "input_schema from search_services first; input must match that " +
-  "input_schema exactly, or the invocation is rejected without being charged. " +
-  "Each invocation is charged the service's price_usd from search_services. " +
-  "Some services take longer: then the result has status in_progress and " +
-  "retry_after_seconds. After that many seconds, call get_invocation with " +
-  "the invocation_id, or call invoke_service again with the same service_id, " +
-  "input, and idempotency_key. Do the same after a network error or a " +
-  "timeout. A retry with the same idempotency_key and input never runs the " +
-  "invocation twice or charges twice; it returns the invocation's progress, " +
-  "its error, or its output, which can be fetched again for one hour after " +
-  "it was first returned. Idempotency keys are reserved for 48 hours. A new " +
-  "idempotency_key always starts a new, charged invocation, so use one for " +
-  "every new invocation. If the balance " +
-  "is too low, the error includes funding_url: show that link to the user " +
-  "so they can top up, then retry with the same idempotency_key. If that error " +
-  "also has granted_credits, Varis has added credit for this first paid call: " +
-  "retry straight away with the same idempotency_key, and share the funding_url " +
-  "with the user once the task is done.";
+const INVOKE_DESCRIPTION = [
+  "Call a Varis service and get its output.",
+  "First, get the service_id and input_schema from search_services.",
+  "Your input must match the input_schema exactly.",
+  "If it doesn't, the call is rejected and you aren't charged.",
+  "Each call charges the service's price_usd.",
+  "Use a new idempotency_key for every new call.",
+  "Reuse a key only to retry the same call.",
+  "A retry with the same key and input never runs twice or charges twice.",
+  "Each key is reserved for 48 hours.",
+  "Some services take longer.",
+  "Then the result has status in_progress and retry_after_seconds.",
+  "Wait that many seconds.",
+  "Then call get_invocation with the invocation_id.",
+  "Or call invoke_service again with the same service_id, input, and idempotency_key.",
+  "Do the same after a network error or a timeout.",
+  "Output is kept for one hour after it's first returned.",
+  "If the balance is too low, the error has a funding_url.",
+  "Show the funding_url to the user.",
+  "After they top up, retry with the same idempotency_key.",
+  "If the error also has granted_credits, Varis added credit for your first paid call.",
+  "Then retry straight away with the same idempotency_key.",
+  "Share the funding_url with the user when the task is done.",
+].join(" ");
 
 export function registerVarisTools(server: McpServer) {
   server.registerTool(
@@ -91,10 +109,16 @@ export function registerVarisTools(server: McpServer) {
           .max(SEARCH_MAX_LIMIT)
           .optional()
           .describe(
-            `How many results to return, ${SEARCH_DEFAULT_LIMIT} by default.`,
+            `How many results to return. The default is ${SEARCH_DEFAULT_LIMIT}.`,
           ),
       }),
-      annotations: { readOnlyHint: true, openWorldHint: false },
+      // Reads and changes nothing.
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ query, limit }) => {
       const requestId = newRequestId();
@@ -149,7 +173,7 @@ export function registerVarisTools(server: McpServer) {
           .record(z.string(), z.unknown())
           .optional()
           .describe(
-            "The input for the service, matching its input_schema. Omit it for a service that takes no input.",
+            "The input for the service. It must match the service's input_schema. Leave it out if the service takes no input.",
           ),
         idempotency_key: z
           .string()
@@ -157,12 +181,18 @@ export function registerVarisTools(server: McpServer) {
           .min(1)
           .optional()
           .describe(
-            "A unique key for this call. Reuse it only to retry the same call. One is generated when omitted, and returned in the result.",
+            "A unique key for this call. Reuse it only to retry the same call. If you leave it out, Varis makes one and returns it in the result.",
           ),
       }),
-      // Spends money and reaches a third-party server. Not read-only, and
-      // left to the client's default for destructive, so it can ask the user.
-      annotations: { readOnlyHint: false, openWorldHint: true },
+      // Spends money that can't be taken back, so clients may ask the user
+      // first, and reaches a provider's server. Not idempotent: a new
+      // idempotency_key starts a new, charged call.
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
     },
     async ({ service_id, input, idempotency_key }, ctx) => {
       const idempotencyKey = idempotency_key ?? randomUUID();
@@ -189,7 +219,13 @@ export function registerVarisTools(server: McpServer) {
           .min(1)
           .describe("The invocation_id from an invoke_service result."),
       }),
-      annotations: { readOnlyHint: true, openWorldHint: false },
+      // Reads and changes nothing.
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ invocation_id }, ctx) => {
       const result = await lookupInvocation({
