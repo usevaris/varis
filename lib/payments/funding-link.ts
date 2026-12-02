@@ -1,6 +1,6 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { VARIS_APP_URL } from "@/lib/constants";
+import { createSignedToken, readSignedToken } from "@/lib/token-signing";
 
 // The funding link an agent hands its human when the balance runs short.
 //
@@ -15,7 +15,7 @@ import { VARIS_APP_URL } from "@/lib/constants";
 // chooses within the usual limits. It never shows or charges the owner's
 // saved cards, and it reveals nothing beyond the owner's name.
 //
-// Token: base64url(JSON payload) "." base64url(HMAC-SHA256 of that string).
+// Token: lib/token-signing.ts.
 
 /** How long a link works. Long enough to find a card, short enough to go stale. */
 export const FUNDING_LINK_TTL_SECONDS = 30 * 60;
@@ -59,8 +59,7 @@ export function createFundingLink(args: {
     s: Math.max(0, Math.trunc(args.shortfallCredits)),
     e: Math.floor(now.getTime() / 1000) + FUNDING_LINK_TTL_SECONDS,
   };
-  const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  return `${VARIS_APP_URL}/fund/${body}.${sign(body)}`;
+  return `${VARIS_APP_URL}/fund/${createSignedToken(payload)}`;
 }
 
 /** Checks a token's signature, shape, and expiry. Never throws on bad input. */
@@ -68,21 +67,7 @@ export function readFundingLink(
   token: string,
   now: Date = new Date(),
 ): ReadFundingLinkResult {
-  const [body, signature, ...rest] = token.split(".");
-  if (!body || !signature || rest.length > 0) return { status: "invalid" };
-
-  const expected = Buffer.from(sign(body), "base64url");
-  const given = Buffer.from(signature, "base64url");
-  if (expected.length !== given.length || !timingSafeEqual(expected, given)) {
-    return { status: "invalid" };
-  }
-
-  let payload: unknown;
-  try {
-    payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
-  } catch {
-    return { status: "invalid" };
-  }
+  const payload = readSignedToken(token);
   if (!isPayload(payload)) return { status: "invalid" };
 
   const link: FundingLink = {
@@ -93,12 +78,6 @@ export function readFundingLink(
   return link.expiresAt.getTime() > now.getTime()
     ? { status: "valid", link }
     : { status: "expired", link };
-}
-
-function sign(body: string): string {
-  const secret = process.env.FUNDING_LINK_SECRET;
-  if (!secret) throw new Error("FUNDING_LINK_SECRET is not set");
-  return createHmac("sha256", secret).update(body).digest("base64url");
 }
 
 function isPayload(value: unknown): value is FundingLinkPayload {

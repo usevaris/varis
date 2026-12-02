@@ -5,7 +5,7 @@ const OWNER = "var_ownr_00000000000001";
 const NOW = new Date("2026-10-05T12:00:00Z");
 
 beforeAll(() => {
-  process.env.FUNDING_LINK_SECRET = "test-funding-secret";
+  process.env.LINK_SIGNING_SECRET = "test-funding-secret";
 });
 
 function tokenOf(url: string): string {
@@ -49,11 +49,11 @@ describe("funding links", () => {
 
   it("rejects a token signed with another secret", () => {
     const token = tokenOf(createFundingLink({ ownerId: OWNER, shortfallCredits: 1, now: NOW }));
-    process.env.FUNDING_LINK_SECRET = "a-different-secret";
+    process.env.LINK_SIGNING_SECRET = "a-different-secret";
     try {
       expect(readFundingLink(token, NOW)).toEqual({ status: "invalid" });
     } finally {
-      process.env.FUNDING_LINK_SECRET = "test-funding-secret";
+      process.env.LINK_SIGNING_SECRET = "test-funding-secret";
     }
   });
 

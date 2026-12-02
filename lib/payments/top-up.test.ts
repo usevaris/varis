@@ -53,7 +53,7 @@ import {
 } from "./top-up";
 import { createFundingLink } from "./funding-link";
 
-process.env.FUNDING_LINK_SECRET = "test-funding-secret";
+process.env.LINK_SIGNING_SECRET = "test-funding-secret";
 
 const actor = { userId: "user-1", ownerId: "var_ownr_00000000000001" };
 
