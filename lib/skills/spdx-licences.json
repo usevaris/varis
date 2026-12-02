@@ -1,5 +1,5 @@
 {
-  "source": "https://raw.githubusercontent.com/spdx/license-list-data/v3.29.0/json/licenses.json",
+  "source": "https://github.com/spdx/license-list-data/archive/refs/tags/v3.29.0.tar.gz",
   "ids": [
     "0BSD",
     "3D-Slicer-1.0",
