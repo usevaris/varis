@@ -26,11 +26,12 @@ export function BucketTable({
   rows: BucketRow[];
 }) {
   const style = {
-    gridTemplateColumns: `110px minmax(80px, 2fr) repeat(${headers.length}, minmax(64px, 1fr))`,
+    gridTemplateColumns:
+      `110px minmax(80px, 2fr) repeat(${headers.length}, minmax(64px, 1fr))`,
   };
 
   return (
-    <div role="table" className="overflow-x-auto border border-fg/8">
+    <div role="table" className="overflow-x-auto">
       <div className="min-w-[640px]">
         <div
           role="row"

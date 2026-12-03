@@ -12,7 +12,7 @@ export default async function AdminUsersPage() {
   const { userId } = await requirePlatformAdmin();
 
   return (
-    <div className="flex flex-col gap-12 px-6 pt-6 pb-24">
+    <div className="flex flex-col gap-12 px-10 pt-6 pb-24">
       <Suspense fallback={<CardsSkeleton count={2} />}>
         <UsersPanel userId={userId} />
       </Suspense>

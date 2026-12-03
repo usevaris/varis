@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  type DataTableColumn,
   DataTable,
+  type DataTableColumn,
 } from "@/app/_shared/components/data-table";
 import type { RecentSignup } from "@/lib/admin/queries";
 import { formatDateTime, formatFullName } from "@/lib/format";
@@ -21,7 +21,9 @@ const COLUMNS: DataTableColumn<RecentSignup>[] = [
       return (
         <span className="flex min-w-0 flex-col">
           <span className="truncate">{name || row.email}</span>
-          {name && <span className="truncate text-xs text-fg/60">{row.email}</span>}
+          {name && (
+            <span className="truncate text-xs text-fg/60">{row.email}</span>
+          )}
         </span>
       );
     },
@@ -42,9 +44,7 @@ const COLUMNS: DataTableColumn<RecentSignup>[] = [
     key: "source",
     header: "Source",
     width: "1.5fr",
-    render: (row) => (
-      <span className="text-fg/70">{signupSource(row)}</span>
-    ),
+    render: (row) => <span className="text-fg/70">{signupSource(row)}</span>,
   },
   {
     key: "agents",
@@ -92,7 +92,7 @@ function signupSource(row: RecentSignup): string {
 
 export function RecentSignupsTable({ rows }: { rows: RecentSignup[] }) {
   return (
-    <div className="overflow-x-auto border border-fg/8">
+    <div className="overflow-x-auto">
       <DataTable
         className="min-w-[860px]"
         columns={COLUMNS}
