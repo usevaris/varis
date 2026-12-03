@@ -37,7 +37,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-vi.mock("@/lib/skills/deliver", () => ({
+vi.mock("@/lib/skills/delivery/deliver", () => ({
   deliveredArchive: async () => ({ skillName: "notes", bytes: Buffer.from(""), sha256: "f".repeat(64) }),
   deliveredBundle: async () => ({
     skillName: "notes",

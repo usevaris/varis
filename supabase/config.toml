@@ -125,7 +125,7 @@ enabled = true
 file_size_limit = "50MiB"
 
 # Every skill's files: <skill id>/versions/<bundle hash>/<skill name>/<path>
-# (lib/skills/store.ts). Private: agents never read it directly. 1 MiB is
+# (lib/skills/publishing/store.ts). Private: agents never read it directly. 1 MiB is
 # the per-file limit (L1). Create it with `supabase seed buckets`, adding
 # `--project-ref <ref>` for production.
 [storage.buckets.skills]

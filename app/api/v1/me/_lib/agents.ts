@@ -12,7 +12,7 @@
 
 import { apiAuthError, apiError, apiSuccess, newRequestId } from "@/lib/api/response";
 import { reportError } from "@/lib/error-reporting";
-import { skillsFolderFor } from "@/lib/skills/client-folders";
+import { skillsFolderFor } from "@/lib/skills/delivery/client-folders";
 import { adminClient } from "@/lib/supabase/admin";
 import { requireDeveloperWithMembership } from "@/lib/supabase/gateway-actor";
 

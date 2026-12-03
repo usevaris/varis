@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { adminClient } from "@/lib/supabase/admin";
 import { buildBundle } from "./bundle";
-import { storageKey, supabaseSkillStore } from "./store";
+import { storageKey, supabaseSkillStore } from "../publishing/store";
 import { type TarFile, tarGzip } from "./tar";
 
 // Delivering a version to an agent: everything a bundle needs, read from the

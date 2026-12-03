@@ -3,7 +3,7 @@
 import { Button } from "@/app/_shared/components/button";
 import { showToast } from "@/app/_shared/components/toast";
 import { useApproveSkillLink, useDeclineSkillLink } from "@/lib/queries/skills";
-import type { LinkRequest } from "@/lib/skills/dashboard";
+import type { LinkRequest } from "@/lib/skills/dashboard/dashboard";
 
 // A repository pushed a skill with the same name as one published from the
 // dashboard (L3). Approving lets the repository update it from now on, and

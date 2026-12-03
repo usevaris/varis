@@ -7,8 +7,8 @@ const nextConfig: NextConfig = {
   // skill bundles fill VARIS.md and LICENSE.txt from templates
   // (lib/fill-template.ts).
   outputFileTracingIncludes: {
-    "/api/v1/skills/**": ["./lib/licenses/templates/**", "./lib/skills/templates/**"],
-    "/api/v1/mcp": ["./lib/licenses/templates/**", "./lib/skills/templates/**"],
+    "/api/v1/skills/**": ["./lib/licenses/templates/**", "./lib/skills/delivery/templates/**"],
+    "/api/v1/mcp": ["./lib/licenses/templates/**", "./lib/skills/delivery/templates/**"],
   },
   async headers() {
     return [

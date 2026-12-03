@@ -8,16 +8,16 @@ import { Loader } from "@/app/_shared/components/loader";
 import { Modal } from "@/app/_shared/components/modal";
 import { githubLinkCallbackUrl } from "@/lib/auth/github";
 import { githubConnectHref } from "@/lib/github/connect-paths";
-import type { SetupState } from "@/lib/skills/dashboard";
+import type { SetupState } from "@/lib/skills/dashboard/dashboard";
 import {
   canPickDirectory,
   folderFromDrop,
   folderFromInput,
   pickDirectory,
   type PickedFolder,
-} from "@/lib/skills/pick-folder";
-import type { UploadResult } from "@/lib/skills/upload";
-import { uploadProblems } from "@/lib/skills/upload-files";
+} from "@/lib/skills/upload/pick-folder";
+import type { UploadResult } from "@/lib/skills/upload/upload";
+import { uploadProblems } from "@/lib/skills/upload/upload-files";
 import { browserClient } from "@/lib/supabase/client";
 import { prepareSkillUploadAction, publishSkillUploadAction } from "../actions";
 
@@ -39,8 +39,8 @@ const SKILLS_PATH = "/a/skills";
 //   publishing  the server publishes it through the pipeline a push runs
 //   done        what happened to each skill, in the check run's words
 //
-// The upload itself is in lib/skills/upload.ts; reading folders, and why
-// Chrome uses showDirectoryPicker, in lib/skills/pick-folder.ts.
+// The upload itself is in lib/skills/upload/upload.ts; reading folders, and why
+// Chrome uses showDirectoryPicker, in lib/skills/upload/pick-folder.ts.
 
 type Step =
   | { kind: "ready"; message: string | null }

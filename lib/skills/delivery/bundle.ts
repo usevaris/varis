@@ -1,7 +1,7 @@
 import { DOCS_PATH, MCP_RESOURCE_URL, VARIS_APP_URL } from "@/lib/constants";
 import { fillTemplate, readTemplate } from "@/lib/fill-template";
-import { deliverSkillMd } from "./frontmatter";
-import { GENERATED_LICENCE_FILE, generatedLicenceText, type SkillLicence } from "./license";
+import { deliverSkillMd } from "../publishing/frontmatter";
+import { GENERATED_LICENCE_FILE, generatedLicenceText, type SkillLicence } from "../publishing/license";
 import type { TarFile } from "./tar";
 
 // One agent's bundle of a skill version: what lands in its skills folder.
@@ -17,7 +17,7 @@ import type { TarFile } from "./tar";
 //                        (deliverSkillMd).
 //   VARIS.md             about the skill, its updates, the Varis MCP server,
 //                        and reviewing and reporting it: the template in
-//                        lib/skills/templates/VARIS.md, filled in (varisMd).
+//                        lib/skills/delivery/templates/VARIS.md, filled in (varisMd).
 //   LICENSE.txt          only when the creator ships no licence file:
 //                        generated from the SPDX identifier, or Varis's
 //                        default (license.ts).
@@ -85,7 +85,7 @@ export async function buildBundle(input: BundleInput): Promise<TarFile[]> {
 }
 
 /** Where VARIS.md's text lives, edited as Markdown. */
-const VARIS_MD_TEMPLATE = "lib/skills/templates/VARIS.md";
+const VARIS_MD_TEMPLATE = "lib/skills/delivery/templates/VARIS.md";
 
 /** VARIS.md: what an agent needs to know about where the skill came from. */
 export async function varisMd(input: BundleInput, licenceFile: string): Promise<string> {

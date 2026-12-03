@@ -2,7 +2,7 @@
 // Regenerates the SPDX data skills use, from a pinned release of
 // github.com/spdx/license-list-data:
 //
-//   lib/skills/spdx-licences.json  the identifiers a skill's frontmatter
+//   lib/skills/publishing/spdx-licences.json  the identifiers a skill's frontmatter
 //                                  `license` may name (license.ts).
 //   lib/licenses/templates/        one <identifier>.txt per licence, for
 //                                  the LICENSE.txt Varis generates when a
@@ -47,7 +47,7 @@ try {
   const ids = list.licenses.filter((l) => !l.isDeprecatedLicenseId).map((l) => l.licenseId).sort(byId);
   const deprecated = list.licenses.filter((l) => l.isDeprecatedLicenseId).map((l) => l.licenseId).sort(byId);
   writeFileSync(
-    new URL("../lib/skills/spdx-licences.json", import.meta.url),
+    new URL("../lib/skills/publishing/spdx-licences.json", import.meta.url),
     `${JSON.stringify({ source: archive, ids, deprecated }, null, 2)}\n`,
   );
 

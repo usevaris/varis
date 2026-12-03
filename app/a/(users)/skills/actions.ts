@@ -7,20 +7,20 @@ import {
   skillDetail,
   type SkillsOverview,
   skillsOverview,
-} from "@/lib/skills/dashboard";
+} from "@/lib/skills/dashboard/dashboard";
 import {
   approveSkillLink,
   declineSkillLink,
   disconnectSkillRepository,
-} from "@/lib/skills/source-links";
+} from "@/lib/skills/dashboard/source-links";
 import { resolveActor } from "@/lib/supabase/actor";
 import {
   type PreparedUpload,
   prepareUpload,
   type PublishedUpload,
   publishUpload,
-} from "@/lib/skills/upload";
-import type { UploadFileEntry } from "@/lib/skills/upload-files";
+} from "@/lib/skills/upload/upload";
+import type { UploadFileEntry } from "@/lib/skills/upload/upload-files";
 
 // /a/skills, on the server. Each action resolves the signed-in user and their
 // owner from the session (resolveActor); nothing trusts the browser for who
@@ -102,7 +102,7 @@ export async function deprecateSkillAction(
 /**
  * Step one of an upload: checks the folder's file list and returns a signed
  * upload URL for each file, so the browser sends the files straight to
- * Storage (lib/skills/upload.ts).
+ * Storage (lib/skills/upload/upload.ts).
  */
 export async function prepareSkillUploadAction(
   files: UploadFileEntry[],

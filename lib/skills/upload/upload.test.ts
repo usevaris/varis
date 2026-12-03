@@ -32,7 +32,7 @@ vi.mock("@/lib/supabase/admin", () => ({
     },
   }),
 }));
-vi.mock("./pipeline", () => ({
+vi.mock("../publishing/pipeline", () => ({
   publishSkills: async (source: unknown) => {
     fake.sources.push(source);
     return {

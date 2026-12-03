@@ -4,7 +4,7 @@ import type { PublishRequest, PublishResult, SkillStore, StoredSkill } from "./p
 
 // Where skills are kept: the layout of the private skills bucket, then the
 // pipeline's database and Storage on service_role, through the functions in
-// supabase/schemas/public/helpers/skills.sql. lib/skills/pipeline.ts
+// supabase/schemas/public/helpers/skills.sql. lib/skills/publishing/pipeline.ts
 // decides; this writes.
 //
 // STORAGE LAYOUT ---------------------------------------------------------------

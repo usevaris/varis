@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 // Text templates kept as files in the repository, such as the VARIS.md every
-// skill bundle carries (lib/skills/templates/) and the licences
+// skill bundle carries (lib/skills/delivery/templates/) and the licences
 // (lib/licenses/templates/), so their wording is edited as text, not as code.
 //
 // A placeholder is {{key}}. Filling one that the values don't name throws,

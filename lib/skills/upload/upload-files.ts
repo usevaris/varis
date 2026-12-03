@@ -6,7 +6,7 @@
 // One upload may hold several skills, as a repository may, so it has caps of
 // its own on top of each skill's (L1, enforced by the pipeline).
 
-import { MAX_FILE_BYTES } from "./listing";
+import { MAX_FILE_BYTES } from "../publishing/listing";
 
 export { MAX_FILE_BYTES };
 

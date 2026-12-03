@@ -83,7 +83,7 @@ export function pushFailureWords(f: PushFailure): PushWords {
 /**
  * What a member's push published, when some of it needs the creator: a
  * skill that didn't publish, or one listed with no category.
- * `paragraphs` are the pipeline's, one per skill (lib/skills/report.ts).
+ * `paragraphs` are the pipeline's, one per skill (lib/skills/publishing/report.ts).
  */
 export function pushReportWords(
   p: PushDetails & { title: string },

@@ -23,7 +23,7 @@ import spdx from "./spdx-licences.json";
 //   a link             rejected.
 //   anything else      rejected: an invalid identifier.
 //
-// The identifiers are SPDX's, from lib/skills/spdx-licences.json, which
+// The identifiers are SPDX's, from lib/skills/publishing/spdx-licences.json, which
 // scripts/update-spdx-licences.mjs regenerates. Matching ignores case, as
 // SPDX's own matching does, and records the canonical form.
 //

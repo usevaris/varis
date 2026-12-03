@@ -1,12 +1,12 @@
 import "server-only";
-import { publishSkills, type SkillStore } from "@/lib/skills/pipeline";
-import { reportEmailParagraphs, summariseReport } from "@/lib/skills/report";
-import { supabaseSkillStore } from "@/lib/skills/store";
+import { publishSkills, type SkillStore } from "@/lib/skills/publishing/pipeline";
+import { reportEmailParagraphs, summariseReport } from "@/lib/skills/publishing/report";
+import { supabaseSkillStore } from "@/lib/skills/publishing/store";
 import { branchHead, type CheckRunResult, readCommitTree } from "./repository";
 import { githubSkillSource } from "./skill-source";
 
 // Where an accepted push meets the skill pipeline: the publisher is a member
-// of the owner, so the commit's skills publish (lib/skills/pipeline.ts).
+// of the owner, so the commit's skills publish (lib/skills/publishing/pipeline.ts).
 //
 // Only the branch's newest commit publishes. A delivery processed after a
 // later push, by a slow run, a retry, or a re-run of an old check, would

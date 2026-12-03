@@ -11,7 +11,7 @@ import {
 
 // /a/skills reads through server actions rather than the browser client:
 // repository names, the GitHub identity, and the seller's figures aren't
-// readable through RLS (lib/skills/dashboard.ts).
+// readable through RLS (lib/skills/dashboard/dashboard.ts).
 
 const ONE_MINUTE = 60 * 1000;
 

@@ -160,7 +160,7 @@ export type PublishResult =
   | { kind: "linked_to_repository"; repository: string }
   | { kind: "owner_slug_required" };
 
-/** The database and Storage, as the pipeline uses them (lib/skills/store.ts). */
+/** The database and Storage, as the pipeline uses them (lib/skills/publishing/store.ts). */
 export interface SkillStore {
   loadOwnerSkills(ownerId: string): Promise<StoredSkill[]>;
   skillCategorySlugs(): Promise<Set<string>>;

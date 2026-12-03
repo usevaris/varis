@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PublishRequest, SkillStore } from "@/lib/skills/pipeline";
-import { gitBlobSha } from "@/lib/skills/hashes";
+import type { PublishRequest, SkillStore } from "@/lib/skills/publishing/pipeline";
+import { gitBlobSha } from "@/lib/skills/publishing/hashes";
 
 // A repository on GitHub: its branch head, tree, and blobs.
 const gh = vi.hoisted(() => ({
@@ -10,8 +10,8 @@ const gh = vi.hoisted(() => ({
   entries: [] as { path: string; type: string; mode: string; sha: string; size?: number }[],
 }));
 
-vi.mock("@/lib/skills/store", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/skills/store")>()),
+vi.mock("@/lib/skills/publishing/store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/skills/publishing/store")>()),
   supabaseSkillStore: {},
 }));
 vi.mock("./repository", () => ({

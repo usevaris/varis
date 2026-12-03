@@ -2,24 +2,24 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { reportError } from "@/lib/error-reporting";
 import { adminClient } from "@/lib/supabase/admin";
-import { gitBlobSha } from "./hashes";
+import { gitBlobSha } from "../publishing/hashes";
 import {
   type PipelineReport,
   publishSkills,
   type SkillSource,
-} from "./pipeline";
+} from "../publishing/pipeline";
 import {
   isProblem,
   type ReportConclusion,
   skillOutcomeText,
   summariseReport,
-} from "./report";
+} from "../publishing/report";
 import {
   SKILLS_BUCKET,
   SkillVersionConflictError,
   storageKey,
   supabaseSkillStore,
-} from "./store";
+} from "../publishing/store";
 import {
   normaliseRootName,
   type UploadFileEntry,

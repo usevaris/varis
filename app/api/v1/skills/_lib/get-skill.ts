@@ -31,9 +31,9 @@ import { creditsToUsdDecimal } from "@/lib/money";
 import { createFundingLink } from "@/lib/payments/funding-link";
 import { adminClient } from "@/lib/supabase/admin";
 import type { AgentActor } from "@/lib/supabase/gateway-actor";
-import { createBundleLink } from "@/lib/skills/bundle-link";
-import { skillsFolderFor, unpackCommand } from "@/lib/skills/client-folders";
-import { deliveredArchive, deliveredBundle } from "@/lib/skills/deliver";
+import { createBundleLink } from "@/lib/skills/delivery/bundle-link";
+import { skillsFolderFor, unpackCommand } from "@/lib/skills/delivery/client-folders";
+import { deliveredArchive, deliveredBundle } from "@/lib/skills/delivery/deliver";
 import { FINGERPRINT, resolveSkillId, resolveSkillIdFromFingerprint } from "./resolve";
 
 export type SkillDelivery = "link" | "inline";

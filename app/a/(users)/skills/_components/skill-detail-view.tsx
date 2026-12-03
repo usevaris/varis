@@ -17,7 +17,7 @@ import {
   useDisconnectSkillRepository,
   useSkillDetail,
 } from "@/lib/queries/skills";
-import type { SkillDetail } from "@/lib/skills/dashboard";
+import type { SkillDetail } from "@/lib/skills/dashboard/dashboard";
 import { LinkRequests } from "./link-requests";
 import { SkillReviews } from "./skill-reviews";
 import { SkillVersions } from "./skill-versions";

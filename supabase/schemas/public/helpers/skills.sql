@@ -1,4 +1,4 @@
--- Publishing skills. lib/skills/pipeline.ts decides what each skill in a push
+-- Publishing skills. lib/skills/publishing/pipeline.ts decides what each skill in a push
 -- or upload needs; these functions write it, each in one transaction, and
 -- enforce the rules a race could otherwise slip past:
 --

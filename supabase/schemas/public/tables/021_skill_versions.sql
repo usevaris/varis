@@ -3,7 +3,7 @@
 -- A version exists only when the bundle hash changes: a push that changes
 -- nothing, or only the price or categories in SKILL.md's metadata, makes
 -- none. The bundle hash covers the files as stored, never what Varis injects
--- at delivery (lib/skills/hashes.ts).
+-- at delivery (lib/skills/publishing/hashes.ts).
 --
 -- FILES. The bytes are in the private skills bucket, under storage_prefix:
 -- <skill id>/versions/<bundle hash>/<skill name>/. The folder is named by
@@ -47,7 +47,7 @@ create table public.skill_versions (
   skill_md_hash text not null
     constraint skill_versions_skill_md_hash_format check (skill_md_hash ~ '^[0-9a-f]{64}$'),
 
-  -- How the licence settled at publish (lib/skills/license.ts), so delivery
+  -- How the licence settled at publish (lib/skills/publishing/license.ts), so delivery
   -- doesn't rerun the rules against a newer SPDX list. Every bundle carries
   -- a licence file, and its frontmatter `license` names it:
   --   license_file     the creator's own file, which ships as it is. Null
@@ -64,14 +64,14 @@ create table public.skill_versions (
   status text not null
     constraint skill_versions_status check (status in ('approved', 'held', 'blocked')),
 
-  -- The update tier, decided once at publish time (lib/skills/updates.ts).
+  -- The update tier, decided once at publish time (lib/skills/publishing/updates.ts).
   -- Null for a skill's first version, which nothing updates from.
   tier text
     constraint skill_versions_tier check (tier in ('free', 'qualifying', 'overhaul')),
 
   -- How much this update changed, in basis points (1% is 100) of the
   -- previous version's bytes: bytes added plus removed, from a line diff
-  -- (lib/skills/diff.ts). Over 10000 for a rewrite. Kept because a later
+  -- (lib/skills/publishing/diff.ts). Over 10000 for a rewrite. Kept because a later
   -- update's tier sums it since the last qualifying update, and working it
   -- out again would mean downloading every version. Null with the tier.
   change_basis_points integer

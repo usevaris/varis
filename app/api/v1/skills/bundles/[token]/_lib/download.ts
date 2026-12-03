@@ -1,6 +1,6 @@
 // GET /v1/skills/bundles/{token}
 //
-// Serves the bundle a download link names (lib/skills/bundle-link.ts). The
+// Serves the bundle a download link names (lib/skills/delivery/bundle-link.ts). The
 // signed token is the only credential, so an agent's `curl | tar` needs no
 // header. The archive is rebuilt on each request and comes out byte for
 // byte the same, so it matches the SHA-256 get_skill gave with the link.
@@ -12,8 +12,8 @@
 
 import { apiError, newRequestId } from "@/lib/api/response";
 import { hitRateLimit, ipSubject, rateLimitedResponse } from "@/lib/rate-limit";
-import { readBundleLink } from "@/lib/skills/bundle-link";
-import { deliveredArchive } from "@/lib/skills/deliver";
+import { readBundleLink } from "@/lib/skills/delivery/bundle-link";
+import { deliveredArchive } from "@/lib/skills/delivery/deliver";
 
 export async function GET(
   request: Request,

@@ -1,5 +1,5 @@
 import "server-only";
-import { discoverSkills } from "@/lib/skills/discover";
+import { discoverSkills } from "@/lib/skills/publishing/discover";
 import { adminClient } from "@/lib/supabase/admin";
 import { githubRequest, installationToken } from "./api";
 import { branchHead, readCommitTree } from "./repository";

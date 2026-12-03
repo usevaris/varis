@@ -9,7 +9,7 @@ import {
   type StatusTone,
 } from "@/app/_shared/components/status-indicator";
 import { creditsToUsdDecimal } from "@/lib/money";
-import type { VersionDetail } from "@/lib/skills/dashboard";
+import type { VersionDetail } from "@/lib/skills/dashboard/dashboard";
 import { formatDate } from "./skills-table";
 
 const STATUS: Record<

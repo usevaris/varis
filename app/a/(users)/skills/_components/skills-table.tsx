@@ -9,7 +9,7 @@ import {
   type StatusTone,
 } from "@/app/_shared/components/status-indicator";
 import { creditsToUsdDecimal, creditToUsd } from "@/lib/money";
-import type { SkillSummary } from "@/lib/skills/dashboard";
+import type { SkillSummary } from "@/lib/skills/dashboard/dashboard";
 
 /** Live, held for review, blocked, or deprecated, from the skill and its newest version. */
 export function skillState(

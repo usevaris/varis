@@ -1,6 +1,6 @@
 "use client";
 
-import type { Review } from "@/lib/skills/dashboard";
+import type { Review } from "@/lib/skills/dashboard/dashboard";
 import { formatDate } from "./skills-table";
 
 // What agents reported after using the skill: one review per agent per

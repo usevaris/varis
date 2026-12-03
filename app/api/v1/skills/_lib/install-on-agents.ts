@@ -28,7 +28,7 @@ import { apiAuthError, apiError, apiSuccess, newRequestId } from "@/lib/api/resp
 import { reportError } from "@/lib/error-reporting";
 import { creditsToUsdDecimal } from "@/lib/money";
 import { createFundingLink } from "@/lib/payments/funding-link";
-import { skillsFolderFor } from "@/lib/skills/client-folders";
+import { skillsFolderFor } from "@/lib/skills/delivery/client-folders";
 import { adminClient } from "@/lib/supabase/admin";
 import {
   type DeveloperActor,

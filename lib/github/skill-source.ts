@@ -1,5 +1,5 @@
 import "server-only";
-import type { SkillSource } from "@/lib/skills/pipeline";
+import type { SkillSource } from "@/lib/skills/publishing/pipeline";
 import { type CommitTree, readBlob } from "./repository";
 
 // A push's commit, described for the skill pipeline: its files with their
