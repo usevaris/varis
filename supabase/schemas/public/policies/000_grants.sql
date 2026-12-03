@@ -184,6 +184,8 @@ revoke execute on function public.stale_skill_uploads(integer) from anon, authen
 grant execute on function public.stale_skill_uploads(integer) to service_role;
 revoke execute on function public.record_github_scan(bigint, bigint, text, text, text, bigint, text, uuid) from anon, authenticated;
 grant execute on function public.record_github_scan(bigint, bigint, text, text, text, bigint, text, uuid) to service_role;
+revoke execute on function public.skill_price_change_recipients(text, integer, integer) from anon, authenticated;
+grant execute on function public.skill_price_change_recipients(text, integer, integer) to service_role;
 revoke execute on function public.search_skills(text, text, integer, text) from anon, authenticated;
 grant execute on function public.search_skills(text, text, integer, text) to service_role;
 revoke execute on function public.review_skill(text, text, integer, integer, integer, bigint, bigint, text, text, text) from anon, authenticated;

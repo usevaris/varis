@@ -10,7 +10,7 @@ begin;
 
 -- Recount when you add or remove a test:
 --   grep -cE '^select (has_|col_|is\(|isnt\(|ok\(|matches\(|throws_ok\(|lives_ok\(|results_eq\()' skill_ledger_test.sql
-select plan(57);
+select plan(59);
 
 -- Fixtures ------------------------------------------------------------------
 
@@ -565,6 +565,21 @@ select results_eq(
   'the seller sees how often each version was checked'
 );
 
+-- Price changes ----------------------------------------------------------------------
+
+select results_eq(
+  $$select email, agent_names, from_charge_credits, to_charge_credits
+    from public.skill_price_change_recipients('var_skll_renamed0000001', 50000, 60000)$$,
+  $$values ('grace@example.test', array['Grace four', 'Grace one', 'Grace three', 'Grace two'], 51250, 61500)$$,
+  'one row a person, naming each of their agents with the skill, at charges that include the buyer fee'
+);
+
+select is(
+  (select count(*)::integer from public.skill_price_change_recipients('var_skll_notes000000001', 50000, 60000)),
+  0,
+  'the owner''s own agents aren''t told about a price the owner changed'
+);
+
 select throws_ok(
   $$select * from public.skill_version_usage('var_skll_notes000000001', 'd0000000-0000-0000-0000-000000000002')$$,
   '42501', 'not_a_member',
@@ -580,7 +595,8 @@ select ok(
   and not has_function_privilege('authenticated', 'public.reverse_charge(text, text, text)', 'execute')
   and not has_function_privilege('authenticated', 'public.record_skill_check_in(text)', 'execute')
   and not has_function_privilege('authenticated', 'public.skill_version_usage(text, uuid)', 'execute')
-  and not has_function_privilege('authenticated', 'public.deprecate_skill(text, uuid)', 'execute'),
+  and not has_function_privilege('authenticated', 'public.deprecate_skill(text, uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'public.skill_price_change_recipients(text, integer, integer)', 'execute'),
   'the install and charge functions are service_role only'
 );
 
