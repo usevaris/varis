@@ -31,7 +31,7 @@ import {
 import type { UploadResult } from "@/lib/skills/upload/upload";
 import { browserClient } from "@/lib/supabase/client";
 import { prepareSkillUploadAction, publishSkillUploadAction } from "../actions";
-import { FileTree } from "./upload/file-tree";
+import { FileTree, StatusIcon } from "./upload/file-tree";
 import { FileViewer, formatSize } from "./upload/file-viewer";
 
 const SKILLS_PATH = "/a/skills";
@@ -261,73 +261,87 @@ function Start({ setup, over, reading, message, onChoose, onInput, onClose }: {
   }, []);
 
   return (
-    <div className="relative flex flex-1 items-center justify-center overflow-y-auto px-8 py-16">
+    // The close button sits outside the scrolling area, so it stays in the
+    // corner however far the content scrolls.
+    <div className="relative flex min-h-0 flex-1">
       {!reading && (
-        <CloseButton onClose={onClose} className="absolute right-4 top-4" />
+        <CloseButton
+          onClose={onClose}
+          className="absolute right-4 top-4 z-10 bg-bg"
+        />
       )}
-      <div className="flex w-full max-w-2xl flex-col gap-10">
-        <div className="flex flex-col gap-2">
-          <h2 className="text-2xl font-medium">Add a skill</h2>
-          <p className="text-sm text-fg/70">
-            Upload the skill&apos;s folder, the one with SKILL.md in it, or a
-            folder holding several. You&apos;ll see every file before anything
-            is published.
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-3">
-          <div
-            className={`flex flex-col items-center justify-center gap-5 px-8 py-24 text-center transition-colors duration-[80ms] ${
-              over ? "bg-brand/10" : "bg-fg/3"
-            }`}
-          >
-            {reading
-              ? (
-                <>
-                  <Loader className="size-7 text-brand" />
-                  <p className="text-sm" role="status">Reading the folder…</p>
-                </>
-              )
-              : (
-                <>
-                  <FolderUp
-                    className={`size-9 ${over ? "text-brand" : "text-fg/35"}`}
-                    aria-hidden
-                  />
-                  <div className="flex flex-col gap-1">
-                    <p className="text-base font-medium">
-                      {over ? "Let go to read it" : "Drop a skill folder here"}
-                    </p>
-                    <p className="text-sm text-fg/60">
-                      Up to 1 MB a file and 5 MB a skill.
-                    </p>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    onClick={() => (canPickDirectory()
-                      ? onChoose()
-                      : input.current?.click())}
-                  >
-                    Choose a folder
-                  </Button>
-                </>
-              )}
-            <input
-              ref={input}
-              type="file"
-              multiple
-              className="hidden"
-              onChange={(event) => {
-                const list = event.target.files;
-                if (list && list.length > 0) onInput(list);
-                event.target.value = "";
-              }}
-            />
+      <div className="flex flex-1 overflow-y-auto px-8 py-16">
+        {
+          /* Centred with auto margins, not flex centring: content taller than
+          the dialog then starts at the top and scrolls, instead of spilling
+          above it out of reach. */
+        }
+        <div className="m-auto flex w-full max-w-2xl flex-col gap-10">
+          <div className="flex flex-col gap-2">
+            <h2 className="text-2xl font-medium">Add a skill</h2>
+            <p className="text-sm text-fg/70">
+              Upload the skill&apos;s folder, the one with SKILL.md in it, or a
+              folder holding several. You&apos;ll see every file before anything
+              is published.
+            </p>
           </div>
-          {message && <p className="text-sm text-danger">{message}</p>}
-        </div>
 
-        {!reading && <GitHubOption setup={setup} />}
+          <div className="flex flex-col gap-3">
+            <div
+              className={`flex flex-col items-center justify-center gap-5 px-8 py-24 text-center transition-colors duration-[80ms] ${
+                over ? "bg-brand/10" : "bg-fg/3"
+              }`}
+            >
+              {reading
+                ? (
+                  <>
+                    <Loader className="size-7 text-brand" />
+                    <p className="text-sm" role="status">Reading the folder…</p>
+                  </>
+                )
+                : (
+                  <>
+                    <FolderUp
+                      className={`size-9 ${over ? "text-brand" : "text-fg/35"}`}
+                      aria-hidden
+                    />
+                    <div className="flex flex-col gap-1">
+                      <p className="text-base font-medium">
+                        {over
+                          ? "Let go to read it"
+                          : "Drop a skill folder here"}
+                      </p>
+                      <p className="text-sm text-fg/60">
+                        Up to 1 MB a file and 5 MB a skill.
+                      </p>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      onClick={() => (canPickDirectory()
+                        ? onChoose()
+                        : input.current?.click())}
+                    >
+                      Choose a folder
+                    </Button>
+                  </>
+                )}
+              <input
+                ref={input}
+                type="file"
+                multiple
+                className="hidden"
+                onChange={(event) => {
+                  const list = event.target.files;
+                  if (list && list.length > 0) onInput(list);
+                  event.target.value = "";
+                }}
+              />
+            </div>
+            {message && <p className="text-sm text-danger">{message}</p>}
+          </div>
+
+          {!reading && <GitHubOption setup={setup} />}
+        </div>
       </div>
     </div>
   );
@@ -494,42 +508,53 @@ function Outcome({ step, onAgain, onClose }: {
   onClose: () => void;
 }) {
   return (
-    <div className="relative flex flex-1 items-center justify-center overflow-y-auto px-8 py-16">
+    // As on the start screen: the close button stays put while the results
+    // scroll.
+    <div className="relative flex min-h-0 flex-1">
       {(step.kind === "done" || step.kind === "failed") && (
-        <CloseButton onClose={onClose} className="absolute right-4 top-4" />
+        <CloseButton
+          onClose={onClose}
+          className="absolute right-4 top-4 z-10 bg-bg"
+        />
       )}
-      <div className="flex w-full max-w-xl flex-col gap-8">
-        {step.kind === "uploading" && (
-          <Sending done={step.done} total={step.total} />
-        )}
-        {step.kind === "publishing" && (
-          <div
-            className="flex flex-col items-center gap-3 text-center"
-            role="status"
-          >
-            <Loader className="size-7 text-brand" />
-            <p className="text-sm">Publishing {step.folder.folderName}…</p>
-            <p className="text-xs text-fg/60">
-              Checking each skill and storing its version.
-            </p>
-          </div>
-        )}
-        {step.kind === "done" && (
-          <Result result={step.result} onAgain={onAgain} onClose={onClose} />
-        )}
-        {step.kind === "failed" && (
-          <>
-            <h2 className="text-xl font-medium">Not published</h2>
-            <div className="flex flex-col gap-2">
-              {step.problems.map((p) => (
-                <Note key={p} text={p} tone="danger" />
-              ))}
+      <div className="flex flex-1 overflow-y-auto px-8 py-16">
+        {
+          /* Auto margins, as on the start screen, so a long list starts at the
+          top. */
+        }
+        <div className="m-auto flex w-full max-w-xl flex-col gap-8">
+          {step.kind === "uploading" && (
+            <Sending done={step.done} total={step.total} />
+          )}
+          {step.kind === "publishing" && (
+            <div
+              className="flex flex-col items-center gap-3 text-center"
+              role="status"
+            >
+              <Loader className="size-7 text-brand" />
+              <p className="text-sm">Publishing {step.folder.folderName}…</p>
+              <p className="text-xs text-fg/60">
+                Checking each skill and storing its version.
+              </p>
             </div>
-            <div className="flex justify-end">
-              <Button variant="secondary" onClick={onAgain}>Try again</Button>
-            </div>
-          </>
-        )}
+          )}
+          {step.kind === "done" && (
+            <Result result={step.result} onAgain={onAgain} onClose={onClose} />
+          )}
+          {step.kind === "failed" && (
+            <>
+              <h2 className="text-xl font-medium">Not published</h2>
+              <div className="flex flex-col gap-2">
+                {step.problems.map((p) => (
+                  <Note key={p} text={p} tone="danger" />
+                ))}
+              </div>
+              <div className="flex justify-end">
+                <Button variant="secondary" onClick={onAgain}>Try again</Button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -578,7 +603,11 @@ function Result(
           {result.title}
         </p>
       </div>
-      <ul className="flex flex-col gap-6">
+      {
+        /* Two lines a skill: its name, with a caution to hover when there's
+          something worth knowing, then what happened to it. */
+      }
+      <ul className="flex flex-col gap-7">
         {result.skills.map((skill) => (
           <li key={skill.folder || skill.name} className="flex gap-3">
             <span
@@ -592,16 +621,20 @@ function Result(
                 ? <X className="size-3" aria-label="Not published" />
                 : <Check className="size-3" aria-label="Published" />}
             </span>
-            <div className="flex min-w-0 flex-col gap-1">
-              <p className="text-sm font-medium">{skill.name}</p>
-              <p className="text-sm text-fg/70">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <p className="flex items-center gap-2 text-sm font-medium">
+                {skill.name}
+                {skill.notices.length > 0 && (
+                  <StatusIcon
+                    tone="caution"
+                    message={skill.notices.map((n) => n.replaceAll("`", ""))
+                      .join(" ")}
+                  />
+                )}
+              </p>
+              <p className="text-xs leading-relaxed text-fg/70">
                 {skill.text.replaceAll("`", "")}
               </p>
-              {skill.notices.map((notice) => (
-                <p key={notice} className="text-xs text-fg/50">
-                  {notice.replaceAll("`", "")}
-                </p>
-              ))}
             </div>
           </li>
         ))}

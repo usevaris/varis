@@ -149,15 +149,23 @@ function NodeIcon({ node, open }: { node: TreeNode; open: boolean }) {
 }
 
 /**
- * The check or warning at the end of a row, with what it means on hover: a
- * warning names every rule the folder or file breaks; a check says the
- * folder is a skill that will publish.
+ * A small status icon that explains itself on hover: a check for a skill
+ * that will publish, a warning for a rule broken, a caution for something
+ * worth knowing that stops nothing. Shared with the upload's results.
  */
-function StatusIcon(
-  { tone, message }: { tone: "success" | "danger"; message: string },
+export function StatusIcon(
+  { tone, message }: {
+    tone: "success" | "danger" | "caution";
+    message: string;
+  },
 ) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const Icon = tone === "success" ? CircleCheck : TriangleAlert;
+  const colour = tone === "success"
+    ? "text-success"
+    : tone === "danger"
+    ? "text-danger"
+    : "text-warning";
   return (
     <span
       onMouseEnter={(event) =>
@@ -166,11 +174,7 @@ function StatusIcon(
       aria-label={message}
       className="flex shrink-0"
     >
-      <Icon
-        className={`size-3.5 ${
-          tone === "success" ? "text-success" : "text-danger"
-        }`}
-      />
+      <Icon className={`size-3.5 ${colour}`} />
       {anchor && <FloatingTooltip label={message} anchor={anchor} wrap />}
     </span>
   );
