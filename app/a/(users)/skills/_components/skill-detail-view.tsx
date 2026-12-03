@@ -1,5 +1,6 @@
 "use client";
 
+import { StickyHeaderHeight } from "@/app/_shared/components/sticky-header-height";
 import { useState } from "react";
 import { Badge } from "@/app/_shared/components/badge";
 import { Button } from "@/app/_shared/components/button";
@@ -44,8 +45,9 @@ export function SkillDetailView({ skillId }: { skillId: string }) {
 
   const state = skillState(skill);
   return (
-    <div className="px-6 h-full flex flex-col overflow-y-auto">
+    <div className="px-6 pb-16 h-full flex flex-col overflow-y-auto">
       <div className="sticky top-0 bg-bg z-50 py-3 flex items-center justify-between gap-4">
+        <StickyHeaderHeight />
         <div className="flex items-center gap-3 min-w-0">
           <h1 className="text-lg font-medium truncate">{skill.name}</h1>
           {state.label !== "Live" && (
@@ -57,7 +59,7 @@ export function SkillDetailView({ skillId }: { skillId: string }) {
         <SkillActions skill={skill} />
       </div>
 
-      <div className="flex flex-col gap-8 pb-10">
+      <div className="flex flex-col gap-14 pb-10">
         {skill.linkRequest && <LinkRequests requests={[skill.linkRequest]} />}
         <SkillMetadata skill={skill} />
         <SkillVersions versions={skill.versions} />
@@ -80,11 +82,7 @@ function SkillMetadata({ skill }: { skill: SkillDetail }) {
           ? <CopyableText value={skill.handle} />
           : "Pick a handle on Skills"}
       </MetadataItem>
-      <MetadataItem label="Install command">
-        {skill.handle
-          ? <CopyableText value={`varis skills add ${skill.handle}`} />
-          : "None yet"}
-      </MetadataItem>
+      <MetadataItem label="Last updated">{formatDate(skill.updatedAt)}</MetadataItem>
       <MetadataItem label="ID">
         <CopyableText value={skill.id} />
       </MetadataItem>
@@ -104,10 +102,6 @@ function SkillMetadata({ skill }: { skill: SkillDetail }) {
       <div className="sm:col-span-4">
         <MetadataItem label="Description">{skill.description}</MetadataItem>
       </div>
-      <p className="sm:col-span-4 text-xs text-fg/60">
-        Last updated{" "}
-        {formatDate(skill.updatedAt)}. Installs include your own agents&apos;.
-      </p>
     </div>
   );
 }

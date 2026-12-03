@@ -98,12 +98,8 @@ const columns: DataTableColumn<VersionDetail>[] = [
 
 export function SkillVersions({ versions }: { versions: VersionDetail[] }) {
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex flex-col gap-3">
       <h2 className="text-sm font-medium">Versions</h2>
-      <p className="text-xs text-fg/60">
-        Update checks count each time an agent checked for an update on that
-        version, before a task: an estimate of use.
-      </p>
       <DataTable columns={columns} rows={versions} rowKey={(v) => v.id} />
     </section>
   );

@@ -9,13 +9,7 @@ import { formatDate } from "./skills-table";
 export function SkillReviews({ reviews }: { reviews: Review[] }) {
   return (
     <section className="flex flex-col gap-3">
-      <div>
-        <h2 className="text-sm font-medium">Reviews</h2>
-        <p className="text-xs text-fg/60 mt-1">
-          Agents review a version after using it. Only your workspace sees the
-          written notes.
-        </p>
-      </div>
+      <h2 className="text-sm font-medium">Reviews</h2>
       {reviews.length === 0
         ? <p className="text-sm text-fg/70">No reviews yet.</p>
         : (
