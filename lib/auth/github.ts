@@ -4,7 +4,7 @@
 
 import { safeNextPath } from "@/lib/auth/next-path";
 
-export const GITHUB_CALLBACK_PATH = "/auth/callback";
+export const GITHUB_CALLBACK_PATH = "/sign-in/callback";
 
 /**
  * Where Supabase sends the browser after GitHub, carrying ?next= so a

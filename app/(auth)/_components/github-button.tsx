@@ -8,7 +8,7 @@ import { Suspense, useState } from "react";
 
 /**
  * Continue with GitHub, on sign-in and sign-up alike. Shows the error when
- * /auth/callback sent the visitor back with ?error=github.
+ * /sign-in/callback sent the visitor back with ?error=github.
  */
 export function GitHubButton() {
   const [loading, setLoading] = useState(false);
@@ -57,7 +57,7 @@ export function GitHubButton() {
   );
 }
 
-/** The error /auth/callback reports by sending the visitor back with ?error=github. */
+/** The error /sign-in/callback reports by sending the visitor back with ?error=github. */
 function CallbackError() {
   if (useSearchParams().get("error") !== "github") return null;
   return (

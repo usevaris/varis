@@ -6,7 +6,7 @@ const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 
 // Every page that needs a session lives under app/a/, so /a is the only
-// protected prefix. Everything else (the website, sign-in, /auth/callback,
+// protected prefix. Everything else (the website, sign-in, /sign-in/callback,
 // /fund/<token>) is public. A new protected page goes under app/a/; a new
 // public page needs no change here.
 const PROTECTED_PREFIX = "/a";

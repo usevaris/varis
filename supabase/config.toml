@@ -175,7 +175,7 @@ site_url = "http://127.0.0.1:3000"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-# GitHub sign-in returns to /auth/callback with ?next=, so these are globs:
+# GitHub sign-in returns to /sign-in/callback with ?next=, so these are globs:
 # an exact URL would fail on the query, and Supabase would silently fall
 # back to site_url.
 additional_redirect_urls = [
