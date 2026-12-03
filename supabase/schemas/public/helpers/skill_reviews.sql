@@ -77,7 +77,8 @@ $$;
 -- skill_reviews_for_creator: the reviews of a skill, for its owner's
 -- members on /a/skills. Every field the agent reported, the subjective ones
 -- included, since they're written for the creator; never which agent or
--- owner wrote them. Newest first. Raises not_a_member.
+-- owner wrote them. Newest first, and the newer version first when two
+-- reviews arrived together. Raises not_a_member.
 create or replace function public.skill_reviews_for_creator(
   arg_skill_id text,
   arg_user_id uuid
@@ -117,7 +118,7 @@ begin
   join public.skill_version_installs as svi on svi.id = r.skill_version_install_id
   join public.skill_versions as v on v.id = svi.skill_version_id
   where v.skill_id = arg_skill_id
-  order by r.created_at desc, r.id;
+  order by r.created_at desc, v.number desc, r.id;
 end;
 $$;
 
