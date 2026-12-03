@@ -452,10 +452,13 @@ begin
       updated_at = now()
   where r.skill_id = let_skill.id and r.status = 'pending';
 
+  -- The repository's latest push, finished or not. A push still waiting
+  -- (a newer one, or one an earlier approval in the same batch reopened)
+  -- publishes with this link when it runs, so reopening does nothing and
+  -- this returns null. Never an older push: its files would be stale.
   select d.id into let_delivery_id
   from public.github_deliveries as d
   where d.repository_id = let_repository_id
-    and d.status <> 'pending'
   order by d.received_at desc
   limit 1;
 
@@ -464,7 +467,7 @@ end;
 $$;
 
 comment on function public.approve_skill_link(bigint, uuid) is
-  'Links a dashboard skill to the repository that asked, and reopens its latest push. Returns that delivery ID.';
+  'Links a dashboard skill to the repository that asked, and reopens its latest push. Returns that delivery ID, or null when the latest push is still waiting to run.';
 
 -- decline_skill_link: the owner keeps the skill on the dashboard. The
 -- repository's copy keeps failing until it's renamed or a later request is

@@ -9,7 +9,7 @@ begin;
 
 -- Recount when you add or remove a test:
 --   grep -cE '^select (has_|col_|is\(|isnt\(|ok\(|matches\(|throws_ok\(|lives_ok\(|results_eq\()' skills_test.sql
-select plan(75);
+select plan(77);
 
 -- Fixtures ------------------------------------------------------------------
 
@@ -558,6 +558,29 @@ select ok(
   'a declined request leaves the skill on the dashboard'
 );
 
+-- Approving while the repository's latest push still waits, as the second of
+-- an Approve all does: that push runs with the link, and no older one reopens.
+insert into t_ids
+select 'waiting', public.request_skill_link(
+  (select owner_id from t_owner where user_id = 'c0000000-0000-0000-0000-000000000001'),
+  'release-notes', 'sk-d3')::text;
+
+select is(
+  public.approve_skill_link((select value::bigint from t_ids where key = 'waiting'),
+    'c0000000-0000-0000-0000-000000000001'),
+  null,
+  'approving while the latest push waits reopens nothing'
+);
+
+select ok(
+  (select status = 'pending' from public.github_deliveries where id = 'sk-d3')
+  and (select status = 'done' from public.github_deliveries where id = 'sk-d1'),
+  'the waiting push stays queued, and the older push stays finished'
+);
+
+select public.disconnect_skill_repository((select value from t_ids where key = 'skill'),
+  'c0000000-0000-0000-0000-000000000001');
+
 -- Successors ------------------------------------------------------------------------------
 
 insert into t_ids
@@ -659,7 +682,7 @@ select set_config('request.jwt.claims',
 
 select is((select count(*)::integer from public.skills), 2,
   'a member sees their owner''s skills');
-select ok((select count(*) from public.skill_link_requests) = 2,
+select ok((select count(*) from public.skill_link_requests) = 3,
   'and their link requests');
 
 select throws_ok(
