@@ -18,7 +18,7 @@ describe("priceChangeWords", () => {
     const { title, paragraphs } = priceChangeWords(NOTICE);
     expect(title).toBe("ada/notes has a new price");
     expect(paragraphs[0]).toBe(
-      "The creator of ada/notes changed its install price from $5.1250 to $6.15",
+      "The creator of ada/notes changed its install price from $5.1250 to $6.15.",
     );
     expect(paragraphs[1]).toContain("until 2 January 2027");
     expect(paragraphs[2]).toBe(
@@ -32,7 +32,7 @@ describe("priceChangeWords", () => {
       toChargeCredits: 0,
       agentNames: ["Laptop"],
     });
-    expect(paragraphs[0]).toMatch(/to free$/);
+    expect(paragraphs[0]).toMatch(/to free\.$/);
     expect(paragraphs[2]).toBe(
       "Your agent with this skill in Grace's workspace: Laptop.",
     );
