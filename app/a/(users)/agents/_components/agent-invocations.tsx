@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { DataTableColumn } from "@/app/_shared/components/data-table";
 import { InvocationStatusCell } from "@/app/_shared/components/invocation-status";
 import { RequestsTable } from "@/app/_shared/components/requests-table";
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import { type AgentRequestRow, agentRequestsQuery } from "@/lib/queries/agent";
 import { creditToUsd } from "@/lib/money";
 
@@ -37,7 +37,9 @@ const columns: DataTableColumn<AgentRequestRow>[] = [
     render: (row) => (
       <p className="text-sm text-fg/90">
         {creditToUsd(
-          row.charge && row.charge.status !== "failed" ? -row.charge.credits : 0,
+          row.charge && row.charge.status !== "failed"
+            ? -row.charge.credits
+            : 0,
         )}
       </p>
     ),
@@ -57,7 +59,9 @@ const columns: DataTableColumn<AgentRequestRow>[] = [
     key: "created",
     header: "Date",
     render: (row) => (
-      <p className="text-sm text-fg/90">{formatDateTime(row.created_at)}</p>
+      <p className="text-sm text-fg/90">
+        <DateTime value={row.created_at} />
+      </p>
     ),
   },
 ];

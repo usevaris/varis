@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import {
   type Device,
   useDevices,
@@ -29,7 +29,9 @@ export function DevicesPane() {
       key: "added",
       header: "Added",
       render: (device) => (
-        <p className="text-sm text-fg">{formatDateTime(device.created_at)}</p>
+        <p className="text-sm text-fg">
+          <DateTime value={device.created_at} />
+        </p>
       ),
     },
     {
@@ -37,7 +39,9 @@ export function DevicesPane() {
       header: "Last used",
       render: (device) => (
         <p className="text-sm text-fg">
-          {device.last_used_at ? formatDateTime(device.last_used_at) : "Never"}
+          {device.last_used_at
+            ? <DateTime value={device.last_used_at} />
+            : "Never"}
         </p>
       ),
     },

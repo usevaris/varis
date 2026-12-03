@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { DataTableColumn } from "@/app/_shared/components/data-table";
 import { InvocationStatusCell } from "@/app/_shared/components/invocation-status";
 import { RequestsTable } from "@/app/_shared/components/requests-table";
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import {
   type ServiceRequestRow,
   serviceRequestsQuery,
@@ -52,7 +52,7 @@ const columns: DataTableColumn<ServiceRequestRow>[] = [
     header: "Started",
     render: (row) => (
       <p className="text-sm text-fg/90">
-        {formatDateTime(row.provider_started_at)}
+        <DateTime value={row.provider_started_at} />
       </p>
     ),
   },
@@ -61,7 +61,7 @@ const columns: DataTableColumn<ServiceRequestRow>[] = [
     header: "Completed",
     render: (row) => (
       <p className="text-sm text-fg/90">
-        {formatDateTime(row.provider_completed_at)}
+        <DateTime value={row.provider_completed_at} />
       </p>
     ),
   },

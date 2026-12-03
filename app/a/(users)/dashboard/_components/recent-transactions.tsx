@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { Skeleton } from "@/app/_shared/components/skeleton";
 import {
-  TransactionStatusBadge,
   TransactionStatusIndicator,
 } from "@/app/_shared/components/transaction-status";
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import { formatSignedCredits } from "@/lib/money";
 import {
   recentTransactionsQuery,
@@ -82,7 +81,7 @@ function RecentRow({ row }: { row: TransactionRow }) {
       <p className="min-w-0 flex-1">
         <span className="truncate text-sm">{transactionDescription(row)}</span>
         <span className="text-sm ml-3 text-fg/60">
-          {formatDateTime(row.created_at)}
+          <DateTime value={row.created_at} />
         </span>
       </p>
       {/* <TransactionStatusBadge status={row.status} /> */}

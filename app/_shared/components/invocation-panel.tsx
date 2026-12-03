@@ -8,7 +8,7 @@ import {
 } from "@/app/_shared/components/metadata-item";
 import { SidePanel } from "@/app/_shared/components/side-panel";
 import { Skeleton } from "@/app/_shared/components/skeleton";
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import { serviceCategoriesQuery } from "@/lib/queries/agent";
 import {
   type FailureReason,
@@ -98,16 +98,16 @@ function InvocationDetails({ invocation }: { invocation: InvocationDetail }) {
           {creditToUsd(invocation.price_credits)}
         </MetadataItem>
         <MetadataItem label="Created">
-          {formatDateTime(invocation.created_at)}
+          <DateTime value={invocation.created_at} />
         </MetadataItem>
         <MetadataItem label="Started">
-          {formatDateTime(invocation.provider_started_at)}
+          <DateTime value={invocation.provider_started_at} />
         </MetadataItem>
         <MetadataItem label="Provider responded">
-          {formatDateTime(invocation.provider_completed_at)}
+          <DateTime value={invocation.provider_completed_at} />
         </MetadataItem>
         <MetadataItem label="Execution completed">
-          {formatDateTime(invocation.completed_at)}
+          <DateTime value={invocation.completed_at} />
         </MetadataItem>
       </Section>
 
@@ -146,7 +146,7 @@ function InvocationDetails({ invocation }: { invocation: InvocationDetail }) {
           {invocation.service?.slug ?? "—"}
         </MetadataItem>
         <MetadataItem label="Published">
-          {formatDateTime(invocation.service?.published_at ?? null)}
+          <DateTime value={invocation.service?.published_at ?? null} />
         </MetadataItem>
         <MetadataItem label="Categories">
           {categoryLabels.length === 0

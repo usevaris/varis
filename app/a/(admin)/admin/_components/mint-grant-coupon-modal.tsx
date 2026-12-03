@@ -9,7 +9,7 @@ import { CopyableText } from "@/app/_shared/components/metadata-item";
 import { Modal } from "@/app/_shared/components/modal";
 import type { MintedGrantCoupon } from "@/lib/admin/grant-coupons";
 import { GRANT_COUPON_EXPIRY_PRESET_DAYS } from "@/lib/constants";
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import { formatCredits } from "@/lib/money";
 import { mintGrantCouponAction } from "../f/actions";
 
@@ -117,8 +117,8 @@ export function MintGrantCouponModal() {
             ? (
               <div className="flex flex-col gap-6">
                 <p className="mt-1.5 text-sm text-fg/60">
-                  {formatCredits(minted.credits)}, redeemable until{" "}
-                  {formatDateTime(minted.expires_at)}.
+                  {formatCredits(minted.credits)}, expires{" "}
+                  <DateTime value={minted.expires_at} inline />.
                   {copied ? " The code is copied." : ""}
                 </p>
                 <div className="mt-4 text-center text-3xl font-medium tabular-nums tracking-wider">
@@ -147,8 +147,7 @@ export function MintGrantCouponModal() {
                 }}
               >
                 <p className="mt-1.5 text-sm text-fg/60">
-                  Up to $100. The code pays once, to whoever redeems it
-                  first.
+                  Up to $100. The code pays once, to whoever redeems it first.
                 </p>
 
                 <TextField

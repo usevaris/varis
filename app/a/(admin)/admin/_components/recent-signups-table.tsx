@@ -5,7 +5,8 @@ import {
   type DataTableColumn,
 } from "@/app/_shared/components/data-table";
 import type { RecentSignup } from "@/lib/admin/queries";
-import { formatDateTime, formatFullName } from "@/lib/format";
+import { formatFullName } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import { formatCredits } from "@/lib/money";
 
 // A client component because DataTable's render props are functions, which
@@ -36,7 +37,7 @@ const COLUMNS: DataTableColumn<RecentSignup>[] = [
     // browser renders may differ from the server's.
     render: (row) => (
       <span suppressHydrationWarning className="text-fg/70">
-        {formatDateTime(row.created_at)}
+        <DateTime value={row.created_at} />
       </span>
     ),
   },

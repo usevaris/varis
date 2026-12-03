@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import {
   CopyableText,
   MetadataItem,
@@ -77,13 +77,13 @@ export function ServiceMetadata({
         {isYou && <span className="text-fg/50">{" "}(you)</span>}
       </MetadataItem>
       <MetadataItem label="Created">
-        {formatDateTime(service.created_at)}
+        <DateTime value={service.created_at} />
       </MetadataItem>
       <MetadataItem label="Last updated">
-        {formatDateTime(service.updated_at)}
+        <DateTime value={service.updated_at} />
       </MetadataItem>
       <MetadataItem label="Published at">
-        {service.published_at ? formatDateTime(service.published_at) : "—"}
+        <DateTime value={service.published_at} />
       </MetadataItem>
     </div>
   );

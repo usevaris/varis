@@ -51,7 +51,7 @@ export function priceChangeWords(
   return {
     title: `${n.handle} has a new price`,
     paragraphs: [
-      `The creator of ${n.handle} changed its install price from ${from} to ${to}`,
+      `The creator of ${n.handle} changed its install price from ${from} to ${to}.`,
       `New installs pay the new price from today. Agents that already have the skill keep the current price for updates until ${updatesFrom}, and the new price applies after that. Most updates are free. A qualifying major update costs about 10-20% of the install price.`,
       `${
         n.agentNames.length === 1 ? "Your agent" : "Your agents"

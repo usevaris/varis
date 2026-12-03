@@ -11,7 +11,7 @@ import {
   type DataTableColumn,
 } from "@/app/_shared/components/data-table";
 import { Skeleton } from "@/app/_shared/components/skeleton";
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import { formatSignedCredits } from "@/lib/money";
 import {
   TRANSACTION_TYPE_LABELS,
@@ -42,7 +42,7 @@ const columns: DataTableColumn<TransactionRow>[] = [
         <span className="mr-2 flex">
           <TransactionStatusIndicator row={row} />
         </span>{" "}
-        {formatDateTime(row.created_at)}
+        <DateTime value={row.created_at} />
       </p>
     ),
   },

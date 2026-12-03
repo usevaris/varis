@@ -12,7 +12,7 @@ import { Skeleton } from "@/app/_shared/components/skeleton";
 import { showToast } from "@/app/_shared/components/toast";
 import { balanceQuery } from "@/lib/queries/dashboard";
 import { formatCredits } from "@/lib/money";
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import {
   isPayoutCountry,
   PAYOUT_COUNTRY_OPTIONS,
@@ -124,14 +124,18 @@ function EarningsContent({ enabled }: { enabled: boolean }) {
             }
             emphasis
             hint={payouts.isSuccess
-              ? `${formatCredits(payouts.data.transferableCredits)} cleared for payout.`
+              ? `${
+                formatCredits(payouts.data.transferableCredits)
+              } cleared for payout.`
               : "Paid out monthly."}
           />
         )}
 
       {payouts.isError
         ? <SectionError>Could not load payouts.</SectionError>
-        : payouts.data?.lastPayout && <LastPayout payout={payouts.data.lastPayout} />}
+        : payouts.data?.lastPayout && (
+          <LastPayout payout={payouts.data.lastPayout} />
+        )}
 
       <div className="h-3" />
       {payouts.isPending
@@ -162,7 +166,7 @@ function LastPayout({
         <p className="tabular-nums font-medium">
           {formatCredits(payout.credits)}{" "}
           <span className="text-sm font-normal text-fg/60">
-            {formatDateTime(payout.at)}
+            <DateTime value={payout.at} />
           </span>
         </p>
         {payout.status === "failed" && (

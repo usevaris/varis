@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import {
   DataTable,
   type DataTableColumn,
@@ -12,9 +12,9 @@ import {
   type StatusTone,
 } from "@/app/_shared/components/status-indicator";
 
-function formatPrice(priceCredits: number): string {
-  return `${(priceCredits / 100).toFixed(1)}`;
-}
+// function formatPrice(priceCredits: number): string {
+//   return `${(priceCredits / 100).toFixed(1)}`;
+// }
 
 const SERVICE_STATUS_TONES: Record<ServiceListRow["status"], StatusTone> = {
   draft: "warning",
@@ -102,7 +102,7 @@ const columns: DataTableColumn<ServiceListRow>[] = [
     align: "left",
     render: (service) => (
       <p className="text-sm text-fg/90">
-        {formatDateTime(service.updated_at)}
+        <DateTime value={service.updated_at} />
       </p>
     ),
   },

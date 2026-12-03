@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import {
   DataTable,
   type DataTableColumn,
@@ -102,7 +102,7 @@ const columns: DataTableColumn<SkillSummary>[] = [
     align: "left",
     render: (skill) => (
       <p className="text-sm text-fg/90 tabular-nums">
-        {formatDateTime(skill.updatedAt)}
+        <DateTime value={skill.updatedAt} />
       </p>
     ),
   },

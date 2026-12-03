@@ -1,7 +1,7 @@
 "use client";
 
 import type { Review } from "@/lib/skills/dashboard/dashboard";
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 
 // What agents reported after using the skill: one review per agent per
 // version. The figures are objective and may be shown publicly later; the
@@ -67,8 +67,9 @@ function ReviewRow({ review }: { review: Review }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-xs text-fg/60">
-        Version {review.versionNumber}, {formatDateTime(review.createdAt)}.{" "}
-        {review.failures} {review.failures === 1 ? "failure" : "failures"},{" "}
+        Version {review.versionNumber},{" "}
+        <DateTime value={review.createdAt} inline />. {review.failures}{" "}
+        {review.failures === 1 ? "failure" : "failures"},{" "}
         {review.workaroundsApplied}{" "}
         {review.workaroundsApplied === 1 ? "workaround" : "workarounds"},{" "}
         {review.userExchanges}{" "}

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import { useState } from "react";
 import { Modal } from "@/app/_shared/components/modal";
 import {
@@ -54,7 +54,7 @@ export function AgentMetadata({
         <CopyableText value={agent.id} />
       </MetadataItem>
       <MetadataItem label="Added">
-        {formatDateTime(agent.createdAt)}
+        <DateTime value={agent.createdAt} />
       </MetadataItem>
       <MetadataItem label="Added by">{addedByName}</MetadataItem>
       <MetadataItem label="Categories">{categoryText}</MetadataItem>
@@ -86,7 +86,7 @@ export function AgentMetadata({
       </MetadataItem>
 
       <MetadataItem label="Revoked at">
-        {agent.revokedAt ? formatDateTime(agent.revokedAt) : "—"}
+        <DateTime value={agent.revokedAt} />
       </MetadataItem>
 
       <MetadataItem label="Last Credential ID">
@@ -128,9 +128,14 @@ export function AgentMetadata({
                     </span>
                   )}
                 <p className="text-xs text-fg/70 ml-auto">
-                  {formatDateTime(credential.created_at)}
+                  <DateTime value={credential.created_at} />
                   {credential.last_used_at &&
-                    ` · last used ${formatDateTime(credential.last_used_at)}`}
+                    (
+                      <>
+                        {" · last used "}
+                        <DateTime value={credential.last_used_at} inline />
+                      </>
+                    )}
                 </p>
               </div>
             ))}
