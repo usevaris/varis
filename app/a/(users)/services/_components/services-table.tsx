@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/lib/format";
 import {
   DataTable,
   type DataTableColumn,
@@ -13,14 +14,6 @@ import {
 
 function formatPrice(priceCredits: number): string {
   return `${(priceCredits / 100).toFixed(1)}`;
-}
-
-function formatUpdatedAt(updatedAt: string): string {
-  return new Date(updatedAt).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
 }
 
 const SERVICE_STATUS_TONES: Record<ServiceListRow["status"], StatusTone> = {
@@ -109,7 +102,7 @@ const columns: DataTableColumn<ServiceListRow>[] = [
     align: "left",
     render: (service) => (
       <p className="text-sm text-fg/90">
-        {formatUpdatedAt(service.updated_at)}
+        {formatDateTime(service.updated_at)}
       </p>
     ),
   },

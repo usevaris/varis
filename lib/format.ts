@@ -1,14 +1,14 @@
-export function formatDateTime(
-  value: string | null,
-  { time = true, year = false }: { time?: boolean; year?: boolean } = {},
-): string {
+/**
+ * Every date and time the dashboard shows, in one form: YYYY-MM-DD;
+ * HH:MM:SS, to the second, in the viewer's own time zone. A dash when there's
+ * none, such as a call that hasn't finished.
+ */
+export function formatDateTime(value: string | null): string {
   if (!value) return "—";
-  return new Date(value).toLocaleString(undefined, {
-    ...(year ? { year: "numeric" } : {}),
-    month: "short",
-    day: "numeric",
-    ...(time ? { hour: "2-digit", minute: "2-digit", second: "2-digit" } : {}),
-  });
+  const d = new Date(value);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}; ` +
+    `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
 }
 
 /**

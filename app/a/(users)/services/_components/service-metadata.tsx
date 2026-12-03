@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/lib/format";
 import {
   CopyableText,
   MetadataItem,
@@ -9,14 +10,6 @@ import { profileQuery } from "@/lib/queries/identity";
 import type { ServiceDetail, ServicePublisher } from "@/lib/queries/services";
 import { toTitleCase } from "./create-service-modal";
 import { formatFullName } from "@/lib/format";
-
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
 
 function formatPrice(priceCredits: number): string {
   return priceCredits === 0
@@ -60,7 +53,9 @@ export function ServiceMetadata({
         <CopyableText value={service.id} />
       </MetadataItem>
       <MetadataItem label="Slug">{service.slug}</MetadataItem>
-      <MetadataItem label="Status">{STATUS_LABELS[service.status]}</MetadataItem>
+      <MetadataItem label="Status">
+        {STATUS_LABELS[service.status]}
+      </MetadataItem>
       <MetadataItem label="Version">{service.version}</MetadataItem>
 
       <MetadataItem label="Type">
@@ -82,13 +77,13 @@ export function ServiceMetadata({
         {isYou && <span className="text-fg/50">{" "}(you)</span>}
       </MetadataItem>
       <MetadataItem label="Created">
-        {formatDate(service.created_at)}
+        {formatDateTime(service.created_at)}
       </MetadataItem>
       <MetadataItem label="Last updated">
-        {formatDate(service.updated_at)}
+        {formatDateTime(service.updated_at)}
       </MetadataItem>
       <MetadataItem label="Published at">
-        {service.published_at ? formatDate(service.published_at) : "—"}
+        {service.published_at ? formatDateTime(service.published_at) : "—"}
       </MetadataItem>
     </div>
   );

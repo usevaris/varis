@@ -22,7 +22,8 @@ import type { SkillDetail } from "@/lib/skills/dashboard/dashboard";
 import { LinkRequests } from "./link-requests";
 import { SkillReviews } from "./skill-reviews";
 import { SkillVersions } from "./skill-versions";
-import { formatDate, skillState } from "./skills-table";
+import { skillState } from "./skills-table";
+import { formatDateTime } from "@/lib/format";
 
 // One skill: how agents name and install it, its figures, its versions, and
 // what agents reported after using it. Actions depend on its source: a
@@ -82,7 +83,9 @@ function SkillMetadata({ skill }: { skill: SkillDetail }) {
           ? <CopyableText value={skill.handle} />
           : "Pick a handle on Skills"}
       </MetadataItem>
-      <MetadataItem label="Last updated">{formatDate(skill.updatedAt)}</MetadataItem>
+      <MetadataItem label="Last updated">
+        {formatDateTime(skill.updatedAt)}
+      </MetadataItem>
       <MetadataItem label="ID">
         <CopyableText value={skill.id} />
       </MetadataItem>

@@ -55,7 +55,7 @@ const COLUMNS: DataTableColumn<GrantCoupon>[] = [
         className={grantCouponStatus(row) === "expired" ? "text-danger" : "text-fg/70"}
       >
         {row.expires_at
-          ? formatDateTime(row.expires_at, { time: false, year: true })
+          ? formatDateTime(row.expires_at)
           : "Never"}
       </span>
     ),

@@ -162,7 +162,7 @@ function LastPayout({
         <p className="tabular-nums font-medium">
           {formatCredits(payout.credits)}{" "}
           <span className="text-sm font-normal text-fg/60">
-            {formatDateTime(payout.at, { time: false })}
+            {formatDateTime(payout.at)}
           </span>
         </p>
         {payout.status === "failed" && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/lib/format";
 import {
   type Device,
   useDevices,
@@ -9,14 +10,6 @@ import { Button } from "../button";
 import { DataTable, type DataTableColumn } from "../data-table";
 import { PaneHeading } from "./pane-heading";
 import { Loader } from "@/app/_shared/components/loader";
-
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
 
 /** Machines signed in to the CLI as this user, each revocable. */
 export function DevicesPane() {
@@ -36,7 +29,7 @@ export function DevicesPane() {
       key: "added",
       header: "Added",
       render: (device) => (
-        <p className="text-sm text-fg">{formatDate(device.created_at)}</p>
+        <p className="text-sm text-fg">{formatDateTime(device.created_at)}</p>
       ),
     },
     {
@@ -44,7 +37,7 @@ export function DevicesPane() {
       header: "Last used",
       render: (device) => (
         <p className="text-sm text-fg">
-          {device.last_used_at ? formatDate(device.last_used_at) : "Never"}
+          {device.last_used_at ? formatDateTime(device.last_used_at) : "Never"}
         </p>
       ),
     },

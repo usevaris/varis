@@ -1,8 +1,12 @@
 "use client";
 
+import { formatDateTime } from "@/lib/format";
 import { useState } from "react";
 import { Modal } from "@/app/_shared/components/modal";
-import { CopyableText, MetadataItem } from "@/app/_shared/components/metadata-item";
+import {
+  CopyableText,
+  MetadataItem,
+} from "@/app/_shared/components/metadata-item";
 import type { AgentCredentialRow } from "@/lib/queries/agent";
 import { formatClientHost } from "@/lib/format";
 import { formatFullName } from "@/lib/format";
@@ -18,14 +22,6 @@ export interface AgentMetadataDetail {
   categoryLabels: string[];
   revokedAt: string | null;
   createdAt: string;
-}
-
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
 }
 
 function formatCredits(value: number | null): string {
@@ -57,7 +53,9 @@ export function AgentMetadata({
       <MetadataItem label="Agent ID">
         <CopyableText value={agent.id} />
       </MetadataItem>
-      <MetadataItem label="Added">{formatDate(agent.createdAt)}</MetadataItem>
+      <MetadataItem label="Added">
+        {formatDateTime(agent.createdAt)}
+      </MetadataItem>
       <MetadataItem label="Added by">{addedByName}</MetadataItem>
       <MetadataItem label="Categories">{categoryText}</MetadataItem>
       <MetadataItem label="Client">
@@ -66,9 +64,13 @@ export function AgentMetadata({
             <div className="flex flex-col">
               <span>
                 {agent.clientName ?? "Unnamed client"}{" "}
-                <span className="text-fg/60">({formatClientHost(agent.clientId)})</span>
+                <span className="text-fg/60">
+                  ({formatClientHost(agent.clientId)})
+                </span>
               </span>
-              <span className="text-xs text-fg/60">Connected through OAuth</span>
+              <span className="text-xs text-fg/60">
+                Connected through OAuth
+              </span>
             </div>
           )
           : "—"}
@@ -84,7 +86,7 @@ export function AgentMetadata({
       </MetadataItem>
 
       <MetadataItem label="Revoked at">
-        {agent.revokedAt ? formatDate(agent.revokedAt) : "—"}
+        {agent.revokedAt ? formatDateTime(agent.revokedAt) : "—"}
       </MetadataItem>
 
       <MetadataItem label="Last Credential ID">
@@ -126,9 +128,9 @@ export function AgentMetadata({
                     </span>
                   )}
                 <p className="text-xs text-fg/70 ml-auto">
-                  {formatDate(credential.created_at)}
+                  {formatDateTime(credential.created_at)}
                   {credential.last_used_at &&
-                    ` · last used ${formatDate(credential.last_used_at)}`}
+                    ` · last used ${formatDateTime(credential.last_used_at)}`}
                 </p>
               </div>
             ))}

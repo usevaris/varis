@@ -10,7 +10,7 @@ import {
 } from "@/app/_shared/components/status-indicator";
 import { creditsToUsdDecimal } from "@/lib/money";
 import type { VersionDetail } from "@/lib/skills/dashboard/dashboard";
-import { formatDate } from "./skills-table";
+import { formatDateTime } from "@/lib/format";
 
 const STATUS: Record<
   VersionDetail["status"],
@@ -91,7 +91,7 @@ const columns: DataTableColumn<VersionDetail>[] = [
     header: "Published",
     align: "left",
     render: (v) => (
-      <p className="text-sm text-fg/90">{formatDate(v.createdAt)}</p>
+      <p className="text-sm text-fg/90">{formatDateTime(v.createdAt)}</p>
     ),
   },
 ];

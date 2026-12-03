@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatFullName } from "@/lib/format";
+import { formatDateTime, formatFullName } from "@/lib/format";
 
 describe("formatFullName", () => {
   it("joins first and last names", () => {
@@ -19,5 +19,16 @@ describe("formatFullName", () => {
   it("is empty when there is no name at all", () => {
     expect(formatFullName(null, null)).toBe("");
     expect(formatFullName(undefined, "")).toBe("");
+  });
+});
+
+describe("formatDateTime", () => {
+  it("writes every moment as YYYY-MM-DD; HH:MM:SS in local time", () => {
+    const local = new Date(2026, 0, 5, 9, 4, 7).toISOString();
+    expect(formatDateTime(local)).toBe("2026-01-05; 09:04:07");
+  });
+
+  it("shows a dash when there's no moment", () => {
+    expect(formatDateTime(null)).toBe("—");
   });
 });

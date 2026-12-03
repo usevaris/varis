@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/lib/format";
 import {
   DataTable,
   type DataTableColumn,
@@ -28,14 +29,8 @@ export function skillState(
   return { tone: "success", label: "Live" };
 }
 
-export function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
+// Version, price, and installs hold a few characters each, so they take a
+// fixed narrow width and leave the room to the name.
 const columns: DataTableColumn<SkillSummary>[] = [
   {
     key: "name",
@@ -54,7 +49,8 @@ const columns: DataTableColumn<SkillSummary>[] = [
   {
     key: "version",
     header: "Version",
-    align: "left",
+    align: "center",
+    width: "5rem",
     render: (skill) => (
       <p className="text-sm text-fg/90">
         {skill.latestVersion?.number ?? "None"}
@@ -64,7 +60,8 @@ const columns: DataTableColumn<SkillSummary>[] = [
   {
     key: "price",
     header: "Price (USD)",
-    align: "left",
+    align: "center",
+    width: "6.5rem",
     render: (skill) => (
       <p className="text-sm">
         {skill.priceCredits === 0 ? "Free" : creditToUsd(skill.priceCredits)}
@@ -73,7 +70,7 @@ const columns: DataTableColumn<SkillSummary>[] = [
   },
   {
     key: "source",
-    header: "Source",
+    header: "Source/Repository",
     align: "left",
     render: (skill) => (
       <p
@@ -87,13 +84,14 @@ const columns: DataTableColumn<SkillSummary>[] = [
   {
     key: "installs",
     header: "Installs",
-    align: "left",
+    align: "center",
+    width: "5rem",
     render: (skill) => <p className="text-sm">{skill.liveInstalls}</p>,
   },
   {
     key: "earned",
     header: "Earned (USD)",
-    align: "left",
+    align: "center",
     render: (skill) => (
       <p className="text-sm">{creditsToUsdDecimal(skill.earnedCredits)}</p>
     ),
@@ -103,7 +101,9 @@ const columns: DataTableColumn<SkillSummary>[] = [
     header: "Last updated",
     align: "left",
     render: (skill) => (
-      <p className="text-sm text-fg/90">{formatDate(skill.updatedAt)}</p>
+      <p className="text-sm text-fg/90 tabular-nums">
+        {formatDateTime(skill.updatedAt)}
+      </p>
     ),
   },
 ];

@@ -118,7 +118,7 @@ export function MintGrantCouponModal() {
               <div className="flex flex-col gap-6">
                 <p className="mt-1.5 text-sm text-fg/60">
                   {formatCredits(minted.credits)}, redeemable until{" "}
-                  {formatDateTime(minted.expires_at, { year: true })}.
+                  {formatDateTime(minted.expires_at)}.
                   {copied ? " The code is copied." : ""}
                 </p>
                 <div className="mt-4 text-center text-3xl font-medium tabular-nums tracking-wider">
