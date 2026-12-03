@@ -101,6 +101,8 @@ export type StoredSkill = {
   deprecated: boolean;
   hasSuccessor: boolean;
   lastTreeSha: string | null;
+  /** The install price now, in credits, to tell when a push changes it. */
+  priceCredits: number;
   /**
    * The change, in basis points, summed over the versions since the last
    * qualifying or overhaul update (or since the first version), for the
@@ -209,7 +211,15 @@ export type SkillReport = {
   outcome: SkillOutcome;
   /** Things the creator should know that didn't stop the skill. */
   notices: string[];
+  /**
+   * Set when this run changed an existing skill's price, so the people whose
+   * agents have it can be told (price-notices.ts). A new skill has no buyers
+   * to tell.
+   */
+  priceChange?: PriceChange;
 };
+
+export type PriceChange = { skillId: string; fromCredits: number; toCredits: number };
 
 export type PipelineReport = {
   skills: SkillReport[];
@@ -794,11 +804,19 @@ async function executePlan(
     };
   }
   if (result.kind !== "published") return { ...base, outcome: result };
+
+  // Published, so the listing is in. A price that differs from the one the
+  // skill had is a price change.
+  const priceChange = plan.existing && plan.existing.priceCredits !== plan.listing.priceCredits
+    ? { skillId: plan.skillId, fromCredits: plan.existing.priceCredits, toCredits: plan.listing.priceCredits }
+    : undefined;
+  const published = priceChange ? { ...base, priceChange } : base;
+
   if (result.versionNumber === null) {
-    return { ...base, outcome: { kind: "listing_updated" } };
+    return { ...published, outcome: { kind: "listing_updated" } };
   }
   return {
-    ...base,
+    ...published,
     outcome: {
       kind: "published",
       versionNumber: result.versionNumber,

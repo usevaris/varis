@@ -136,6 +136,7 @@ function storedFrom(src: SkillSource, name: string, overrides: Partial<StoredSki
     deprecated: false,
     hasSuccessor: false,
     lastTreeSha: "0".repeat(40),
+    priceCredits: 0,
     changeSinceQualifying: 0,
     latest: {
       id: `var_skvr_${name}`,
@@ -243,6 +244,24 @@ describe("publishSkills", () => {
       listing: { priceCredits: 90_000, categories: ["writing", "productivity"] },
     });
     expect(store.objects.size).toBe(0);
+    // The stored skill was free; it's $9 now, so buyers are to be told.
+    expect(report.skills[0].priceChange).toEqual({ skillId: "var_skll_release-notes", fromCredits: 0, toCredits: 90_000 });
+  });
+
+  it("reports no price change when only the categories change", async () => {
+    const first = new FakeStore();
+    await publishSkills(source(REPO), first);
+
+    const recategorised = source({
+      ...REPO,
+      "release-notes/SKILL.md": SKILL_MD("release-notes", '  price: "500"\n  categories: "writing, productivity"\n'),
+    });
+    store.skills = [{ ...storedFrom(recategorised, "release-notes"), priceCredits: 50_000 }];
+    store.skills[0].latest!.bundleHash = first.published[0].version!.bundleHash;
+
+    const report = await publishSkills(recategorised, store);
+    expect(report.skills[0].outcome).toEqual({ kind: "listing_updated" });
+    expect(report.skills[0].priceChange).toBeUndefined();
   });
 
   it("publishes an update, copying unchanged files from the previous version", async () => {

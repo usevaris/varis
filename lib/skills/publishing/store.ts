@@ -80,6 +80,7 @@ type SkillRow = {
   deprecated_at: string | null;
   successor_skill_id: string | null;
   last_tree_sha: string | null;
+  price_credits: number;
 };
 
 type VersionRow = {
@@ -105,7 +106,7 @@ export const supabaseSkillStore: SkillStore = {
   async loadOwnerSkills(ownerId) {
     const { data, error } = await adminClient()
       .from("skills")
-      .select("id, name, github_repository_id, deprecated_at, successor_skill_id, last_tree_sha")
+      .select("id, name, github_repository_id, deprecated_at, successor_skill_id, last_tree_sha, price_credits")
       .eq("owner_id", ownerId)
       .overrideTypes<SkillRow[], { merge: false }>();
     if (error) throw new Error(`skills read failed: ${error.code}`);
@@ -298,6 +299,7 @@ function toStoredSkill(
     deprecated: row.deprecated_at !== null,
     hasSuccessor: row.successor_skill_id !== null,
     lastTreeSha: row.last_tree_sha,
+    priceCredits: row.price_credits,
     changeSinceQualifying,
     latest: latest
       ? {
