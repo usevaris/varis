@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { parse, parseDocument } from "yaml";
 import { CATEGORIES_KEY, PRICE_KEY } from "./listing";
 
@@ -54,14 +53,19 @@ export function normaliseSkillName(raw: string): string {
 }
 
 /** Reads SKILL.md and checks its frontmatter. Never throws on bad input. */
-export function parseSkillMd(text: string, folderName: string): ParseSkillMdResult {
+export function parseSkillMd(
+  text: string,
+  folderName: string,
+): ParseSkillMdResult {
   // Step 1: cut out the frontmatter, the lines between the first two `---`
   // lines at the very top. A SKILL.md without one can't be a skill.
   const block = frontmatterBlock(text);
   if (block === null) {
     return {
       ok: false,
-      problems: ["`SKILL.md` must start with a frontmatter block between `---` lines."],
+      problems: [
+        "`SKILL.md` must start with a frontmatter block between `---` lines.",
+      ],
     };
   }
 
@@ -72,11 +76,19 @@ export function parseSkillMd(text: string, folderName: string): ParseSkillMdResu
   try {
     fields = parse(block.yaml);
   } catch (err) {
-    const reason = err instanceof Error ? err.message.split("\n")[0] : "invalid YAML";
-    return { ok: false, problems: [`The frontmatter isn't valid YAML: ${reason}`] };
+    const reason = err instanceof Error
+      ? err.message.split("\n")[0]
+      : "invalid YAML";
+    return {
+      ok: false,
+      problems: [`The frontmatter isn't valid YAML: ${reason}`],
+    };
   }
   if (typeof fields !== "object" || fields === null || Array.isArray(fields)) {
-    return { ok: false, problems: ["The frontmatter must be a set of `key: value` lines."] };
+    return {
+      ok: false,
+      problems: ["The frontmatter must be a set of `key: value` lines."],
+    };
   }
 
   // Step 3: check each field against the Agent Skills spec. Every problem
@@ -109,14 +121,21 @@ export function parseSkillMd(text: string, folderName: string): ParseSkillMdResu
   if (f.license !== undefined && typeof f.license !== "string") {
     problems.push("`license` must be text, such as `MIT`.");
   }
-  if (f.compatibility !== undefined &&
-    (typeof f.compatibility !== "string" || f.compatibility.length > 500)) {
+  if (
+    f.compatibility !== undefined &&
+    (typeof f.compatibility !== "string" || f.compatibility.length > 500)
+  ) {
     problems.push("`compatibility` must be text of 500 characters or fewer.");
   }
-  if (f.metadata !== undefined && !isMetadataMap(f.metadata)) {
-    problems.push("`metadata` must map text keys to text values.");
+  const metadataIssue = f.metadata === undefined
+    ? null
+    : metadataProblem(f.metadata);
+  if (metadataIssue) {
+    problems.push(metadataIssue);
   }
-  if (f["allowed-tools"] !== undefined && typeof f["allowed-tools"] !== "string") {
+  if (
+    f["allowed-tools"] !== undefined && typeof f["allowed-tools"] !== "string"
+  ) {
     problems.push("`allowed-tools` must be text.");
   }
 
@@ -156,7 +175,8 @@ export function prepareSkillMd(text: string, name: string): string {
   // edit: return the text untouched, byte for byte.
   const doc = parseDocument(block.yaml);
   const renamed = doc.get("name") !== name;
-  const hasListing = doc.hasIn(["metadata", PRICE_KEY]) || doc.hasIn(["metadata", CATEGORIES_KEY]);
+  const hasListing = doc.hasIn(["metadata", PRICE_KEY]) ||
+    doc.hasIn(["metadata", CATEGORIES_KEY]);
   if (!renamed && !hasListing) return text;
 
   if (renamed) doc.set("name", name);
@@ -167,8 +187,10 @@ export function prepareSkillMd(text: string, name: string): string {
     doc.deleteIn(["metadata", PRICE_KEY]);
     doc.deleteIn(["metadata", CATEGORIES_KEY]);
     const metadata = doc.get("metadata");
-    if (metadata && typeof metadata === "object" && "items" in metadata &&
-      Array.isArray(metadata.items) && metadata.items.length === 0) {
+    if (
+      metadata && typeof metadata === "object" && "items" in metadata &&
+      Array.isArray(metadata.items) && metadata.items.length === 0
+    ) {
       doc.delete("metadata");
     }
   }
@@ -190,9 +212,14 @@ export const VARIS_MD_REFERENCE = "Before using this skill, read `VARIS.md`.";
  * as written. Call it on a stored SKILL.md, which always has a frontmatter
  * block.
  */
-export function deliverSkillMd(text: string, args: { fingerprint: string; licenceFile: string }): string {
+export function deliverSkillMd(
+  text: string,
+  args: { fingerprint: string; licenceFile: string },
+): string {
   const block = frontmatterBlock(text);
-  if (block === null) throw new Error("a stored SKILL.md has no frontmatter block");
+  if (block === null) {
+    throw new Error("a stored SKILL.md has no frontmatter block");
+  }
 
   // The frontmatter: set two keys, keeping everything else as written.
   // setIn creates `metadata` when the creator had none.
@@ -212,19 +239,18 @@ export function deliverSkillMd(text: string, args: { fingerprint: string; licenc
 }
 
 /**
- * SKILL.md's SHA-256 with the frontmatter's name line removed, for rename
- * detection: a renamed skill's SKILL.md differs from its old one only there.
+ * SKILL.md with the frontmatter's name line removed, for rename detection:
+ * a renamed skill's SKILL.md differs from its old one only there. Hashed by
+ * skillMdNameFreeHash (hashes.ts), which keeps node:crypto out of this
+ * file, so the browser can check SKILL.md before an upload.
  */
-export function skillMdNameFreeHash(text: string): string {
-  // Delete the frontmatter's `name: ...` line, then hash what's left. Two
-  // SKILL.md files that differ only in that line get the same hash.
+export function skillMdNameFree(text: string): string {
+  // Delete the frontmatter's `name: ...` line. Two SKILL.md files that
+  // differ only in that line come out the same.
   const block = frontmatterBlock(text);
-  const nameFree = block === null
-    ? text
-    : text.slice(0, block.start) +
-      block.yaml.replace(/^name[ \t]*:.*(\r?\n|$)/m, "") +
-      text.slice(block.end);
-  return createHash("sha256").update(nameFree, "utf8").digest("hex");
+  return block === null ? text : text.slice(0, block.start) +
+    block.yaml.replace(/^name[ \t]*:.*(\r?\n|$)/m, "") +
+    text.slice(block.end);
 }
 
 /**
@@ -239,7 +265,9 @@ export function skillMdBody(text: string): string {
 }
 
 /** The YAML between the opening and closing `---` lines, and where it sits. */
-function frontmatterBlock(text: string): { yaml: string; start: number; end: number } | null {
+function frontmatterBlock(
+  text: string,
+): { yaml: string; start: number; end: number } | null {
   // The file must open with `---` on its own line. Some editors put an
   // invisible byte-order mark first, and Windows ends lines with \r\n; both
   // are allowed. `start` is where the YAML begins, just after that line.
@@ -255,9 +283,29 @@ function frontmatterBlock(text: string): { yaml: string; start: number; end: num
 }
 
 /** Strings to strings, leaving the listing keys to listing.ts. */
-function isMetadataMap(value: unknown): boolean {
-  return typeof value === "object" && value !== null && !Array.isArray(value) &&
-    Object.entries(value).every(([k, v]) =>
-      k === PRICE_KEY || k === CATEGORIES_KEY || typeof v === "string"
-    );
+/**
+ * What's wrong with `metadata`, or null when it's fine. The spec allows text
+ * keys with text values, one level deep, so a value that's itself a set of
+ * fields or a list is named, with the flat form that fixes it. The listing
+ * keys are read by their own rules (listing.ts).
+ */
+function metadataProblem(value: unknown): string | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return "`metadata` must map text keys to text values, such as `author: Ada Lovelace`.";
+  }
+  for (const [key, v] of Object.entries(value)) {
+    if (key === PRICE_KEY || key === CATEGORIES_KEY || typeof v === "string") {
+      continue;
+    }
+    if (typeof v === "object" && v !== null && !Array.isArray(v)) {
+      const [inner] = Object.keys(v);
+      return `\`metadata.${key}\` holds fields of its own, but metadata values must be text, one level deep. Flatten it${
+        inner ? `, such as \`${key}-${inner}: ...\`` : ""
+      }.`;
+    }
+    return `\`metadata.${key}\` must be text. Put it in quotes, such as \`${key}: "${
+      String(v)
+    }"\`.`;
+  }
+  return null;
 }

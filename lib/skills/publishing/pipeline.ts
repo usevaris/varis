@@ -4,6 +4,7 @@ import {
   bundleHash,
   gitBlobSha,
   isOutsideBundle,
+  skillMdNameFreeHash,
 } from "./hashes";
 import {
   type DiscoveredSkill,
@@ -14,7 +15,6 @@ import { resolveLicence, type SkillLicence } from "./license";
 import {
   parseSkillMd,
   prepareSkillMd,
-  skillMdNameFreeHash,
 } from "./frontmatter";
 import {
   type Listing,

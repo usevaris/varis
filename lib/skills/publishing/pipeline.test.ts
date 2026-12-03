@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { gitBlobSha } from "./hashes";
-import { prepareSkillMd, skillMdNameFreeHash } from "./frontmatter";
+import { gitBlobSha, skillMdNameFreeHash } from "./hashes";
+import { prepareSkillMd } from "./frontmatter";
 import {
   droppedCategoriesNotice,
   type PublishRequest,

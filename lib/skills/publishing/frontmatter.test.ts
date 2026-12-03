@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { deliverSkillMd, normaliseSkillName, parseSkillMd, prepareSkillMd, skillMdBody, skillMdNameFreeHash } from "./frontmatter";
+import { deliverSkillMd, normaliseSkillName, parseSkillMd, prepareSkillMd, skillMdBody } from "./frontmatter";
+import { skillMdNameFreeHash } from "./hashes";
 
 const VALID = `---
 name: release-notes
@@ -68,6 +69,31 @@ describe("parseSkillMd", () => {
     const result = parseSkillMd(text, "x");
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.problems).toHaveLength(3);
+  });
+
+  it("names a metadata value that holds fields of its own, with the flat form", () => {
+    const text = [
+      "---",
+      "name: pr",
+      'description: "Use when writing a PR body."',
+      "metadata:",
+      "  credits:",
+      "    skill: show-me",
+      "    author: Dex Horthy",
+      "---",
+      "",
+    ].join("\n");
+    expect(parseSkillMd(text, "pr")).toEqual({
+      ok: false,
+      problems: [
+        "`metadata.credits` holds fields of its own, but metadata values must be text, one level deep. Flatten it, such as `credits-skill: ...`.",
+      ],
+    });
+  });
+
+  it("asks for quotes around a metadata value that isn't text", () => {
+    const result = parseSkillMd("---\nname: x\ndescription: d\nmetadata:\n  version: 2\n---\n", "x");
+    expect(!result.ok && result.problems).toEqual(['`metadata.version` must be text. Put it in quotes, such as `version: "2"`.']);
   });
 
   it("reports invalid YAML without throwing", () => {

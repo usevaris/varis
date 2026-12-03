@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { skillMdNameFree } from "./frontmatter";
 
 // The hashes that identify skill content: a version's bundle hash, which
 // says whether a skill changed, and Git's blob SHA, which identifies one
@@ -44,7 +45,9 @@ export function bundleHash(files: BundleFile[]): string {
   // or a file is added or removed, without reading a single file.
   const lines = [...files]
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-    .map((f) => `${f.executable ? "100755" : "100644"} ${f.blobSha} ${f.path}\n`);
+    .map((f) =>
+      `${f.executable ? "100755" : "100644"} ${f.blobSha} ${f.path}\n`
+    );
   return createHash("sha256").update(lines.join(""), "utf8").digest("hex");
 }
 
@@ -63,4 +66,15 @@ export function gitBlobSha(bytes: Uint8Array): string {
     .update(`blob ${bytes.byteLength}\0`)
     .update(bytes)
     .digest("hex");
+}
+
+/**
+ * SKILL.md's SHA-256 with the frontmatter's name line removed, for rename
+ * detection: two SKILL.md files that differ only in that line get the same
+ * hash.
+ */
+export function skillMdNameFreeHash(text: string): string {
+  return createHash("sha256").update(skillMdNameFree(text), "utf8").digest(
+    "hex",
+  );
 }
