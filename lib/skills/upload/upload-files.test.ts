@@ -51,7 +51,10 @@ describe("uploadProblems", () => {
   });
 
   it("caps the files in one upload", () => {
-    const files = Array.from({ length: MAX_UPLOAD_FILES + 1 }, (_, i) => ({ path: `f${i}`, size: 1 }));
+    const files = Array.from(
+      { length: MAX_UPLOAD_FILES + 1 },
+      (_, i) => ({ path: `f${i}`, size: 1 }),
+    );
     expect(uploadProblems(files)[0]).toContain(String(MAX_UPLOAD_FILES));
   });
 });

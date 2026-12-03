@@ -1,7 +1,14 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronRight, FolderUp, GitBranch, X } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  FolderUp,
+  GitBranch,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/app/_shared/components/button";
 import { Loader } from "@/app/_shared/components/loader";
@@ -10,6 +17,11 @@ import { githubLinkCallbackUrl } from "@/lib/auth/github";
 import { githubConnectHref } from "@/lib/github/connect-paths";
 import type { SetupState } from "@/lib/skills/dashboard/dashboard";
 import {
+  inspectFolder,
+  type Inspection,
+  type TreeNode,
+} from "@/lib/skills/upload/inspect-folder";
+import {
   canPickDirectory,
   folderFromDrop,
   folderFromInput,
@@ -17,38 +29,37 @@ import {
   type PickedFolder,
 } from "@/lib/skills/upload/pick-folder";
 import type { UploadResult } from "@/lib/skills/upload/upload";
-import { uploadProblems } from "@/lib/skills/upload/upload-files";
 import { browserClient } from "@/lib/supabase/client";
 import { prepareSkillUploadAction, publishSkillUploadAction } from "../actions";
+import { FileTree } from "./upload/file-tree";
+import { FileViewer, formatSize } from "./upload/file-viewer";
 
 const SKILLS_PATH = "/a/skills";
 
-// Add a skill: the one dialog where a skill is added. It's an upload by
-// default: drop the skill's folder anywhere on it, or choose the folder.
-// Folders only.
-// Below the upload sits the other way, a GitHub repository, which takes the
-// creator through linking GitHub, installing the app, and adding
-// repositories.
+// Add a skill: the one dialog where a skill is added, as large as the
+// service editor.
 //
-// An upload runs in the same space, start to finish:
+//   start      drop a folder anywhere on the dialog, or choose one; the
+//              other way, a GitHub repository, sits under the drop area
+//   workspace  the folder as an editor: its files and folders on the left,
+//              the one picked open on the right. Skill folders carry a green
+//              check; anything that breaks a rule, such as a skill nested in
+//              another, a warning, worked out by the pipeline's own checks
+//              (lib/skills/upload/inspect-folder.ts). Publish sends it.
+//   sending    each file straight to Storage, then the server publishes it
+//              through the pipeline a push runs
+//   done       what happened to each skill, in the check run's words
 //
-//   ready       the drop area, and the GitHub option under it
-//   reading     the folder is being read
-//   review      what's in it, and anything that stops it, checked here first
-//   uploading   each file straight to Storage, with progress
-//   publishing  the server publishes it through the pipeline a push runs
-//   done        what happened to each skill, in the check run's words
-//
-// The upload itself is in lib/skills/upload/upload.ts; reading folders, and why
-// Chrome uses showDirectoryPicker, in lib/skills/upload/pick-folder.ts.
+// Folders only. Why choosing uses showDirectoryPicker in Chrome is in
+// lib/skills/upload/pick-folder.ts; the upload itself in upload.ts.
 
 type Step =
-  | { kind: "ready"; message: string | null }
+  | { kind: "start"; message: string | null }
   | { kind: "reading" }
-  | { kind: "review"; folder: PickedFolder }
-  | { kind: "uploading"; done: number; total: number }
-  | { kind: "publishing" }
-  | { kind: "done"; result: UploadResult }
+  | { kind: "workspace"; folder: PickedFolder; inspection: Inspection }
+  | { kind: "uploading"; folder: PickedFolder; done: number; total: number }
+  | { kind: "publishing"; folder: PickedFolder }
+  | { kind: "done"; folder: PickedFolder; result: UploadResult }
   | { kind: "failed"; problems: string[] };
 
 /** Files sent to Storage at once. */
@@ -58,18 +69,19 @@ const UPLOAD_CONCURRENCY = 4;
  * The dialog alone; the page owns whether it's open, so it can hide its own
  * Add a skill button and About card behind it.
  */
-export function AddSkill({ setup, open, onClose }: {
-  setup: SetupState;
-  open: boolean;
-  onClose: () => void;
-}) {
-  const [step, setStep] = useState<Step>({ kind: "ready", message: null });
+export function AddSkill(
+  { setup, open, onClose }: {
+    setup: SetupState;
+    open: boolean;
+    onClose: () => void;
+  },
+) {
+  const [step, setStep] = useState<Step>({ kind: "start", message: null });
   const [over, setOver] = useState(false);
   const queryClient = useQueryClient();
   const busy = step.kind === "reading" || step.kind === "uploading" ||
     step.kind === "publishing";
-  const ready = step.kind === "ready";
-  const reset = () => setStep({ kind: "ready", message: null });
+  const reset = () => setStep({ kind: "start", message: null });
 
   function close() {
     if (busy) return;
@@ -77,25 +89,30 @@ export function AddSkill({ setup, open, onClose }: {
     reset();
   }
 
-  /** Reads a folder, then shows what's in it, or why it can't be used. */
+  /** Reads a folder and inspects it, or says why it can't be used. */
   async function read(source: () => Promise<PickedFolder | string | null>) {
     setStep({ kind: "reading" });
     try {
       const picked = await source();
-      if (picked === null) reset();
-      else if (typeof picked === "string") {
-        setStep({ kind: "ready", message: picked });
-      } else setStep({ kind: "review", folder: picked });
+      if (picked === null) return reset();
+      if (typeof picked === "string") {
+        return setStep({ kind: "start", message: picked });
+      }
+      setStep({
+        kind: "workspace",
+        folder: picked,
+        inspection: await inspectFolder(picked),
+      });
     } catch {
       setStep({
-        kind: "ready",
+        kind: "start",
         message: "That folder couldn't be read. Try again.",
       });
     }
   }
 
-  // The whole dialog takes a drop while it's ready for one.
-  const dropTarget = ready
+  // The whole dialog takes a drop on the start screen.
+  const dropTarget = step.kind === "start"
     ? {
       onDragOver: (event: DragEvent) => {
         event.preventDefault();
@@ -120,7 +137,7 @@ export function AddSkill({ setup, open, onClose }: {
       path: f.path,
       size: f.file.size,
     }));
-    setStep({ kind: "uploading", done: 0, total: entries.length });
+    setStep({ kind: "uploading", folder, done: 0, total: entries.length });
 
     // 1. A signed upload URL for each file.
     const prepared = await prepareSkillUploadAction(entries);
@@ -141,7 +158,12 @@ export function AddSkill({ setup, open, onClose }: {
           byPath.get(f.path)!,
         );
         done += 1;
-        setStep({ kind: "uploading", done, total: prepared.files.length });
+        setStep({
+          kind: "uploading",
+          folder,
+          done,
+          total: prepared.files.length,
+        });
         return error ? f.path : null;
       }))).find((path) => path !== null);
       if (failed) {
@@ -155,7 +177,7 @@ export function AddSkill({ setup, open, onClose }: {
     }
 
     // 3. Publish what's staged.
-    setStep({ kind: "publishing" });
+    setStep({ kind: "publishing", folder });
     const published = await publishSkillUploadAction({
       uploadId: prepared.uploadId,
       folderName: folder.folderName,
@@ -164,100 +186,72 @@ export function AddSkill({ setup, open, onClose }: {
     if (!published.ok) {
       return setStep({ kind: "failed", problems: published.problems });
     }
-    setStep({ kind: "done", result: published.result });
+    setStep({ kind: "done", folder, result: published.result });
     queryClient.invalidateQueries({ queryKey: ["skills"] });
   }
 
   return (
-    <Modal open={open} onClose={close} size="wide">
+    // Persistent once a folder is open, and while anything runs: a click on
+    // the backdrop or Escape doesn't throw the workspace away. The close
+    // button still does.
+    <Modal
+      open={open}
+      onClose={step.kind === "start" || step.kind === "done" ||
+          step.kind === "failed"
+        ? close
+        : () => {}}
+      size="full"
+    >
       <div
         {...dropTarget}
-        className="border border-line bg-bg p-10 flex flex-col gap-10"
+        className="flex h-full w-full flex-col overflow-hidden border border-line bg-bg"
       >
-        <div className="flex items-start justify-between gap-6">
-          <div className="flex flex-col gap-2">
-            <h2 className="text-xl font-medium">Add a skill</h2>
-            <p className="text-sm text-fg/70">
-              Upload the skill&apos;s folder, the one with SKILL.md in it, or a
-              folder holding several. Uploading it again publishes a new version
-              to every agent that has it.
-            </p>
-          </div>
-          {!busy && (
-            <button
-              type="button"
-              onClick={close}
-              aria-label="Close"
-              className="-mr-3 -mt-2 p-2 text-fg/50 hover:text-fg hover:bg-fg/5 cursor-pointer"
-            >
-              <X className="size-4" />
-            </button>
-          )}
-        </div>
-
-        {step.kind === "ready" && (
-          <DropArea
-            over={over}
-            message={step.message}
-            onChoose={() => read(pickDirectory)}
-            onInput={(list) => read(async () => folderFromInput(list))}
-          />
-        )}
-        {step.kind === "reading" && <Working label="Reading the folder…" />}
-        {step.kind === "review" && (
-          <Review
-            folder={step.folder}
-            onBack={reset}
-            onPublish={() =>
-              publish(step.folder).catch(() =>
-                setStep({
-                  kind: "failed",
-                  problems: [
-                    "Something went wrong while publishing. Try again.",
-                  ],
-                })
-              )}
-          />
-        )}
-        {step.kind === "uploading" && (
-          <Uploading done={step.done} total={step.total} />
-        )}
-        {step.kind === "publishing" && (
-          <Working
-            label="Publishing…"
-            detail="Checking each skill and storing its version."
-          />
-        )}
-        {step.kind === "done" && (
-          <Result result={step.result} onAgain={reset} onClose={close} />
-        )}
-        {step.kind === "failed" && (
-          <div className="flex flex-col gap-8">
-            <Problems problems={step.problems} />
-            <div className="flex justify-end">
-              <Button variant="secondary" onClick={reset}>Try again</Button>
-            </div>
-          </div>
-        )}
-
-        {ready && <GitHubOption setup={setup} />}
+        {step.kind === "start" || step.kind === "reading"
+          ? (
+            <Start
+              setup={setup}
+              over={over}
+              reading={step.kind === "reading"}
+              message={step.kind === "start" ? step.message : null}
+              onChoose={() => read(pickDirectory)}
+              onInput={(list) => read(async () => folderFromInput(list))}
+              onClose={close}
+            />
+          )
+          : step.kind === "workspace"
+          ? (
+            <Workspace
+              folder={step.folder}
+              inspection={step.inspection}
+              onBack={reset}
+              onClose={close}
+              onPublish={() =>
+                publish(step.folder).catch(() =>
+                  setStep({
+                    kind: "failed",
+                    problems: [
+                      "Something went wrong while publishing. Try again.",
+                    ],
+                  })
+                )}
+            />
+          )
+          : <Outcome step={step} onAgain={reset} onClose={close} />}
       </div>
     </Modal>
   );
 }
 
-// PIECES -------------------------------------------------------------------------
+// START --------------------------------------------------------------------------
 
-/**
- * The upload area. Choosing opens showDirectoryPicker where the browser has
- * it, otherwise a folder input, which Safari and Firefox open without
- * asking.
- */
-function DropArea({ over, message, onChoose, onInput }: {
+function Start({ setup, over, reading, message, onChoose, onInput, onClose }: {
+  setup: SetupState;
   over: boolean;
+  reading: boolean;
   message: string | null;
   onChoose: () => void;
   onInput: (list: FileList) => void;
+  onClose: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
 
@@ -267,43 +261,74 @@ function DropArea({ over, message, onChoose, onInput }: {
   }, []);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div
-        className={`flex flex-col items-center justify-center gap-5 px-8 py-20 text-center transition-colors duration-[80ms] ${
-          over ? "bg-brand/10" : "bg-fg/3"
-        }`}
-      >
-        <FolderUp
-          className={`size-8 ${over ? "text-brand" : "text-fg/35"}`}
-          aria-hidden
-        />
-        <div className="flex flex-col gap-1">
-          <p className="text-base font-medium">
-            {over ? "Let go to read it" : "Drop a skill folder here"}
+    <div className="relative flex flex-1 items-center justify-center overflow-y-auto px-8 py-16">
+      {!reading && (
+        <CloseButton onClose={onClose} className="absolute right-4 top-4" />
+      )}
+      <div className="flex w-full max-w-2xl flex-col gap-10">
+        <div className="flex flex-col gap-2">
+          <h2 className="text-2xl font-medium">Add a skill</h2>
+          <p className="text-sm text-fg/70">
+            Upload the skill&apos;s folder, the one with SKILL.md in it, or a
+            folder holding several. You&apos;ll see every file before anything
+            is published.
           </p>
-          <p className="text-sm text-fg/60">Up to 1 MB a file, 5 MB a skill.</p>
         </div>
-        <Button
-          variant="secondary"
-          onClick={() => (canPickDirectory()
-            ? onChoose()
-            : input.current?.click())}
-        >
-          Choose a folder
-        </Button>
-        <input
-          ref={input}
-          type="file"
-          multiple
-          className="hidden"
-          onChange={(event) => {
-            const list = event.target.files;
-            if (list && list.length > 0) onInput(list);
-            event.target.value = "";
-          }}
-        />
+
+        <div className="flex flex-col gap-3">
+          <div
+            className={`flex flex-col items-center justify-center gap-5 px-8 py-24 text-center transition-colors duration-[80ms] ${
+              over ? "bg-brand/10" : "bg-fg/3"
+            }`}
+          >
+            {reading
+              ? (
+                <>
+                  <Loader className="size-7 text-brand" />
+                  <p className="text-sm" role="status">Reading the folder…</p>
+                </>
+              )
+              : (
+                <>
+                  <FolderUp
+                    className={`size-9 ${over ? "text-brand" : "text-fg/35"}`}
+                    aria-hidden
+                  />
+                  <div className="flex flex-col gap-1">
+                    <p className="text-base font-medium">
+                      {over ? "Let go to read it" : "Drop a skill folder here"}
+                    </p>
+                    <p className="text-sm text-fg/60">
+                      Up to 1 MB a file and 5 MB a skill.
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    onClick={() => (canPickDirectory()
+                      ? onChoose()
+                      : input.current?.click())}
+                  >
+                    Choose a folder
+                  </Button>
+                </>
+              )}
+            <input
+              ref={input}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(event) => {
+                const list = event.target.files;
+                if (list && list.length > 0) onInput(list);
+                event.target.value = "";
+              }}
+            />
+          </div>
+          {message && <p className="text-sm text-danger">{message}</p>}
+        </div>
+
+        {!reading && <GitHubOption setup={setup} />}
       </div>
-      {message && <p className="text-sm text-danger">{message}</p>}
     </div>
   );
 }
@@ -360,23 +385,160 @@ function GitHubOption({ setup }: { setup: SetupState }) {
   );
 }
 
-function Working({ label, detail }: { label: string; detail?: string }) {
+// WORKSPACE ----------------------------------------------------------------------
+
+function Workspace({ folder, inspection, onBack, onClose, onPublish }: {
+  folder: PickedFolder;
+  inspection: Inspection;
+  onBack: () => void;
+  onClose: () => void;
+  onPublish: () => void;
+}) {
+  const [selected, setSelected] = useState<TreeNode>(() =>
+    firstSkillMd(inspection.root) ?? inspection.root
+  );
+  const bytes = folder.files.reduce((sum, f) => sum + f.file.size, 0);
+  const skills = inspection.skills.size;
+  const failing = skills - inspection.publishable;
+  const blocked = inspection.publishable === 0 ||
+    inspection.problems.length > 0;
+
   return (
-    <div
-      className="flex flex-col items-center gap-3 py-20 text-center"
-      role="status"
-    >
-      <Loader className="size-7 text-brand" />
-      <p className="text-sm">{label}</p>
-      {detail && <p className="text-xs text-fg/60">{detail}</p>}
+    <>
+      {
+        /* One slim line: the folder, a Read only tag, its breakdown, then
+          close. Nothing in the workspace can be edited: changes are made in
+          the folder, then uploaded again. */
+      }
+      <header className="flex items-center gap-3 px-5 py-2.5">
+        <h2 className="shrink-0 truncate text-sm font-medium">
+          {folder.folderName}
+        </h2>
+        <span className="shrink-0 bg-fg/8 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-fg/60">
+          Read only
+        </span>
+        <span aria-hidden className="h-3.5 w-px shrink-0 bg-fg/15" />
+        <p className="min-w-0 flex-1 truncate text-xs text-fg/60">
+          {skills === 0
+            ? "No SKILL.md found. Varis publishes each folder that holds one."
+            : `${inspection.publishable} of ${skills} ${
+              skills === 1 ? "skill" : "skills"
+            } ready`}
+          {failing > 0 && skills > 0 && `, ${failing} won't publish`}
+          {` · ${folder.files.length} ${
+            folder.files.length === 1 ? "file" : "files"
+          }, ${formatSize(bytes)}`}
+        </p>
+        <CloseButton onClose={onClose} className="-mr-2 shrink-0" />
+      </header>
+
+      {(inspection.problems.length > 0 || inspection.warnings.length > 0) && (
+        <div className="flex flex-col gap-1 px-5 pb-2">
+          {inspection.problems.map((p) => (
+            <Note key={p} text={p} tone="danger" />
+          ))}
+          {inspection.warnings.map((w) => (
+            <Note key={w} text={w} tone="warning" />
+          ))}
+        </div>
+      )}
+
+      {
+        /* The tree on the page's own background; the open file on a slightly
+          darker surface, so the two read apart without a line. */
+      }
+      <div className="flex min-h-0 flex-1">
+        <aside className="w-72 shrink-0 overflow-y-auto">
+          <FileTree
+            inspection={inspection}
+            selected={selected.path}
+            onSelect={setSelected}
+          />
+        </aside>
+        <main className="editor-surface min-w-0 flex-1 mr-5">
+          <FileViewer node={selected} inspection={inspection} />
+        </main>
+      </div>
+
+      <footer className="flex items-center justify-end gap-2 px-5 py-3">
+        <Button variant="ghost" onClick={onBack}>Choose another</Button>
+        <Button disabled={blocked} onClick={onPublish}>
+          {failing > 0 && inspection.publishable > 0
+            ? `Publish ${inspection.publishable} ready`
+            : "Publish"}
+        </Button>
+      </footer>
+    </>
+  );
+}
+
+/** The first SKILL.md, opened when the workspace appears. */
+function firstSkillMd(node: TreeNode): TreeNode | null {
+  if (node.kind === "file") return node.name === "SKILL.md" ? node : null;
+  const direct = node.children.find((c) =>
+    c.kind === "file" && c.name === "SKILL.md"
+  );
+  if (direct) return direct;
+  for (const child of node.children) {
+    const found = firstSkillMd(child);
+    if (found) return found;
+  }
+  return null;
+}
+
+// SENDING AND RESULTS ------------------------------------------------------------
+
+function Outcome({ step, onAgain, onClose }: {
+  step: Extract<Step, { kind: "uploading" | "publishing" | "done" | "failed" }>;
+  onAgain: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="relative flex flex-1 items-center justify-center overflow-y-auto px-8 py-16">
+      {(step.kind === "done" || step.kind === "failed") && (
+        <CloseButton onClose={onClose} className="absolute right-4 top-4" />
+      )}
+      <div className="flex w-full max-w-xl flex-col gap-8">
+        {step.kind === "uploading" && (
+          <Sending done={step.done} total={step.total} />
+        )}
+        {step.kind === "publishing" && (
+          <div
+            className="flex flex-col items-center gap-3 text-center"
+            role="status"
+          >
+            <Loader className="size-7 text-brand" />
+            <p className="text-sm">Publishing {step.folder.folderName}…</p>
+            <p className="text-xs text-fg/60">
+              Checking each skill and storing its version.
+            </p>
+          </div>
+        )}
+        {step.kind === "done" && (
+          <Result result={step.result} onAgain={onAgain} onClose={onClose} />
+        )}
+        {step.kind === "failed" && (
+          <>
+            <h2 className="text-xl font-medium">Not published</h2>
+            <div className="flex flex-col gap-2">
+              {step.problems.map((p) => (
+                <Note key={p} text={p} tone="danger" />
+              ))}
+            </div>
+            <div className="flex justify-end">
+              <Button variant="secondary" onClick={onAgain}>Try again</Button>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }
 
-function Uploading({ done, total }: { done: number; total: number }) {
+function Sending({ done, total }: { done: number; total: number }) {
   const percent = total === 0 ? 0 : Math.round((done / total) * 100);
   return (
-    <div className="flex flex-col gap-3 py-16" role="status">
+    <div className="flex flex-col gap-3" role="status">
       <div className="flex items-center justify-between text-sm">
         <span className="flex items-center gap-2">
           <Loader className="size-4 text-brand" /> Sending files
@@ -393,54 +555,6 @@ function Uploading({ done, total }: { done: number; total: number }) {
   );
 }
 
-function Review(
-  { folder, onBack, onPublish }: {
-    folder: PickedFolder;
-    onBack: () => void;
-    onPublish: () => void;
-  },
-) {
-  const entries = folder.files.map((f) => ({
-    path: f.path,
-    size: f.file.size,
-  }));
-  const problems = uploadProblems(entries);
-  const bytes = entries.reduce((sum, f) => sum + f.size, 0);
-  const skills =
-    entries.filter((f) => f.path === "SKILL.md" || f.path.endsWith("/SKILL.md"))
-      .length;
-  const blocked = problems.length > 0 || skills === 0;
-
-  return (
-    <div className="flex flex-col gap-8">
-      <div className="flex items-center gap-4 bg-fg/3 p-5">
-        <span className="flex size-10 shrink-0 items-center justify-center bg-bg text-fg/80">
-          <FolderUp className="size-5" />
-        </span>
-        <div className="flex min-w-0 flex-col gap-1">
-          <p className="truncate text-sm font-medium">{folder.folderName}</p>
-          <p className="text-xs text-fg/60">
-            {entries.length} {entries.length === 1 ? "file" : "files"},{" "}
-            {formatSize(bytes)}
-            {skills > 0 && `, ${skills} ${skills === 1 ? "skill" : "skills"}`}
-          </p>
-        </div>
-      </div>
-      {skills === 0 && (
-        <p className="text-sm text-danger">
-          No SKILL.md in this folder. Varis publishes each folder that holds
-          one.
-        </p>
-      )}
-      {problems.length > 0 && <Problems problems={problems} />}
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onBack}>Choose another</Button>
-        <Button disabled={blocked} onClick={onPublish}>Publish</Button>
-      </div>
-    </div>
-  );
-}
-
 function Result(
   { result, onAgain, onClose }: {
     result: UploadResult;
@@ -449,14 +563,21 @@ function Result(
   },
 ) {
   return (
-    <div className="flex flex-col gap-8">
-      <p
-        className={`text-sm ${
-          result.conclusion === "failure" ? "text-danger" : "text-fg/80"
-        }`}
-      >
-        {result.title}
-      </p>
+    <>
+      <div className="flex flex-col gap-2">
+        <h2 className="text-xl font-medium">
+          {result.conclusion === "failure"
+            ? "Not everything published"
+            : "Published"}
+        </h2>
+        <p
+          className={`text-sm ${
+            result.conclusion === "failure" ? "text-danger" : "text-fg/70"
+          }`}
+        >
+          {result.title}
+        </p>
+      </div>
       <ul className="flex flex-col gap-6">
         {result.skills.map((skill) => (
           <li key={skill.folder || skill.name} className="flex gap-3">
@@ -473,51 +594,53 @@ function Result(
             </span>
             <div className="flex min-w-0 flex-col gap-1">
               <p className="text-sm font-medium">{skill.name}</p>
-              <p className="text-sm text-fg/70">{plain(skill.text)}</p>
+              <p className="text-sm text-fg/70">
+                {skill.text.replaceAll("`", "")}
+              </p>
               {skill.notices.map((notice) => (
                 <p key={notice} className="text-xs text-fg/50">
-                  {plain(notice)}
+                  {notice.replaceAll("`", "")}
                 </p>
               ))}
             </div>
           </li>
         ))}
       </ul>
-      {result.warnings.length > 0 && (
-        <div className="flex flex-col gap-1">
-          {result.warnings.map((w) => (
-            <p key={w} className="text-xs text-warning">{plain(w)}</p>
-          ))}
-        </div>
-      )}
+      {result.warnings.map((w) => <Note key={w} text={w} tone="warning" />)}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onAgain}>Upload another</Button>
         <Button onClick={onClose}>Done</Button>
       </div>
-    </div>
+    </>
   );
 }
 
-function Problems({ problems }: { problems: string[] }) {
+// SMALL PIECES -------------------------------------------------------------------
+
+function Note({ text, tone }: { text: string; tone: "danger" | "warning" }) {
   return (
-    <ul className="flex flex-col gap-2">
-      {problems.slice(0, 6).map((p) => (
-        <li key={p} className="text-sm text-danger">{plain(p)}</li>
-      ))}
-      {problems.length > 6 && (
-        <li className="text-sm text-danger">And {problems.length - 6} more.</li>
-      )}
-    </ul>
+    <p
+      className={`flex gap-2 text-sm ${
+        tone === "danger" ? "text-danger" : "text-warning"
+      }`}
+    >
+      <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+      <span>{text.replaceAll("`", "")}</span>
+    </p>
   );
 }
 
-/** The check run's words are Markdown; here, code spans read as plain text. */
-function plain(text: string): string {
-  return text.replaceAll("`", "");
-}
-
-function formatSize(bytes: number): string {
-  return bytes < 1_048_576
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / 1_048_576).toFixed(1)} MB`;
+function CloseButton(
+  { onClose, className = "" }: { onClose: () => void; className?: string },
+) {
+  return (
+    <button
+      type="button"
+      onClick={onClose}
+      aria-label="Close"
+      className={`p-2 text-fg/50 hover:text-fg hover:bg-fg/5 cursor-pointer ${className}`}
+    >
+      <X className="size-4" />
+    </button>
+  );
 }

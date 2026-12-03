@@ -18,11 +18,16 @@ vi.mock("@/lib/supabase/admin", () => ({
       from: () => ({
         createSignedUploadUrl: async (key: string) => {
           fake.signed.push(key);
-          return { data: { token: `t-${key}`, signedUrl: "", path: key }, error: null };
+          return {
+            data: { token: `t-${key}`, signedUrl: "", path: key },
+            error: null,
+          };
         },
         download: async (key: string) => {
           const bytes = fake.objects.get(key);
-          return bytes ? { data: new Blob([new Uint8Array(bytes)]), error: null } : { data: null, error: { message: "not found" } };
+          return bytes
+            ? { data: new Blob([new Uint8Array(bytes)]), error: null }
+            : { data: null, error: { message: "not found" } };
         },
         remove: async (keys: string[]) => {
           fake.removed.push(...keys);
@@ -39,7 +44,14 @@ vi.mock("../publishing/pipeline", () => ({
       skills: [{
         name: "notes",
         folder: "",
-        outcome: { kind: "published", versionNumber: 1, created: true, replaces: null, status: "approved", reasons: [] },
+        outcome: {
+          kind: "published",
+          versionNumber: 1,
+          created: true,
+          replaces: null,
+          status: "approved",
+          reasons: [],
+        },
         notices: [],
       }],
       deprecated: [],
@@ -63,14 +75,19 @@ beforeEach(() => {
 
 describe("prepareUpload", () => {
   it("signs one URL per file in the owner's staging folder", async () => {
-    const prepared = await prepareUpload(ACTOR, [{ path: "SKILL.md", size: 10 }, { path: "a b.md", size: 5 }]);
+    const prepared = await prepareUpload(ACTOR, [
+      { path: "SKILL.md", size: 10 },
+      { path: "a b.md", size: 5 },
+    ]);
     expect(prepared.ok).toBe(true);
     expect(fake.signed).toHaveLength(2);
-    expect(fake.signed.every((k) => k.startsWith(`uploads/${ACTOR.ownerId}/`))).toBe(true);
+    expect(fake.signed.every((k) => k.startsWith(`uploads/${ACTOR.ownerId}/`)))
+      .toBe(true);
   });
 
   it("refuses a list with problems, signing nothing", async () => {
-    expect(await prepareUpload(ACTOR, [{ path: "../x", size: 1 }])).toMatchObject({ ok: false });
+    expect(await prepareUpload(ACTOR, [{ path: "../x", size: 1 }]))
+      .toMatchObject({ ok: false });
     expect(fake.signed).toEqual([]);
   });
 });
@@ -86,9 +103,22 @@ describe("publishUpload", () => {
       folderName: "Notes",
       files: [{ path: "SKILL.md", size: 20 }],
     });
-    expect(published).toMatchObject({ ok: true, result: { conclusion: "success", skills: [{ name: "notes", problem: false }] } });
-    expect(fake.sources[0]).toMatchObject({ kind: "upload", rootName: "notes", publisherUserId: "u", github: null });
-    expect(fake.removed).toEqual([`uploads/${ACTOR.ownerId}/${UPLOAD}/SKILL.md`]);
+    expect(published).toMatchObject({
+      ok: true,
+      result: {
+        conclusion: "success",
+        skills: [{ name: "notes", problem: false }],
+      },
+    });
+    expect(fake.sources[0]).toMatchObject({
+      kind: "upload",
+      rootName: "notes",
+      publisherUserId: "u",
+      github: null,
+    });
+    expect(fake.removed).toEqual([
+      `uploads/${ACTOR.ownerId}/${UPLOAD}/SKILL.md`,
+    ]);
   });
 
   it("says which file never arrived, and still cleans up", async () => {
@@ -97,12 +127,21 @@ describe("publishUpload", () => {
       folderName: "notes",
       files: [{ path: "SKILL.md", size: 20 }],
     });
-    expect(published).toMatchObject({ ok: false, problems: [expect.stringContaining("SKILL.md")] });
+    expect(published).toMatchObject({
+      ok: false,
+      problems: [expect.stringContaining("SKILL.md")],
+    });
     expect(fake.removed).toHaveLength(1);
   });
 
   it("refuses an upload ID that isn't one Varis made", async () => {
-    expect(await publishUpload(ACTOR, { uploadId: "../../x", folderName: "n", files: [] })).toMatchObject({ ok: false });
+    expect(
+      await publishUpload(ACTOR, {
+        uploadId: "../../x",
+        folderName: "n",
+        files: [],
+      }),
+    ).toMatchObject({ ok: false });
   });
 });
 
@@ -113,8 +152,15 @@ describe("uploadSource", () => {
       { path: "scripts/run.sh", bytes: text("#!/bin/sh\necho hi\n") },
     ]);
     // `git hash-object` of "hello\n".
-    expect(source.files[0]).toEqual({ path: "SKILL.md", blobSha: "ce013625030ba8dba906f756967f9e9ca394464a", size: 6, mode: "100644" });
+    expect(source.files[0]).toEqual({
+      path: "SKILL.md",
+      blobSha: "ce013625030ba8dba906f756967f9e9ca394464a",
+      size: 6,
+      mode: "100644",
+    });
     expect(source.files[1].mode).toBe("100755");
-    expect(new TextDecoder().decode(await source.readBlob(source.files[0].blobSha))).toBe("hello\n");
+    expect(
+      new TextDecoder().decode(await source.readBlob(source.files[0].blobSha)),
+    ).toBe("hello\n");
   });
 });
