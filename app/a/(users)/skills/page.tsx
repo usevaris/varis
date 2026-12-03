@@ -33,7 +33,16 @@ export default function SkillsPage() {
         <StickyHeaderHeight />
         <h1 className="text-xl font-medium">Skills</h1>
         {!needsHandle && overview.data && !adding && (
-          <Button onClick={() => setAdding(true)}>Add a skill</Button>
+          // Orange only while there are no skills yet, as Add service and
+          // Add agent are: then it's the page's one call to action.
+          <Button
+            variant={overview.data.skills.length === 0
+              ? "primary"
+              : "secondary"}
+            onClick={() => setAdding(true)}
+          >
+            Add a skill
+          </Button>
         )}
       </div>
 
