@@ -103,7 +103,7 @@ describe("publishPush", () => {
     addFile("notes/SKILL.md", "no frontmatter");
     const result = await publishPush(PUSH, store);
     expect(result.check.conclusion).toBe("failure");
-    expect(result.emailParagraphs?.[0]).toContain("notes: Not published.");
+    expect(result.emailParagraphs?.[0]).toContain("notes: This skill wasn't published.");
   });
 });
 

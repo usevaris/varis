@@ -12,12 +12,20 @@ const PUBLISHED: SkillReport["outcome"] = {
 
 describe("skillOutcomeText", () => {
   it("says what happened, and what a rename means for installs", () => {
-    expect(skillOutcomeText(skill("a", PUBLISHED))).toBe("Published version 2.");
+    expect(skillOutcomeText(skill("a", PUBLISHED))).toBe(
+      "Version 2 is published. Agents that have this skill receive it on their next update check.",
+    );
+    expect(skillOutcomeText(skill("a", { ...PUBLISHED, versionNumber: 1, created: true }))).toBe(
+      "Version 1 is published. Agents can install it now.",
+    );
     expect(skillOutcomeText(skill("a", { ...PUBLISHED, replaces: "old" }))).toContain(
-      "agents that have `old` move to it free",
+      "agents that have `old` move to it at no charge",
+    );
+    expect(skillOutcomeText(skill("a", { kind: "unchanged" }))).toBe(
+      "We found no changes in the files, so no update will be delivered for this skill.",
     );
     expect(skillOutcomeText(skill("a", { kind: "linked_elsewhere", repository: "ada/old" }))).toContain(
-      "Only that repository updates it",
+      "only that repository can update it",
     );
   });
 });
@@ -68,7 +76,7 @@ describe("reportEmailParagraphs", () => {
       ],
       deprecated: [],
       warnings: [],
-    })).toEqual([`b: Not published. Bad.`, `c: ${UNCATEGORISED_NOTICE}`]);
+    })).toEqual([`b: This skill wasn't published. Bad.`, `c: ${UNCATEGORISED_NOTICE}`]);
   });
 
   it("needs no email when everything published with a category", () => {
