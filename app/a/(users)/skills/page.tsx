@@ -1,5 +1,6 @@
 "use client";
 
+import { StickyHeaderHeight } from "@/app/_shared/components/sticky-header-height";
 import { useState } from "react";
 import { Button } from "@/app/_shared/components/button";
 import { NoteCard } from "@/app/_shared/components/note-card";
@@ -27,8 +28,9 @@ export default function SkillsPage() {
   const [adding, setAdding] = useState(false);
 
   return (
-    <div className="px-6 h-full flex flex-col gap-4 overflow-y-auto">
-      <div className="pt-3 flex items-center justify-between">
+    <div className="px-6 pb-16 h-full flex flex-col gap-4 overflow-y-auto">
+      <div className="sticky top-0 z-30 bg-bg py-3 flex items-center justify-between">
+        <StickyHeaderHeight />
         <h1 className="text-xl font-medium">Skills</h1>
         {!needsHandle && overview.data && !adding && (
           <Button onClick={() => setAdding(true)}>Add a skill</Button>

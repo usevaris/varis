@@ -1,3 +1,4 @@
+import { StickyHeaderHeight } from "@/app/_shared/components/sticky-header-height";
 import { COMMUNITY_URL, DOCS_PATH } from "@/lib/constants";
 import { Section } from "../dashboard/_components/stat-card";
 import { InstallCard } from "./_components/install-card";
@@ -23,8 +24,9 @@ const CLI_INSTALLS = [
 
 export default function DeveloperPage() {
   return (
-    <div className="px-6 h-full overflow-y-auto flex flex-col">
+    <div className="px-6 pb-16 h-full overflow-y-auto flex flex-col">
       <div className="py-3 sticky top-0 bg-bg z-50 flex items-center justify-between">
+        <StickyHeaderHeight />
         <h1 className="text-xl font-medium">Developer resources</h1>
       </div>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { StickyHeaderHeight } from "@/app/_shared/components/sticky-header-height";
 import { Bot, BoxIcon, Puzzle } from "lucide-react";
 import Link from "next/link";
 import { Skeleton } from "@/app/_shared/components/skeleton";
@@ -24,8 +25,9 @@ export default function DashboardPage() {
   const roles = rolesQuery(workspace?.id);
 
   return (
-    <div className="px-6 h-full overflow-y-auto flex flex-col">
-      <div className="sticky top-0 bg-bg pt-3 pb-1 flex items-center justify-between">
+    <div className="px-6 pb-16 h-full overflow-y-auto flex flex-col">
+      <div className="sticky top-0 z-30 bg-bg pt-3 pb-1 flex items-center justify-between">
+        <StickyHeaderHeight />
         <h1 className="text-lg font-medium">Dashboard</h1>
       </div>
 

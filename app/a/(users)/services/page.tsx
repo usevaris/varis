@@ -1,5 +1,6 @@
 "use client";
 
+import { StickyHeaderHeight } from "@/app/_shared/components/sticky-header-height";
 import { NoteCard } from "@/app/_shared/components/note-card";
 import { useHandle } from "@/lib/queries/handle";
 import { HandleSetup } from "../_components/handle-setup";
@@ -16,8 +17,9 @@ export default function ServicesPage() {
   const needsHandle = handle.data !== undefined && handle.data.slug === null;
 
   return (
-    <div className="px-6 h-full flex flex-col">
-      <div className="py-3 flex items-center justify-between">
+    <div className="px-6 pb-16 h-full overflow-y-auto flex flex-col">
+      <div className="sticky top-0 z-30 bg-bg py-3 flex items-center justify-between">
+        <StickyHeaderHeight />
         <h1 className="text-xl font-medium">Services</h1>
         {handle.data && !needsHandle && (
           <CreateServiceModal

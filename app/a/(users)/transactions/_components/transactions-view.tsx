@@ -1,5 +1,6 @@
 "use client";
 
+import { StickyHeaderHeight } from "@/app/_shared/components/sticky-header-height";
 import { NoteCard } from "@/app/_shared/components/note-card";
 import { TransactionStatusIndicator } from "@/app/_shared/components/transaction-status";
 import { type ReactNode, useCallback, useState } from "react";
@@ -204,8 +205,9 @@ export function TransactionsView() {
   }
 
   return (
-    <div className="px-6 h-full overflow-y-auto flex flex-col">
-      <div className="pt-3 pb-1 sticky top-0 bg-bg flex items-center justify-between">
+    <div className="px-6 pb-16 h-full overflow-y-auto flex flex-col">
+      <div className="pt-3 pb-1 sticky top-0 z-30 bg-bg flex items-center justify-between">
+        <StickyHeaderHeight />
         <h1 className="text-xl font-medium">Transactions</h1>
         <TransactionFiltersBar
           filters={filters}

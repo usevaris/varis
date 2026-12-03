@@ -1,5 +1,6 @@
 "use client";
 
+import { StickyHeaderHeight } from "@/app/_shared/components/sticky-header-height";
 import { Badge } from "@/app/_shared/components/badge";
 import { agentDetailQuery, serviceCategoriesQuery } from "@/lib/queries/agent";
 import { AgentActionsMenu } from "./agent-actions-menu";
@@ -20,8 +21,9 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
   }
 
   return (
-    <div className="px-6 h-full overflow-y-auto flex flex-col">
+    <div className="px-6 pb-16 h-full overflow-y-auto flex flex-col">
       <div className="sticky top-0 z-50 bg-bg pt-3 pb-1 flex items-center justify-between gap-4">
+        <StickyHeaderHeight />
         <div className="flex items-center gap-3 min-w-0">
           <h1 className="text-lg font-medium truncate">{agent.name}</h1>
           {agent.revoked_at && (
