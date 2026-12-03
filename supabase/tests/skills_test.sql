@@ -9,7 +9,7 @@ begin;
 
 -- Recount when you add or remove a test:
 --   grep -cE '^select (has_|col_|is\(|isnt\(|ok\(|matches\(|throws_ok\(|lives_ok\(|results_eq\()' skills_test.sql
-select plan(69);
+select plan(75);
 
 -- Fixtures ------------------------------------------------------------------
 
@@ -670,6 +670,55 @@ select throws_ok(
 );
 
 reset role;
+
+-- The connect-time scan ------------------------------------------------------------------
+
+-- Connecting found release-notes in ada/scanned. The scan is a finished
+-- push, so the retry job never publishes it on its own.
+select is(
+  public.record_github_scan(6001, 8009, 'ada/scanned', repeat('e', 40), 'refs/heads/main',
+    90001, 'ada', 'c0000000-0000-0000-0000-000000000001'),
+  'scan-6001-8009-' || repeat('e', 40),
+  'a scan is recorded under its installation, repository, and commit'
+);
+
+select ok(
+  (select status = 'done' and outcome = 'accepted' and completed_at is not null
+   from public.github_deliveries where id = 'scan-6001-8009-' || repeat('e', 40)),
+  'and is finished from the start, so nothing publishes until the owner approves'
+);
+
+select is(
+  public.record_github_scan(6001, 8009, 'ada/scanned', repeat('e', 40), 'refs/heads/main',
+    90001, 'ada', 'c0000000-0000-0000-0000-000000000001'),
+  'scan-6001-8009-' || repeat('e', 40),
+  'scanning the same commit again records nothing new'
+);
+
+select is(
+  public.record_github_scan(9999, 8009, 'ada/scanned', repeat('e', 40), 'refs/heads/main',
+    90001, 'ada', 'c0000000-0000-0000-0000-000000000001'),
+  null,
+  'an installation that isn''t connected records nothing'
+);
+
+insert into t_ids
+select 'scan_request', public.request_skill_link(
+  (select owner_id from t_owner where user_id = 'c0000000-0000-0000-0000-000000000001'),
+  'release-notes', 'scan-6001-8009-' || repeat('e', 40))::text;
+
+select is(
+  public.approve_skill_link((select value::bigint from t_ids where key = 'scan_request'),
+    'c0000000-0000-0000-0000-000000000001'),
+  'scan-6001-8009-' || repeat('e', 40),
+  'approving the scan''s request reopens the scan, to publish the repository''s copy'
+);
+
+select is(
+  (select status from public.github_deliveries where id = 'scan-6001-8009-' || repeat('e', 40)),
+  'pending',
+  'the reopened scan waits to be processed like a push'
+);
 
 select * from finish();
 rollback;

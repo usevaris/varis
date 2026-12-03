@@ -68,6 +68,69 @@ $$;
 comment on function public.record_github_delivery(text, bigint, bigint, text, text, text, bigint, text) is
   'Records a push from the publishing app. Returns recorded, duplicate, or not_connected.';
 
+-- record_github_scan: what the connect-time scan read, recorded as a
+-- finished push (status done, outcome accepted), so a link request can point
+-- at it (L3). When a repository is connected and holds a skill whose name
+-- matches one published from the dashboard, the owner is asked whether the
+-- repository may update it; approving reopens this row and processes it like
+-- the push it stands for, so the repository's copy publishes as the skill's
+-- next version through the usual path.
+--
+-- Finished from the start, so the retry job never processes it on its own:
+-- connecting a repository publishes nothing until the owner approves or
+-- pushes. The ID names the installation, repository, and commit, so scanning
+-- the same commit twice records one row. The sender is the member who
+-- connected, matched to their GitHub account; a reopened run checks their
+-- membership again. Returns the delivery ID, or null when the installation
+-- isn't connected, or is suspended.
+create or replace function public.record_github_scan(
+  arg_installation_id bigint,
+  arg_repository_id bigint,
+  arg_repository_full_name text,
+  arg_head_sha text,
+  arg_ref text,
+  arg_sender_github_id bigint,
+  arg_sender_login text,
+  arg_publisher_user_id uuid
+)
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  let_owner_id text;
+  let_delivery_id text := format('scan-%s-%s-%s', arg_installation_id, arg_repository_id, arg_head_sha);
+begin
+  select gi.owner_id into let_owner_id
+  from public.github_installations as gi
+  where gi.id = arg_installation_id
+    and gi.removed_at is null
+    and gi.suspended_at is null;
+  if let_owner_id is null then
+    return null;
+  end if;
+
+  insert into public.github_deliveries (
+    id, installation_id, owner_id, repository_id, repository_full_name,
+    head_sha, ref, sender_github_id, sender_login, publisher_user_id,
+    status, outcome, completed_at
+  )
+  values (
+    let_delivery_id, arg_installation_id, let_owner_id, arg_repository_id,
+    arg_repository_full_name, arg_head_sha, arg_ref, arg_sender_github_id,
+    arg_sender_login, arg_publisher_user_id, 'done', 'accepted', now()
+  )
+  on conflict (id) do nothing;
+
+  return let_delivery_id;
+end;
+$$;
+
+comment on function public.record_github_scan(bigint, bigint, text, text, text, bigint, text, uuid) is
+  'Records a connect-time scan of a repository as a finished push, for a link request to point at.';
+
 -- claim_github_delivery: takes a pending delivery for one run, for
 -- arg_lease_seconds. Returns no row when it's finished, or another run holds
 -- it. Each claim counts as an attempt.

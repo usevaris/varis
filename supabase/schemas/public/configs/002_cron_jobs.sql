@@ -106,3 +106,16 @@ select cron.schedule_in_database(
   null,
   true
 );
+
+-- Deletes the staged files of dashboard skill uploads abandoned more than a
+-- day ago. Hourly, and only when there's something to delete, so an empty
+-- staging area costs a query, not a Vercel function. See
+-- app/api/jobs/prune-skill-uploads and public.stale_skill_uploads.
+select cron.schedule_in_database(
+  'prune-skill-uploads',
+  '41 * * * *',
+  'select private.call_job(''prune-skill-uploads'') where exists (select 1 from public.stale_skill_uploads(1))',
+  'postgres',
+  null,
+  true
+);
