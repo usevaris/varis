@@ -58,13 +58,10 @@ const columns: DataTableColumn<VersionDetail>[] = [
     key: "change",
     header: "Changed",
     align: "left",
-    render: (v) => (
-      <p className="text-sm text-fg/90">
-        {v.changeBasisPoints === null
-          ? ""
-          : `${Math.round(v.changeBasisPoints / 100)}%`}
-      </p>
-    ),
+    render: (v) =>
+      v.changeBasisPoints === null
+        ? null
+        : <ChangeBars basisPoints={v.changeBasisPoints} />,
   },
   {
     key: "installs",
@@ -104,5 +101,33 @@ export function SkillVersions({ versions }: { versions: VersionDetail[] }) {
       <h2 className="text-sm font-medium">Versions</h2>
       <DataTable columns={columns} rows={versions} rowKey={(v) => v.id} />
     </section>
+  );
+}
+
+/**
+ * How much a version changed, as ten bars of 10% each. A bar fills in
+ * green, its opacity the share of its 10% that changed: 6% is one bar at
+ * 60%, and 58% is five full bars and a sixth at 80%. The rest show as a
+ * faint track, so the scale reads at a glance.
+ */
+function ChangeBars({ basisPoints }: { basisPoints: number }) {
+  const percent = Math.min(Math.max(basisPoints / 100, 0), 100);
+  const label = `${Math.round(percent)}% changed`;
+  return (
+    <div className="flex gap-0.5" role="img" aria-label={label} title={label}>
+      {Array.from({ length: 10 }, (_, i) => {
+        const fill = Math.min(Math.max(percent - i * 10, 0), 10) / 10;
+        return (
+          <span key={i} className="relative h-3.5 w-1.5 bg-fg/8">
+            {fill > 0 && (
+              <span
+                className="absolute inset-0 bg-success"
+                style={{ opacity: fill }}
+              />
+            )}
+          </span>
+        );
+      })}
+    </div>
   );
 }
