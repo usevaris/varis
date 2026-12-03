@@ -9,7 +9,7 @@ import {
   StatusIndicator,
   type StatusTone,
 } from "@/app/_shared/components/status-indicator";
-import { creditsToUsdDecimal, creditToUsd } from "@/lib/money";
+import { creditToUsd } from "@/lib/money";
 import type { SkillSummary } from "@/lib/skills/dashboard/dashboard";
 
 /** Live, held for review, blocked, or deprecated, from the skill and its newest version. */
@@ -48,9 +48,8 @@ const columns: DataTableColumn<SkillSummary>[] = [
   },
   {
     key: "version",
-    header: "Version",
+    header: "Current version",
     align: "center",
-    width: "5rem",
     render: (skill) => (
       <p className="text-sm text-fg/90">
         {skill.latestVersion?.number ?? "None"}
@@ -61,12 +60,17 @@ const columns: DataTableColumn<SkillSummary>[] = [
     key: "price",
     header: "Price (USD)",
     align: "center",
-    width: "6.5rem",
     render: (skill) => (
       <p className="text-sm">
         {skill.priceCredits === 0 ? "Free" : creditToUsd(skill.priceCredits)}
       </p>
     ),
+  },
+  {
+    key: "installs",
+    header: "Installs",
+    align: "center",
+    render: (skill) => <p className="text-sm">{skill.liveInstalls}</p>,
   },
   {
     key: "source",
@@ -81,21 +85,15 @@ const columns: DataTableColumn<SkillSummary>[] = [
       </p>
     ),
   },
-  {
-    key: "installs",
-    header: "Installs",
-    align: "center",
-    width: "5rem",
-    render: (skill) => <p className="text-sm">{skill.liveInstalls}</p>,
-  },
-  {
-    key: "earned",
-    header: "Earned (USD)",
-    align: "center",
-    render: (skill) => (
-      <p className="text-sm">{creditsToUsdDecimal(skill.earnedCredits)}</p>
-    ),
-  },
+
+  // {
+  //   key: "earned",
+  //   header: "Earned (USD)",
+  //   align: "center",
+  //   render: (skill) => (
+  //     <p className="text-sm">{creditsToUsdDecimal(skill.earnedCredits)}</p>
+  //   ),
+  // },
   {
     key: "updated",
     header: "Last updated",
