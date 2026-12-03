@@ -1,52 +1,69 @@
 "use client";
 
-import { Suspense } from "react";
-import { Skeleton } from "@/app/_shared/components/skeleton";
-import { Button } from "@/app/_shared/components/button";
-import { useRouter } from "next/navigation";
+import { NoteCard } from "@/app/_shared/components/note-card";
+import { useHandle } from "@/lib/queries/handle";
+import { useSkillsOverview } from "@/lib/queries/skills";
+import { HandleSetup } from "../_components/handle-setup";
+import { LinkFailedToast } from "../_components/link-failed-toast";
+import { LinkRequests } from "./_components/link-requests";
+import { PublishFromGitHub } from "./_components/publish-from-github";
+import { SkillsListSkeleton } from "./_components/skills-list-skeleton";
+import { SkillsTable } from "./_components/skills-table";
 
-// The view reads its filters from the URL, which makes it a client hook
-// (useSearchParams) and forces the tree below it to render on the client. The
-// Suspense boundary keeps that confined to the table, so the page shell around
-// it still prerenders.
+const SKILLS_PATH = "/a/skills";
+
+// /a/skills. A workspace without a handle sees only the handle setup, since
+// every skill installs as handle/name. Then: the create action for
+// publishing from GitHub, any repository asking to take over a dashboard
+// skill, and the owner's skills. Uploading from the dashboard comes in
+// Phase 13b.
 export default function SkillsPage() {
-  const router = useRouter();
+  const handle = useHandle();
+  const overview = useSkillsOverview();
+  const needsHandle = handle.data !== undefined && handle.data.slug === null;
+
   return (
-    <Suspense fallback={<TransactionsSkeleton />}>
-      <div className="w-full h-full flex flex-col items-center gap-10 justify-center">
-        <div className="w-full max-w-sm">
-          <p className="text-center text-xl font-semibold text-fg">
-            Skills are coming soon!
-          </p>
-          <p className="text-center mt-3 text-sm text-fg/80">
-            Connect Varis to your skills repository on GitHub, every push to
-            main send updates directly to dependent agents over the air, and you
-            get paid.
-          </p>
-        </div>
-        <Button
-          variant="secondary"
-          className="px-10"
-          onClick={router.back}
-        >
-          Go back
-        </Button>
+    <div className="px-6 h-full flex flex-col gap-4 overflow-y-auto">
+      <div className="pt-3 flex items-center justify-between">
+        <h1 className="text-xl font-medium">Skills</h1>
+        {!needsHandle && overview.data && (
+          <PublishFromGitHub setup={overview.data.setup} />
+        )}
       </div>
-    </Suspense>
+
+      {handle.isError || overview.isError
+        ? <p className="text-sm text-danger">Could not load skills.</p>
+        : handle.isPending
+        ? <SkillsListSkeleton />
+        : needsHandle
+        ? <HandleSetup state={handle.data} returnPath={SKILLS_PATH} />
+        : overview.isPending
+        ? <SkillsListSkeleton />
+        : (
+          <>
+            <LinkFailedToast path={SKILLS_PATH} />
+            <LinkRequests requests={overview.data.linkRequests} />
+            {overview.data.skills.length === 0
+              ? <EmptyState />
+              : <SkillsTable skills={overview.data.skills} />}
+          </>
+        )}
+    </div>
   );
 }
 
-function TransactionsSkeleton() {
+function EmptyState() {
   return (
-    <div className="px-6 h-full flex flex-col gap-3">
-      <div className="pt-3 pb-1 sticky top-0 bg-bg flex items-center justify-between">
-        <h1 className="text-xl font-medium">Transactions</h1>
-      </div>
-      <Skeleton className="h-6 w-64" />
-      {Array.from(
-        { length: 8 },
-        (_, i) => <Skeleton key={i} className="h-10 w-full" />,
-      )}
+    <div className="flex-1 flex flex-col gap-2 justify-between">
+      <p className="text-sm text-fg/70">No skills published yet.</p>
+      <NoteCard className="max-w-md w-full mb-6 self-end">
+        <p className="text-sm font-medium">About skills</p>
+        <p className="text-xs text-fg/70">
+          A skill is a folder with a SKILL.md file that teaches an agent a task.
+          Set a price in its metadata, publish it, and agents pay once to
+          install it. Every later version reaches them as an update.
+        </p>
+      </NoteCard>
     </div>
   );
 }
