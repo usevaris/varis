@@ -5,15 +5,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const FINGERPRINT = /^var_fgpt_[0-9A-Za-z]{14}$/;
-const SKILL_ID = /^var_skll_[0-9A-Za-z]{14}$/;
-const HANDLE = /^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\/([a-z0-9]+(?:-[a-z0-9]+)*)$/;
+export const SKILL_ID = /^var_skll_[0-9A-Za-z]{14}$/;
+const HANDLE =
+  /^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\/([a-z0-9]+(?:-[a-z0-9]+)*)$/;
 
 /**
  * The skill ID for an ID or a handle: null when nothing matches, undefined
  * when the reference is neither. A fingerprint goes to
  * resolveSkillIdFromFingerprint instead.
  */
-export async function resolveSkillId(db: SupabaseClient, ref: string): Promise<string | null | undefined> {
+export async function resolveSkillId(
+  db: SupabaseClient,
+  ref: string,
+): Promise<string | null | undefined> {
   if (SKILL_ID.test(ref)) return ref;
   const handle = HANDLE.exec(ref);
   if (!handle) return undefined;
@@ -26,7 +30,8 @@ export async function resolveSkillId(db: SupabaseClient, ref: string): Promise<s
   if (!owner) return null;
 
   const { data: skill, error } = await db
-    .from("skills").select("id").eq("owner_id", owner.id).eq("name", handle[2]).maybeSingle()
+    .from("skills").select("id").eq("owner_id", owner.id).eq("name", handle[2])
+    .maybeSingle()
     .overrideTypes<{ id: string }, { merge: false }>();
   if (error) throw new Error(`skills read failed: ${error.code}`);
   return skill?.id ?? null;
@@ -56,10 +61,15 @@ export async function resolveSkillIdFromFingerprint(
     .order("delivered_at", { ascending: false })
     .limit(1)
     .overrideTypes<
-      { skill_version_id: string; skill_installs: { agent_id: string; skill_id: string } }[],
+      {
+        skill_version_id: string;
+        skill_installs: { agent_id: string; skill_id: string };
+      }[],
       { merge: false }
     >();
-  if (error) throw new Error(`skill_version_installs read failed: ${error.code}`);
+  if (error) {
+    throw new Error(`skill_version_installs read failed: ${error.code}`);
+  }
   const delivery = data?.[0];
   if (!delivery) return null;
   return {
