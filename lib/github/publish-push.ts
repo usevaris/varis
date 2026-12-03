@@ -1,3 +1,4 @@
+import { notifyPriceChanges } from "@/lib/skills/publishing/price-notices";
 import "server-only";
 import { publishSkills, type SkillStore } from "@/lib/skills/publishing/pipeline";
 import { reportEmailParagraphs, summariseReport } from "@/lib/skills/publishing/report";
@@ -37,6 +38,7 @@ export type PushResult = {
 export async function publishPush(
   push: AcceptedPush,
   store: SkillStore = supabaseSkillStore,
+  notify: typeof notifyPriceChanges = notifyPriceChanges,
 ): Promise<PushResult> {
   // Is this commit still the branch's newest? If someone has pushed since,
   // publish nothing: that later push publishes the newer content.
@@ -87,6 +89,9 @@ export async function publishPush(
     }),
     store,
   );
+
+  // A changed price reaches everyone whose agents have the skill.
+  await notify(report, push.ownerId);
 
   return { check: summariseReport(report), emailParagraphs: reportEmailParagraphs(report) };
 }

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { reportError } from "@/lib/error-reporting";
 import { adminClient } from "@/lib/supabase/admin";
 import { gitBlobSha } from "../publishing/hashes";
+import { notifyPriceChanges } from "../publishing/price-notices";
 import {
   type PipelineReport,
   publishSkills,
@@ -152,6 +153,8 @@ export async function publishUpload(
       if (!(error instanceof SkillVersionConflictError)) throw error;
       report = await publishSkills(source, supabaseSkillStore);
     }
+    // A changed price reaches everyone whose agents have the skill.
+    await notifyPriceChanges(report, actor.ownerId);
     return { ok: true, result: toUploadResult(report) };
   } finally {
     // Best effort: the creator's result matters more than the cleanup, and

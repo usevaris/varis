@@ -14,6 +14,7 @@ vi.mock("@/lib/skills/publishing/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/skills/publishing/store")>()),
   supabaseSkillStore: {},
 }));
+vi.mock("@/lib/skills/publishing/price-notices", () => ({ notifyPriceChanges: async () => {} }));
 vi.mock("./repository", () => ({
   branchHead: async () => gh.head,
   readCommitTree: async () => ({ sha: "f".repeat(40), entries: gh.entries, truncated: gh.truncated }),
