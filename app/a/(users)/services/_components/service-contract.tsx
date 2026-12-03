@@ -89,7 +89,7 @@ export function ServiceContract({ service }: { service: ServiceDetail }) {
           </div>
         )
         : (
-          <div className="h-96 border border-fg/8 bg-fg/2 p-1">
+          <div className="editor-surface h-96 border border-fg/8 p-1">
             <CodeEditor
               value={codeText}
               onChange={() => {}}
