@@ -9,14 +9,14 @@ import { LinkRequests } from "./_components/link-requests";
 import { PublishFromGitHub } from "./_components/publish-from-github";
 import { SkillsListSkeleton } from "./_components/skills-list-skeleton";
 import { SkillsTable } from "./_components/skills-table";
+import { UploadSkill } from "./_components/upload-skill";
 
 const SKILLS_PATH = "/a/skills";
 
 // /a/skills. A workspace without a handle sees only the handle setup, since
-// every skill installs as handle/name. Then: the create action for
-// publishing from GitHub, any repository asking to take over a dashboard
-// skill, and the owner's skills. Uploading from the dashboard comes in
-// Phase 13b.
+// every skill installs as handle/name. Then: the create actions, uploading
+// a folder or publishing from GitHub, neither of which needs the other; any
+// repository asking to take over a dashboard skill; and the owner's skills.
 export default function SkillsPage() {
   const handle = useHandle();
   const overview = useSkillsOverview();
@@ -27,7 +27,10 @@ export default function SkillsPage() {
       <div className="pt-3 flex items-center justify-between">
         <h1 className="text-xl font-medium">Skills</h1>
         {!needsHandle && overview.data && (
-          <PublishFromGitHub setup={overview.data.setup} />
+          <div className="flex gap-3">
+            <UploadSkill />
+            <PublishFromGitHub setup={overview.data.setup} />
+          </div>
         )}
       </div>
 

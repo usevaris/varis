@@ -14,6 +14,13 @@ import {
   disconnectSkillRepository,
 } from "@/lib/skills/source-links";
 import { resolveActor } from "@/lib/supabase/actor";
+import {
+  type PreparedUpload,
+  prepareUpload,
+  type PublishedUpload,
+  publishUpload,
+} from "@/lib/skills/upload";
+import type { UploadFileEntry } from "@/lib/skills/upload-files";
 
 // /a/skills, on the server. Each action resolves the signed-in user and their
 // owner from the session (resolveActor); nothing trusts the browser for who
@@ -88,4 +95,30 @@ export async function deprecateSkillAction(
   skillId: string,
 ): Promise<ActionResult> {
   return run((actor) => deprecateSkill(actor, skillId));
+}
+
+// UPLOADING ----------------------------------------------------------------------
+
+/**
+ * Step one of an upload: checks the folder's file list and returns a signed
+ * upload URL for each file, so the browser sends the files straight to
+ * Storage (lib/skills/upload.ts).
+ */
+export async function prepareSkillUploadAction(
+  files: UploadFileEntry[],
+): Promise<PreparedUpload> {
+  const resolved = await resolveActor();
+  if (!resolved.ok) return { ok: false, problems: [resolved.error] };
+  return prepareUpload(resolved.actor, files);
+}
+
+/** Step two: publishes the staged files through the pipeline a push runs. */
+export async function publishSkillUploadAction(
+  args: { uploadId: string; folderName: string; files: UploadFileEntry[] },
+): Promise<PublishedUpload> {
+  const resolved = await resolveActor();
+  if (!resolved.ok) return { ok: false, problems: [resolved.error] };
+  const published = await publishUpload(resolved.actor, args);
+  revalidatePath("/a/skills");
+  return published;
 }
