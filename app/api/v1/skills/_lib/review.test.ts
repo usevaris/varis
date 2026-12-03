@@ -9,6 +9,8 @@ describe("usdToMicroUsd", () => {
   });
 
   it("refuses anything but a plain decimal", () => {
-    for (const bad of ["-1", "1.0000001", "1e3", "$1", "", "1,000"]) expect(usdToMicroUsd(bad)).toBeNull();
+    for (const bad of ["-1", "1.0000001", "1e3", "$1", "", "1,000"]) {
+      expect(usdToMicroUsd(bad)).toBeNull();
+    }
   });
 });

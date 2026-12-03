@@ -11,9 +11,18 @@ import { queuePlatformAlert } from "@/lib/email/platform-alert";
 import { adminClient } from "@/lib/supabase/admin";
 import type { AgentActor } from "@/lib/supabase/gateway-actor";
 import { ALERT_FROM } from "@/app/api/jobs/reconcile-topups/_lib/alert-email";
-import { FINGERPRINT, resolveSkillId, resolveSkillIdFromFingerprint } from "./resolve";
+import {
+  FINGERPRINT,
+  resolveSkillId,
+  resolveSkillIdFromFingerprint,
+} from "./resolve";
 
-export const REPORT_REASONS = ["abuse", "security", "overreach", "other"] as const;
+export const REPORT_REASONS = [
+  "abuse",
+  "security",
+  "overreach",
+  "other",
+] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 
 export type ReportResult =
@@ -25,11 +34,15 @@ export async function reportSkill(args: {
   /** A skill ID, an owner/name handle, or a fingerprint. */
   identifier: string;
   reason: ReportReason;
-  details: string; 
+  details: string;
 }): Promise<ReportResult> {
   const subjectId = await reportSubject(args.identifier.trim());
   if (!subjectId) {
-    return { ok: false, status: 404, error: { code: "not_found", message: "No skill matches that." } };
+    return {
+      ok: false,
+      status: 404,
+      error: { code: "not_found", message: "No skill matches that." },
+    };
   }
 
   const { data, error } = await adminClient().rpc("submit_report", {
@@ -40,13 +53,20 @@ export async function reportSkill(args: {
   });
   if (error) {
     if (error.message === "subject_not_found") {
-      return { ok: false, status: 404, error: { code: "not_found", message: "No skill matches that." } };
+      return {
+        ok: false,
+        status: 404,
+        error: { code: "not_found", message: "No skill matches that." },
+      };
     }
     throw new Error(`submit_report failed: ${error.code} ${error.message}`);
   }
 
   const reportId = data as string;
-  await queuePlatformAlert((to) => reportAlertEmail({ reportId, subjectId, ...args }, to), "skill_report");
+  await queuePlatformAlert(
+    (to) => reportAlertEmail({ reportId, subjectId, ...args }, to),
+    "skill_report",
+  );
   return { ok: true, reportId };
 }
 
@@ -54,13 +74,20 @@ export async function reportSkill(args: {
 async function reportSubject(ref: string): Promise<string | null> {
   const db = adminClient();
   if (FINGERPRINT.test(ref)) {
-    return (await resolveSkillIdFromFingerprint(db, ref))?.skillVersionId ?? null;
+    return (await resolveSkillIdFromFingerprint(db, ref))?.skillVersionId ??
+      null;
   }
   return (await resolveSkillId(db, ref)) ?? null;
 }
 
 function reportAlertEmail(
-  report: { reportId: string; subjectId: string; reason: ReportReason; details: string; actor: AgentActor },
+  report: {
+    reportId: string;
+    subjectId: string;
+    reason: ReportReason;
+    details: string;
+    actor: AgentActor;
+  },
   to: string,
 ): Email {
   const lines = [
@@ -69,13 +96,16 @@ function reportAlertEmail(
     "",
     report.details,
   ];
-  const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const escape = (s: string) =>
+    s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   return {
     from: ALERT_FROM,
     to,
     subject: `Skill reported for ${report.reason}: ${report.subjectId}`,
     text: lines.join("\n"),
-    html: lines.filter((l) => l !== "").map((l) => `<p>${escape(l)}</p>`).join("\n"),
+    html: lines.filter((l) => l !== "").map((l) => `<p>${escape(l)}</p>`).join(
+      "\n",
+    ),
     idempotencyKey: `skill-report-${report.reportId}`,
   };
 }

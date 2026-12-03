@@ -34,7 +34,9 @@ export type FoundSkill = {
   categories: string[];
 };
 
-export async function findSkills(args: { actor: AgentActor; query: string | null; limit: number }): Promise<FoundSkill[]> {
+export async function findSkills(
+  args: { actor: AgentActor; query: string | null; limit: number },
+): Promise<FoundSkill[]> {
   const { data, error } = await adminClient().rpc("search_skills", {
     arg_query: args.query,
     arg_agent_id: args.actor.agentId,
@@ -49,8 +51,12 @@ export async function findSkills(args: { actor: AgentActor; query: string | null
  * listed: deprecated, with no approved version, or from an owner with no
  * handle.
  */
-export async function findSkillById(skillId: string): Promise<FoundSkill | null> {
-  const { data, error } = await adminClient().rpc("search_skills", { arg_skill_id: skillId });
+export async function findSkillById(
+  skillId: string,
+): Promise<FoundSkill | null> {
+  const { data, error } = await adminClient().rpc("search_skills", {
+    arg_skill_id: skillId,
+  });
   if (error) throw new Error(`search_skills failed: ${error.code}`);
   const row = (data as SkillRow[])[0];
   return row ? toFoundSkill(row) : null;

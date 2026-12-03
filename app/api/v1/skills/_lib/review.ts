@@ -34,17 +34,46 @@ export function usdToMicroUsd(usd: string): number | null {
   return Number(whole) * 1_000_000 + Number(fraction.padEnd(6, "0"));
 }
 
-const REFUSALS: Record<string, { status: number; code: ErrorCode; message: string }> = {
-  install_not_found: { status: 404, code: "not_found", message: "No skill install has that fingerprint." },
-  fingerprint_mismatch: { status: 403, code: "forbidden", message: "That install belongs to another agent." },
-  own_skill: { status: 403, code: "forbidden", message: "An agent can't review its own owner's skill." },
-  already_reviewed: { status: 409, code: "conflict", message: "This agent has already reviewed this version of the skill." },
+const REFUSALS: Record<
+  string,
+  { status: number; code: ErrorCode; message: string }
+> = {
+  install_not_found: {
+    status: 404,
+    code: "not_found",
+    message: "No skill install has that fingerprint.",
+  },
+  fingerprint_mismatch: {
+    status: 403,
+    code: "forbidden",
+    message: "That install belongs to another agent.",
+  },
+  own_skill: {
+    status: 403,
+    code: "forbidden",
+    message: "An agent can't review its own owner's skill.",
+  },
+  already_reviewed: {
+    status: 409,
+    code: "conflict",
+    message: "This agent has already reviewed this version of the skill.",
+  },
 };
 
 export async function reviewSkill(input: ReviewInput): Promise<ReviewResult> {
-  const usageMicroUsd = input.usageUsd === null ? null : usdToMicroUsd(input.usageUsd);
+  const usageMicroUsd = input.usageUsd === null
+    ? null
+    : usdToMicroUsd(input.usageUsd);
   if (input.usageUsd !== null && usageMicroUsd === null) {
-    return { ok: false, status: 400, error: { code: "invalid_request", message: "`usage_usd` must be a decimal number of US dollars, such as \"0.42\"." } };
+    return {
+      ok: false,
+      status: 400,
+      error: {
+        code: "invalid_request",
+        message:
+          '`usage_usd` must be a decimal number of US dollars, such as "0.42".',
+      },
+    };
   }
 
   const { data, error } = await adminClient().rpc("review_skill", {
@@ -61,9 +90,19 @@ export async function reviewSkill(input: ReviewInput): Promise<ReviewResult> {
   });
   if (error) {
     const refusal = REFUSALS[error.message];
-    if (refusal) return { ok: false, status: refusal.status, error: { code: refusal.code, message: refusal.message } };
+    if (refusal) {
+      return {
+        ok: false,
+        status: refusal.status,
+        error: { code: refusal.code, message: refusal.message },
+      };
+    }
     throw new Error(`review_skill failed: ${error.code} ${error.message}`);
   }
   const row = (data as { review_id: string; skill_version_id: string }[])[0];
-  return { ok: true, reviewId: row.review_id, skillVersionId: row.skill_version_id };
+  return {
+    ok: true,
+    reviewId: row.review_id,
+    skillVersionId: row.skill_version_id,
+  };
 }
