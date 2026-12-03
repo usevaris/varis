@@ -28,6 +28,7 @@ import { usePathname } from "next/navigation";
 import { formatFullName } from "@/lib/format";
 import { COMMUNITY_URL, DOCS_PATH, FEEDBACK_URL, X_URL } from "@/lib/constants";
 import { Tooltip } from "@/app/_shared/components/tooltip";
+import { FrameTicks } from "@/app/_shared/components/frame-ticks";
 
 const RENAME_DEBOUNCE_MS = 500;
 
@@ -37,8 +38,11 @@ export function Sidebar() {
   const [profileOpen, setProfileOpen] = useState(false);
 
   return (
-    <div className="h-full p-1">
-      <aside className="sticky top-0 flex h-full w-60 shrink-0 p-0.5 border border-fg/8 flex-col gap-3">
+    // The website's frame: a margin, then the sidebar between two lines that
+    // run the full height, each with a tick at its top and bottom.
+    <div className="h-full shrink-0 pl-4">
+      <aside className="sticky top-0 flex h-full w-60 py-1.5 p-0.5 border-x border-line flex-col gap-3">
+        <FrameTicks />
         <WorkspaceHeader workspace={workspace} />
         <SidebarItems />
         <SidebarFooter

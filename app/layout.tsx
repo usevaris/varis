@@ -36,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geologica.variable} ${jetBrainsMono.variable} h-full antialiased`}
     >
-      <body className="h-screen flex flex-col">
+      <body className="min-h-screen flex flex-col">
         {children}
         <Toaster />
         <Analytics />

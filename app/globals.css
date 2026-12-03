@@ -10,6 +10,8 @@
      --muted        color-text-muted
      --line         color-border
      --line-strong  color-border-strong, for inputs
+     --tick         the short marks at the ends of a frame line, two steps
+                    stronger than --line, as on the website
      --accent       color-brand     kept for the website's one use
 
    One loud colour: orange fills the primary button and marks the active
@@ -47,6 +49,7 @@
   --muted: var(--graphite-500);
   --line: var(--graphite-100);
   --line-strong: var(--graphite-200);
+  --tick: var(--graphite-300);
   --brand: var(--orange-500);
   --brand-hover: var(--orange-600);
   --on-brand: var(--graphite-900);
@@ -70,6 +73,7 @@
     --muted: var(--graphite-300);
     --line: var(--graphite-700);
     --line-strong: var(--graphite-600);
+    --tick: var(--graphite-500);
     --brand-hover: var(--orange-400);
     --link: var(--orange-400);
     --focus: var(--orange-400);
@@ -89,6 +93,7 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
+  --color-tick: var(--tick);
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
   --color-on-brand: var(--on-brand);
