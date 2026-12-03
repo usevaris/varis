@@ -32,9 +32,19 @@ import { createFundingLink } from "@/lib/payments/funding-link";
 import { adminClient } from "@/lib/supabase/admin";
 import type { AgentActor } from "@/lib/supabase/gateway-actor";
 import { createBundleLink } from "@/lib/skills/delivery/bundle-link";
-import { skillsFolderFor, unpackCommand } from "@/lib/skills/delivery/client-folders";
-import { deliveredArchive, deliveredBundle } from "@/lib/skills/delivery/deliver";
-import { FINGERPRINT, resolveSkillId, resolveSkillIdFromFingerprint } from "./resolve";
+import {
+  skillsFolderFor,
+  unpackCommand,
+} from "@/lib/skills/delivery/client-folders";
+import {
+  deliveredArchive,
+  deliveredBundle,
+} from "@/lib/skills/delivery/deliver";
+import {
+  FINGERPRINT,
+  resolveSkillId,
+  resolveSkillIdFromFingerprint,
+} from "./resolve";
 
 export type SkillDelivery = "link" | "inline";
 
@@ -110,8 +120,12 @@ export async function getSkill(input: GetSkillInput): Promise<GetSkillResult> {
   if (FINGERPRINT.test(ref)) {
     await recordCheckIn(db, actor, ref);
     const install = await resolveSkillIdFromFingerprint(db, ref);
-    if (!install) return notFound("No skill installation has that fingerprint.");
-    if (install.agentId !== actor.agentId) return notLicensed(db, install.skillId);
+    if (!install) {
+      return notFound("No skill installation has that fingerprint.");
+    }
+    if (install.agentId !== actor.agentId) {
+      return notLicensed(db, install.skillId);
+    }
     return update(db, input, ref);
   }
 
@@ -183,7 +197,12 @@ async function install(
   skillId: string,
 ): Promise<GetSkillResult> {
   const { actor } = input;
-  const call = { ownerId: actor.ownerId, skillId, agentIds: [actor.agentId], userId: null };
+  const call = {
+    ownerId: actor.ownerId,
+    skillId,
+    agentIds: [actor.agentId],
+    userId: null,
+  };
   let attempt = await callInstall(db, call);
 
   // A first paid action the balance can't cover earns the first-action
@@ -221,7 +240,12 @@ export type InstallAttempt = { rows: InstallRow[] } | {
  */
 export async function callInstall(
   db: SupabaseClient,
-  args: { ownerId: string; skillId: string; agentIds: string[]; userId: string | null },
+  args: {
+    ownerId: string;
+    skillId: string;
+    agentIds: string[];
+    userId: string | null;
+  },
 ): Promise<InstallAttempt> {
   const { data, error } = await db.rpc("install_skill", {
     arg_owner_id: args.ownerId,
@@ -363,6 +387,12 @@ export type DeliveryOutcome = {
   /** True when the agent moved to a new version and needs its files. */
   sendBundle: boolean;
   fundingUrl?: string;
+  /**
+   * True when a paid update was declined only for want of the asker's
+   * consent (the owner's setting is Agent decides), so asking again with
+   * accept_qualifying_update would take it.
+   */
+  awaitingAcceptance?: boolean;
 };
 
 /**
@@ -445,6 +475,9 @@ export async function deliverSkillUpdate(
     notices,
     sendBundle: row.status === "updated",
     fundingUrl,
+    ...(row.status === "declined" && row.problem === "needs_acceptance"
+      ? { awaitingAcceptance: true }
+      : {}),
   };
 }
 

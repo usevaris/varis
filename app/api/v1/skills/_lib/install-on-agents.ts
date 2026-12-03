@@ -24,7 +24,12 @@
 // The owner and the member come from the credential, never the body.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { apiAuthError, apiError, apiSuccess, newRequestId } from "@/lib/api/response";
+import {
+  apiAuthError,
+  apiError,
+  apiSuccess,
+  newRequestId,
+} from "@/lib/api/response";
 import { reportError } from "@/lib/error-reporting";
 import { creditsToUsdDecimal } from "@/lib/money";
 import { createFundingLink } from "@/lib/payments/funding-link";
@@ -37,8 +42,8 @@ import {
 } from "@/lib/supabase/gateway-actor";
 import {
   callInstall,
-  type DeliveryOutcome,
   deliverSkillUpdate,
+  type DeliveryOutcome,
   describeVersion,
   failure,
   type GetSkillFailure,
@@ -65,35 +70,56 @@ export type AgentInstallResult = {
   charged_usd: string;
   notices: string[];
   funding_url?: string;
+  /** A paid update waits for accept_qualifying_update: the CLI asks. */
+  awaiting_acceptance?: true;
   bundle: LinkBundle;
 };
 
 export async function POST(request: Request, context: SkillHandleParams) {
   const requestId = newRequestId();
 
-  const auth = await requireDeveloperWithMembership(request.headers, [PERMISSIONS.skillsInstall]);
+  const auth = await requireDeveloperWithMembership(request.headers, [
+    PERMISSIONS.skillsInstall,
+  ]);
   if (!auth.ok) return apiAuthError(auth, requestId);
 
   const body = await readBody(request);
-  if (typeof body === "string") return apiError(400, "invalid_request", body, requestId);
+  if (typeof body === "string") {
+    return apiError(400, "invalid_request", body, requestId);
+  }
 
   const { owner, name } = await context.params;
   try {
-    const result = await installOnAgents(adminClient(), auth.actor, `${owner}/${name}`, body);
-    return result.ok
-      ? apiSuccess(result.body, requestId)
-      : Response.json(
-        { error: result.error, request_id: requestId },
-        { status: result.status, headers: { "X-Varis-Request-Id": requestId } },
-      );
+    const result = await installOnAgents(
+      adminClient(),
+      auth.actor,
+      `${owner}/${name}`,
+      body,
+    );
+    return result.ok ? apiSuccess(result.body, requestId) : Response.json(
+      { error: result.error, request_id: requestId },
+      { status: result.status, headers: { "X-Varis-Request-Id": requestId } },
+    );
   } catch (error) {
     console.error("[api] skill install failed", { requestId, error });
-    reportError(error, { where: "api.skill_install", requestId, ownerId: auth.actor.ownerId });
-    return apiError(500, "internal_error", "Could not install the skill.", requestId);
+    reportError(error, {
+      where: "api.skill_install",
+      requestId,
+      ownerId: auth.actor.ownerId,
+    });
+    return apiError(
+      500,
+      "internal_error",
+      "Could not install the skill.",
+      requestId,
+    );
   }
 }
 
-type InstallBody = { agentIds: string[]; acceptQualifyingUpdate: boolean | null };
+type InstallBody = {
+  agentIds: string[];
+  acceptQualifyingUpdate: boolean | null;
+};
 
 /** The body, or what's wrong with it. */
 async function readBody(request: Request): Promise<InstallBody | string> {
@@ -103,7 +129,8 @@ async function readBody(request: Request): Promise<InstallBody | string> {
   } catch {
     return "The body is not valid JSON.";
   }
-  const { agent_ids: agentIds, accept_qualifying_update: accept } = (raw ?? {}) as Record<string, unknown>;
+  const { agent_ids: agentIds, accept_qualifying_update: accept } =
+    (raw ?? {}) as Record<string, unknown>;
   if (
     !Array.isArray(agentIds) || agentIds.length === 0 ||
     agentIds.length > MAX_AGENTS_PER_INSTALL ||
@@ -114,7 +141,10 @@ async function readBody(request: Request): Promise<InstallBody | string> {
   if (accept !== undefined && accept !== null && typeof accept !== "boolean") {
     return "accept_qualifying_update must be true or false.";
   }
-  return { agentIds: [...new Set(agentIds as string[])].sort(), acceptQualifyingUpdate: accept ?? null };
+  return {
+    agentIds: [...new Set(agentIds as string[])].sort(),
+    acceptQualifyingUpdate: accept ?? null,
+  };
 }
 
 export async function installOnAgents(
@@ -123,7 +153,14 @@ export async function installOnAgents(
   handle: string,
   body: InstallBody,
 ): Promise<
-  | { ok: true; body: { skill: { id: string; handle: string; name: string }; charged_usd: string; agents: AgentInstallResult[] } }
+  | {
+    ok: true;
+    body: {
+      skill: { id: string; handle: string; name: string };
+      charged_usd: string;
+      agents: AgentInstallResult[];
+    };
+  }
   | GetSkillFailure
 > {
   const skillId = await resolveSkillId(db, handle);
@@ -133,7 +170,11 @@ export async function installOnAgents(
   const agents = await membersAgents(db, actor, body.agentIds);
   const stranger = body.agentIds.find((id) => !agents.has(id));
   if (stranger) {
-    return failure(403, "forbidden", `${stranger} isn't one of your live agents in this workspace.`);
+    return failure(
+      403,
+      "forbidden",
+      `${stranger} isn't one of your live agents in this workspace.`,
+    );
   }
 
   // Which agents already have the skill, or a skill it replaced.
@@ -147,7 +188,12 @@ export async function installOnAgents(
   const outcomes = new Map<string, DeliveryOutcome>();
   const newAgents = body.agentIds.filter((id) => !existing.has(id));
   if (newAgents.length > 0) {
-    const attempt = await callInstall(db, { ownerId: actor.ownerId, skillId, agentIds: newAgents, userId: actor.userId });
+    const attempt = await callInstall(db, {
+      ownerId: actor.ownerId,
+      skillId,
+      agentIds: newAgents,
+      userId: actor.userId,
+    });
     if ("problem" in attempt) return installRefusal(attempt, actor.ownerId);
     for (const row of attempt.rows) {
       outcomes.set(row.agent_id, {
@@ -195,13 +241,20 @@ export async function installOnAgents(
       charged_usd: creditsToUsdDecimal(outcome.chargedCredits),
       notices: outcome.notices,
       ...(outcome.fundingUrl ? { funding_url: outcome.fundingUrl } : {}),
+      ...(outcome.awaitingAcceptance
+        ? { awaiting_acceptance: true as const }
+        : {}),
       bundle,
     });
   }
 
   return {
     ok: true,
-    body: { skill: skill!, charged_usd: creditsToUsdDecimal(chargedCredits), agents: results },
+    body: {
+      skill: skill!,
+      charged_usd: creditsToUsdDecimal(chargedCredits),
+      agents: results,
+    },
   };
 }
 
@@ -244,13 +297,29 @@ function installRefusal(
       );
     }
     case "per_call_limit_exceeded":
-      return failure(403, "forbidden", "This install costs more than an agent's per-call spend limit allows.");
+      return failure(
+        403,
+        "forbidden",
+        "This install costs more than an agent's per-call spend limit allows.",
+      );
     case "daily_limit_exceeded":
-      return failure(403, "forbidden", "An agent has reached its daily spend limit.");
+      return failure(
+        403,
+        "forbidden",
+        "An agent has reached its daily spend limit.",
+      );
     case "agent_not_eligible":
-      return failure(403, "forbidden", `${attempt.detail} isn't one of your live agents in this workspace.`);
+      return failure(
+        403,
+        "forbidden",
+        `${attempt.detail} isn't one of your live agents in this workspace.`,
+      );
     case "not_a_member":
-      return failure(403, "forbidden", "You aren't a member of this workspace.");
+      return failure(
+        403,
+        "forbidden",
+        "You aren't a member of this workspace.",
+      );
     case "skill_deprecated":
       return notFound(
         attempt.detail
