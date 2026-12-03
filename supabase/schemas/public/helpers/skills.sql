@@ -541,6 +541,49 @@ $$;
 comment on function public.disconnect_skill_repository(text, uuid) is
   'Hands a repository-published skill back to the dashboard.';
 
+-- deprecate_skill: the owner retires a skill from /a/skills. Agents that
+-- have it keep the version they have; nobody new can install it, and it
+-- leaves search.
+--
+-- Dashboard skills only. A repository skill is retired by deleting its
+-- folder and pushing (deprecate_missing_skills): the repository is its one
+-- source, and a push still holding the folder would publish it again.
+-- Raises not_a_member and skill_linked_to_repository; returns false when no
+-- live skill has that ID.
+create or replace function public.deprecate_skill(
+  arg_skill_id text,
+  arg_user_id uuid
+)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  let_skill public.skills;
+begin
+  select * into let_skill from public.skills as s where s.id = arg_skill_id;
+  if not found then
+    return false;
+  end if;
+  if not public.is_member(let_skill.owner_id, arg_user_id) then
+    raise exception 'not_a_member' using errcode = '42501';
+  end if;
+  if let_skill.github_repository_id is not null then
+    raise exception 'skill_linked_to_repository' using errcode = '55000';
+  end if;
+
+  update public.skills
+  set deprecated_at = now(), updated_at = now()
+  where id = arg_skill_id and deprecated_at is null;
+  return found;
+end;
+$$;
+
+comment on function public.deprecate_skill(text, uuid) is
+  'Retires a dashboard-published skill: existing installs keep it, new ones can''t start.';
+
 -- skill_versions_guard_update: versions are immutable. Only status moves,
 -- for the validation stage.
 create or replace function private.skill_versions_guard_update()

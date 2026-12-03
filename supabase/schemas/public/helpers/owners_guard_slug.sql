@@ -15,10 +15,10 @@
 -- skills existed has no slug yet, and picks one when it first publishes a
 -- skill.
 --
--- "Published" means a service that left draft: published now, or published
--- and later disabled. published_at can't say it, because publish_service
--- stamps it on drafts too. Phase 6 of the skills sprint adds published
--- skills to this check, once the skills table exists.
+-- "Published" means a service that left draft (published now, or published
+-- and later disabled; published_at can't say it, because publish_service
+-- stamps it on drafts too), or any skill: a skill row exists only once it
+-- published, and stays when deprecated, since installs still name it.
 --
 -- Security definer so it can read the platform admin list in private, which
 -- members can't. It reads only rows about the owner being updated, and the
@@ -43,11 +43,14 @@ begin
             detail = format('%s is reserved by Varis.', new.slug);
   end if;
 
-  if old.slug is not null and exists (
-    select 1
-    from public.services as s
-    where s.owner_id = new.id
-      and s.status <> 'draft'
+  if old.slug is not null and (
+    exists (
+      select 1
+      from public.services as s
+      where s.owner_id = new.id
+        and s.status <> 'draft'
+    )
+    or exists (select 1 from public.skills as k where k.owner_id = new.id)
   ) then
     raise exception 'owner_slug_locked'
       using errcode = '23514',

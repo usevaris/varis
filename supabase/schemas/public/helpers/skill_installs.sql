@@ -664,3 +664,38 @@ begin
   order by e.skill_id, e.number, e.event_day, e.self_initiated;
 end;
 $$;
+
+
+-- skill_version_usage: how often each of a skill's versions was checked for
+-- an update, summed over every copy's deliveries on it
+-- (skill_version_installs.usage_count), for the owner's members on
+-- /a/skills. Versions never checked are left out. Raises not_a_member.
+create or replace function public.skill_version_usage(
+  arg_skill_id text,
+  arg_user_id uuid
+)
+returns table (
+  skill_version_id text,
+  usage_count bigint
+)
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  let_owner_id text;
+begin
+  select s.owner_id into let_owner_id from public.skills as s where s.id = arg_skill_id;
+  if let_owner_id is null or not public.is_member(let_owner_id, arg_user_id) then
+    raise exception 'not_a_member' using errcode = '42501';
+  end if;
+
+  return query
+  select svi.skill_version_id, sum(svi.usage_count)::bigint
+  from public.skill_version_installs as svi
+  join public.skill_versions as v on v.id = svi.skill_version_id
+  where v.skill_id = arg_skill_id and svi.usage_count > 0
+  group by svi.skill_version_id;
+end;
+$$;

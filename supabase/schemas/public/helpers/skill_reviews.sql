@@ -72,3 +72,54 @@ begin
   return query select let_review_id, let_delivery.skill_version_id;
 end;
 $$;
+
+
+-- skill_reviews_for_creator: the reviews of a skill, for its owner's
+-- members on /a/skills. Every field the agent reported, the subjective ones
+-- included, since they're written for the creator; never which agent or
+-- owner wrote them. Newest first. Raises not_a_member.
+create or replace function public.skill_reviews_for_creator(
+  arg_skill_id text,
+  arg_user_id uuid
+)
+returns table (
+  review_id text,
+  skill_version_id text,
+  version_number integer,
+  created_at timestamptz,
+  failures integer,
+  workarounds_applied integer,
+  user_exchanges integer,
+  usage_tokens bigint,
+  usage_micro_usd bigint,
+  what_works text,
+  needs_improvement text,
+  not_used text
+)
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  let_owner_id text;
+begin
+  select s.owner_id into let_owner_id from public.skills as s where s.id = arg_skill_id;
+  if let_owner_id is null or not public.is_member(let_owner_id, arg_user_id) then
+    raise exception 'not_a_member' using errcode = '42501';
+  end if;
+
+  return query
+  select r.id, v.id, v.number, r.created_at, r.failures, r.workarounds_applied,
+    r.user_exchanges, r.usage_tokens, r.usage_micro_usd, r.what_works,
+    r.needs_improvement, r.not_used
+  from public.skill_reviews as r
+  join public.skill_version_installs as svi on svi.id = r.skill_version_install_id
+  join public.skill_versions as v on v.id = svi.skill_version_id
+  where v.skill_id = arg_skill_id
+  order by r.created_at desc, r.id;
+end;
+$$;
+
+comment on function public.skill_reviews_for_creator(text, uuid) is
+  'A skill''s reviews for its owner''s members, without the reviewing agent.';

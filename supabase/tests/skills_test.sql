@@ -9,7 +9,7 @@ begin;
 
 -- Recount when you add or remove a test:
 --   grep -cE '^select (has_|col_|is\(|isnt\(|ok\(|matches\(|throws_ok\(|lives_ok\(|results_eq\()' skills_test.sql
-select plan(64);
+select plan(69);
 
 -- Fixtures ------------------------------------------------------------------
 
@@ -598,6 +598,49 @@ select throws_ok(
 select ok(
   (select deprecated_at is null from public.skills where id = (select value from t_ids where key = 'successor')),
   'the failed claim left the other owner''s skill alone'
+);
+
+-- Retiring a skill, and the slug lock ---------------------------------------------------
+
+-- changelog-writer is live on the dashboard here. Linked to a repository,
+-- it's retired by deleting its folder instead.
+update public.skills set github_repository_id = 7001
+where id = (select value from t_ids where key = 'successor');
+
+select throws_ok(
+  $$select public.deprecate_skill((select value from t_ids where key = 'successor'),
+      'c0000000-0000-0000-0000-000000000001')$$,
+  '55000', 'skill_linked_to_repository',
+  'a repository skill can''t be retired from the dashboard'
+);
+
+select public.disconnect_skill_repository((select value from t_ids where key = 'successor'),
+  'c0000000-0000-0000-0000-000000000001');
+
+select throws_ok(
+  $$select public.deprecate_skill((select value from t_ids where key = 'successor'),
+      'c0000000-0000-0000-0000-000000000002')$$,
+  '42501', 'not_a_member',
+  'only a member retires a skill'
+);
+
+select is(
+  public.deprecate_skill((select value from t_ids where key = 'successor'),
+    'c0000000-0000-0000-0000-000000000001'),
+  true,
+  'a member retires a dashboard skill'
+);
+
+select ok(
+  (select deprecated_at is not null from public.skills where id = (select value from t_ids where key = 'successor')),
+  'the retired skill is deprecated'
+);
+
+select throws_ok(
+  $$update public.owners set slug = 'ada-renamed'
+    where id = (select owner_id from t_owner where user_id = 'c0000000-0000-0000-0000-000000000001')$$,
+  '23514', 'owner_slug_locked',
+  'an owner''s slug locks once it has a skill, deprecated or not'
 );
 
 -- Who reads what -------------------------------------------------------------------------

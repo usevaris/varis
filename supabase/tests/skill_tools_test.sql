@@ -8,7 +8,7 @@ begin;
 
 -- Recount when you add or remove a test:
 --   grep -cE '^select (has_|col_|is\(|isnt\(|ok\(|matches\(|throws_ok\(|lives_ok\(|results_eq\()' skill_tools_test.sql
-select plan(19);
+select plan(21);
 
 -- Fixtures ------------------------------------------------------------------
 
@@ -173,6 +173,19 @@ select throws_ok(
   'review figures can''t be negative'
 );
 
+select results_eq(
+  $$select version_number, failures, what_works
+    from public.skill_reviews_for_creator('var_skll_notessecond001', 'e0000000-0000-0000-0000-000000000001')$$,
+  $$values (2, 0, null::text), (1, 1, 'Clear summaries.')$$,
+  'the creator reads every review of the skill, newest first'
+);
+
+select throws_ok(
+  $$select * from public.skill_reviews_for_creator('var_skll_notessecond001', 'e0000000-0000-0000-0000-000000000002')$$,
+  '42501', 'not_a_member',
+  'only the creator''s members read its reviews'
+);
+
 -- Reporting -----------------------------------------------------------------------
 
 select ok(
@@ -204,7 +217,8 @@ select throws_ok(
 select ok(
   not has_function_privilege('authenticated', 'public.search_skills(text, text, integer, text)', 'execute')
   and not has_function_privilege('authenticated', 'public.review_skill(text, text, integer, integer, integer, bigint, bigint, text, text, text)', 'execute')
-  and not has_function_privilege('authenticated', 'public.submit_report(text, text, text, text)', 'execute'),
+  and not has_function_privilege('authenticated', 'public.submit_report(text, text, text, text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.skill_reviews_for_creator(text, uuid)', 'execute'),
   'the agent tool functions are service_role only'
 );
 

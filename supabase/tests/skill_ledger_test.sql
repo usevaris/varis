@@ -10,7 +10,7 @@ begin;
 
 -- Recount when you add or remove a test:
 --   grep -cE '^select (has_|col_|is\(|isnt\(|ok\(|matches\(|throws_ok\(|lives_ok\(|results_eq\()' skill_ledger_test.sql
-select plan(55);
+select plan(57);
 
 -- Fixtures ------------------------------------------------------------------
 
@@ -555,6 +555,22 @@ select is(
   'earlier versions and unknown fingerprints count nothing'
 );
 
+select results_eq(
+  $$select v.number, u.usage_count
+    from public.skill_version_usage('var_skll_notes000000001', 'd0000000-0000-0000-0000-000000000001') as u
+    join public.skill_versions as v on v.id = u.skill_version_id$$,
+  $$values ((select number from public.skill_versions as v
+             join public.skill_version_installs as svi on svi.skill_version_id = v.id
+             where svi.fingerprint = pg_temp.ada_notes() order by svi.delivered_at desc limit 1), 3::bigint)$$,
+  'the seller sees how often each version was checked'
+);
+
+select throws_ok(
+  $$select * from public.skill_version_usage('var_skll_notes000000001', 'd0000000-0000-0000-0000-000000000002')$$,
+  '42501', 'not_a_member',
+  'only the seller''s members see its usage'
+);
+
 -- Who can call and read -------------------------------------------------------------
 
 select ok(
@@ -562,7 +578,9 @@ select ok(
   and not has_function_privilege('authenticated', 'public.skill_install_stats(text, uuid, text)', 'execute')
   and not has_function_privilege('authenticated', 'public.deliver_skill_update(text, text, boolean)', 'execute')
   and not has_function_privilege('authenticated', 'public.reverse_charge(text, text, text)', 'execute')
-  and not has_function_privilege('authenticated', 'public.record_skill_check_in(text)', 'execute'),
+  and not has_function_privilege('authenticated', 'public.record_skill_check_in(text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.skill_version_usage(text, uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'public.deprecate_skill(text, uuid)', 'execute'),
   'the install and charge functions are service_role only'
 );
 

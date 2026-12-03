@@ -174,6 +174,12 @@ revoke execute on function public.skill_install_stats(text, uuid, text) from ano
 grant execute on function public.skill_install_stats(text, uuid, text) to service_role;
 revoke execute on function public.record_skill_check_in(text) from anon, authenticated;
 grant execute on function public.record_skill_check_in(text) to service_role;
+revoke execute on function public.skill_version_usage(text, uuid) from anon, authenticated;
+grant execute on function public.skill_version_usage(text, uuid) to service_role;
+revoke execute on function public.skill_reviews_for_creator(text, uuid) from anon, authenticated;
+grant execute on function public.skill_reviews_for_creator(text, uuid) to service_role;
+revoke execute on function public.deprecate_skill(text, uuid) from anon, authenticated;
+grant execute on function public.deprecate_skill(text, uuid) to service_role;
 revoke execute on function public.search_skills(text, text, integer, text) from anon, authenticated;
 grant execute on function public.search_skills(text, text, integer, text) to service_role;
 revoke execute on function public.review_skill(text, text, integer, integer, integer, bigint, bigint, text, text, text) from anon, authenticated;
