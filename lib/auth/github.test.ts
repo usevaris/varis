@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { githubCallbackUrl } from "@/lib/auth/github";
+import { githubCallbackUrl, githubLinkCallbackUrl } from "@/lib/auth/github";
 
 describe("githubCallbackUrl", () => {
   it("points at the callback on the current origin", () => {
@@ -22,6 +22,14 @@ describe("githubCallbackUrl", () => {
   it("drops a next that could leave the site", () => {
     expect(githubCallbackUrl("https://usevaris.com", "//evil.example")).toBe(
       "https://usevaris.com/auth/callback",
+    );
+  });
+});
+
+describe("githubLinkCallbackUrl", () => {
+  it("marks the callback as a link, so a failure returns to the page", () => {
+    expect(githubLinkCallbackUrl("http://localhost:3000", "/a/skills")).toBe(
+      "http://localhost:3000/auth/callback?next=%2Fa%2Fskills&link=github",
     );
   });
 });

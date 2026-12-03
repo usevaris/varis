@@ -16,15 +16,22 @@ export async function GET(request: NextRequest) {
   const next = safeNextPath(searchParams.get("next"));
   const code = searchParams.get("code");
 
+  // Linking GitHub to a signed-in account (githubLinkCallbackUrl) fails back
+  // to the page that started it, such as when the GitHub account already
+  // belongs to another Varis user.
+  const fail = searchParams.get("link") === "github" && next
+    ? () => linkFailed(request, next)
+    : () => signInFailed(request, next);
+
   // GitHub denied, Supabase refused, or the code is missing or spent.
   // Supabase reports the first two as ?error= with no code.
-  if (!code) return signInFailed(request, next);
+  if (!code) return fail();
 
   const supabase = await serverClient();
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) {
     console.error("[auth] code exchange failed", { error });
-    return signInFailed(request, next);
+    return fail();
   }
 
   // signInWithOAuth takes no user metadata, so a GitHub signup gets its
@@ -56,6 +63,12 @@ export async function GET(request: NextRequest) {
 }
 
 /** Back to sign-in with the GitHub error shown, keeping where they were going. */
+function linkFailed(request: NextRequest, next: string) {
+  const page = new URL(next, request.url);
+  page.searchParams.set("github_link", "failed");
+  return NextResponse.redirect(page);
+}
+
 function signInFailed(request: NextRequest, next: string | null) {
   const signIn = new URL("/sign-in", request.url);
   signIn.searchParams.set("error", "github");

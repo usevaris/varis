@@ -6,6 +6,7 @@ import { VARIS_APP_URL } from "@/lib/constants";
 import { adminClient } from "@/lib/supabase/admin";
 import { githubRequest } from "./api";
 import { githubAppSetting } from "./config";
+import { GITHUB_APP_CALLBACK_PATH } from "./connect-paths";
 
 // Connecting a GitHub account to an owner: from a Connect GitHub button on
 // the dashboard to a row in github_installations.
@@ -31,14 +32,12 @@ import { githubAppSetting } from "./config";
 // https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/about-the-setup-url
 // https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app
 
-/** Where every Connect GitHub button links. */
-export const GITHUB_CONNECT_START_PATH = "/a/github/connect";
-
-/** Where GitHub sends the user after an install: the app's setup URL. */
-export const GITHUB_APP_SETUP_PATH = "/a/github/setup";
-
-/** Where GitHub's OAuth page sends the user: the app's callback URL. */
-export const GITHUB_APP_CALLBACK_PATH = "/a/github/callback";
+export {
+  GITHUB_APP_CALLBACK_PATH,
+  GITHUB_APP_SETUP_PATH,
+  GITHUB_CONNECT_START_PATH,
+  githubConnectHref,
+} from "./connect-paths";
 
 /** Where /a/github/connect sends a creator to install the app. */
 export function githubAppInstallUrl(): string {
@@ -77,11 +76,6 @@ const GITHUB_RETURN_COOKIE_PATH = "/a/github";
 
 /** Where a creator lands when the page they started from is unknown. */
 export const DEFAULT_GITHUB_RETURN_PATH = "/a/skills";
-
-/** The href for a Connect GitHub button on `fromPath`. */
-export function githubConnectHref(fromPath: string): string {
-  return `${GITHUB_CONNECT_START_PATH}?next=${encodeURIComponent(fromPath)}`;
-}
 
 /** A dashboard path to return to, or the default for anything else. */
 export function githubReturnPath(value: string | null | undefined): string {
