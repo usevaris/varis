@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type ActionResult,
-  approveSkillLinkAction,
-  declineSkillLinkAction,
+  approveSkillLinksAction,
+  declineSkillLinksAction,
   deprecateSkillAction,
   disconnectSkillRepositoryAction,
   skillDetailAction,
@@ -51,10 +51,10 @@ function useSkillsMutation<T>(action: (input: T) => Promise<ActionResult>) {
   });
 }
 
-export const useApproveSkillLink = () =>
-  useSkillsMutation(approveSkillLinkAction);
-export const useDeclineSkillLink = () =>
-  useSkillsMutation(declineSkillLinkAction);
+export const useApproveSkillLinks = () =>
+  useSkillsMutation(approveSkillLinksAction);
+export const useDeclineSkillLinks = () =>
+  useSkillsMutation(declineSkillLinksAction);
 export const useDisconnectSkillRepository = () =>
   useSkillsMutation(disconnectSkillRepositoryAction);
 export const useDeprecateSkill = () => useSkillsMutation(deprecateSkillAction);

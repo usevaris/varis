@@ -10,7 +10,11 @@ import {
   type StatusTone,
 } from "@/app/_shared/components/status-indicator";
 import { creditToUsd } from "@/lib/money";
-import type { SkillSummary } from "@/lib/skills/dashboard/dashboard";
+import type {
+  LinkRequest,
+  SkillSummary,
+} from "@/lib/skills/dashboard/dashboard";
+import { LinkRequestIcon } from "./link-requests";
 
 /** Live, held for review, blocked, or deprecated, from the skill and its newest version. */
 export function skillState(
@@ -29,19 +33,22 @@ export function skillState(
   return { tone: "success", label: "Live" };
 }
 
-// Version, price, and installs hold a few characters each, so they take a
-// fixed narrow width and leave the room to the name.
-const columns: DataTableColumn<SkillSummary>[] = [
+/** The columns, with a git icon by each skill a repository asks to update. */
+const columnsFor = (
+  requests: Map<string, LinkRequest>,
+): DataTableColumn<SkillSummary>[] => [
   {
     key: "name",
     header: "Name",
     align: "left",
     render: (skill) => {
       const state = skillState(skill);
+      const request = requests.get(skill.id);
       return (
         <div className="flex gap-2 items-center min-w-0">
           <StatusIndicator tone={state.tone} label={state.label} />
-          <p className="text-sm truncate min-w-0 flex-1">{skill.name}</p>
+          <p className="text-sm truncate min-w-0">{skill.name}</p>
+          {request && <LinkRequestIcon request={request} />}
         </div>
       );
     },
@@ -106,10 +113,16 @@ const columns: DataTableColumn<SkillSummary>[] = [
   },
 ];
 
-export function SkillsTable({ skills }: { skills: SkillSummary[] }) {
+export function SkillsTable(
+  { skills, linkRequests }: {
+    skills: SkillSummary[];
+    linkRequests: LinkRequest[];
+  },
+) {
+  const requests = new Map(linkRequests.map((r) => [r.skillId, r]));
   return (
     <DataTable
-      columns={columns}
+      columns={columnsFor(requests)}
       rows={skills}
       rowKey={(skill) => skill.id}
       href={(skill) => `/a/skills/${skill.id}`}

@@ -19,7 +19,7 @@ import {
   useSkillDetail,
 } from "@/lib/queries/skills";
 import type { SkillDetail } from "@/lib/skills/dashboard/dashboard";
-import { LinkRequests } from "./link-requests";
+import { SkillLinkRequestNotice } from "./link-requests";
 import { SkillReviews } from "./skill-reviews";
 import { SkillVersions } from "./skill-versions";
 import { skillState } from "./skills-table";
@@ -60,8 +60,12 @@ export function SkillDetailView({ skillId }: { skillId: string }) {
         <SkillActions skill={skill} />
       </div>
 
+      {skill.linkRequest && (
+        <div className="pt-2">
+          <SkillLinkRequestNotice request={skill.linkRequest} />
+        </div>
+      )}
       <div className="flex flex-col gap-14 pb-10">
-        {skill.linkRequest && <LinkRequests requests={[skill.linkRequest]} />}
         <SkillMetadata skill={skill} />
         <SkillVersions versions={skill.versions} />
         <SkillReviews reviews={skill.reviews} />

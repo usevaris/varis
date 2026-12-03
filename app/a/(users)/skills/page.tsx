@@ -9,7 +9,7 @@ import { useSkillsOverview } from "@/lib/queries/skills";
 import { HandleSetup } from "../_components/handle-setup";
 import { LinkFailedToast } from "../_components/link-failed-toast";
 import { AddSkill } from "./_components/add-skill";
-import { LinkRequests } from "./_components/link-requests";
+import { LinkRequestsNotice } from "./_components/link-requests";
 import { SkillsListSkeleton } from "./_components/skills-list-skeleton";
 import { SkillsTable } from "./_components/skills-table";
 
@@ -57,10 +57,15 @@ export default function SkillsPage() {
         : (
           <>
             <LinkFailedToast path={SKILLS_PATH} />
-            <LinkRequests requests={overview.data.linkRequests} />
+            <LinkRequestsNotice requests={overview.data.linkRequests} />
             {overview.data.skills.length === 0
               ? <EmptyState showAbout={!adding} />
-              : <SkillsTable skills={overview.data.skills} />}
+              : (
+                <SkillsTable
+                  skills={overview.data.skills}
+                  linkRequests={overview.data.linkRequests}
+                />
+              )}
             <AddSkill
               setup={overview.data.setup}
               open={adding}

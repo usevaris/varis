@@ -9,8 +9,8 @@ import {
   skillsOverview,
 } from "@/lib/skills/dashboard/dashboard";
 import {
-  approveSkillLink,
-  declineSkillLink,
+  approveSkillLinks,
+  declineSkillLinks,
   disconnectSkillRepository,
 } from "@/lib/skills/dashboard/source-links";
 import { resolveActor } from "@/lib/supabase/actor";
@@ -69,18 +69,21 @@ async function run(
     : { ok: false, error: REFUSALS[result.reason] ?? "Something went wrong." };
 }
 
-/** Lets a repository take over a dashboard skill, and publishes its push. */
-export async function approveSkillLinkAction(
-  requestId: number,
+/**
+ * Lets repositories take over dashboard skills, one or all at once, and
+ * publishes their pushes.
+ */
+export async function approveSkillLinksAction(
+  requestIds: number[],
 ): Promise<ActionResult> {
-  return run((actor) => approveSkillLink(actor, requestId));
+  return run((actor) => approveSkillLinks(actor, requestIds));
 }
 
-/** Keeps the skill on the dashboard; the repository's copy keeps failing. */
-export async function declineSkillLinkAction(
-  requestId: number,
+/** Keeps the skills on the dashboard; the repositories' copies keep failing. */
+export async function declineSkillLinksAction(
+  requestIds: number[],
 ): Promise<ActionResult> {
-  return run((actor) => declineSkillLink(actor, requestId));
+  return run((actor) => declineSkillLinks(actor, requestIds));
 }
 
 /** Hands a repository's skill to the dashboard, history intact. */
