@@ -63,7 +63,7 @@ function ReleaseSection({ release, index }: { release: Release; index: string })
           <h2 className="site-title tabular-nums">
             <time dateTime={release.date}>{formatReleaseDate(release.date)}</time>
           </h2>
-          <ul aria-label="Contributors" className="mt-5 space-y-5">
+          <ul aria-label="Contributors" className="mt-8 space-y-5">
             {release.contributors.map((contributor) => (
               <li key={contributor.github}>
                 <ContributorCard contributor={contributor} />

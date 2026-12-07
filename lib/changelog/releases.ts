@@ -46,12 +46,17 @@ export const RELEASES: Release[] = [
       "Providers must upgrade to SDK 1.2.0. From 4 November 2026, Varis signs the invocation ID in every request, and SDK 1.1.0 and earlier reject them. If you verify signatures without the SDK, add the invocation ID to the signed text.",
     ],
     contributors: [
+      GUXTIN,
       {
         name: "Simin Yuan",
         title: "Founder, Light Emerge",
         github: "simin-yuan",
       },
-      GUXTIN,
+      {
+        name: "Rehan Venkatesan",
+        title: "Infrastructure Engineer",
+        github: "Rehansanjay",
+      },
     ],
   },
 ];
