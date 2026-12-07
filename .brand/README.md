@@ -13,6 +13,7 @@ Start with `Varis-Brand-Guidelines.pdf`. It explains every file here.
 | `08-motion` | Logo reveal (MP4, GIF, HTML), loader (SVG, GIF, MP4), storyboard frames. |
 | `09-marketing` | Social templates, Product Hunt gallery and thumbnails, Open Graph image, slides, email signature. |
 | `10-cli` | Terminal colour rules. |
+| `11-readme` | README banner and divider generator, in the editorial layout. |
 
 ## Web setup
 
