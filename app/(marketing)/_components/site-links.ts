@@ -14,6 +14,7 @@ export const SITE_NAV_LINKS: SiteLink[] = [
   // builds at /agent-services; restore this line to list it again.
   // { label: "Services", href: "/agent-services" },
   { label: "Research", href: "/research" },
+  { label: "Changelog", href: "/changelog" },
   { label: "Docs", href: DOCS_PATH, external: true },
   { label: "GitHub", href: GITHUB_URL, external: true },
 ];
