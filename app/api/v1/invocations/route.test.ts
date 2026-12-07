@@ -1,6 +1,10 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { chargeCredits, feeCredits } from "@/test/fake-gateway-db";
+import {
+  buyerFeeCredits,
+  chargeCredits,
+  providerFeeCredits,
+} from "@/test/fake-gateway-db";
 
 // Env before any module under test reads it.
 const { publicKeyPem } = vi.hoisted(() => {
@@ -11,7 +15,7 @@ const { publicKeyPem } = vi.hoisted(() => {
     privateKey.export({ type: "pkcs8", format: "pem" }),
   ).toString("base64");
   process.env.VARIS_SIGNING_KEY_ID = "test-key";
-  process.env.FUNDING_LINK_SECRET = "test-funding-secret";
+  process.env.LINK_SIGNING_SECRET = "test-funding-secret";
   process.env.INVOCATION_DATA_KEY_V1 = Buffer.alloc(32, 1).toString("base64");
   return {
     publicKeyPem: publicKey.export({ type: "spki", format: "pem" }) as string,
@@ -220,7 +224,7 @@ function holdInvocationCredits(
   const price = invocation.price_credits as number;
   if (price === 0) return null;
 
-  const fee = feeCredits(price);
+  const fee = buyerFeeCredits(price);
   const id = `var_txn_${String(++db.seq).padStart(14, "0")}`;
   db.transactions.push({
     id,
@@ -249,16 +253,18 @@ function settleInvocation(args: Row) {
   const invocation = db.invocations.find((i) =>
     i.id === args.arg_invocation_id
   );
-  // The provider earns the whole price; the fee stays on the hold.
+  // The buyer fee stays on the hold; the provider earns the price less the
+  // provider fee, as settle_invocation does.
   const price = (hold.gross_credits as number) - (hold.fee_credits as number);
+  const providerFee = providerFeeCredits(price);
   const earningId = `var_txn_${String(++db.seq).padStart(14, "0")}`;
   db.transactions.push({
     id: earningId,
     owner_id: invocation?.provider_owner_id,
     transaction_type: "earning",
-    credits: price,
+    credits: price - providerFee,
     gross_credits: price,
-    fee_credits: 0,
+    fee_credits: providerFee,
     status: "settled",
     invocation_id: args.arg_invocation_id,
   });
@@ -422,9 +428,10 @@ const CONSUMER = "var_ownr_consumer";
 const SERVICE_ID = "var_serv_00000000000001";
 const FREE_SERVICE_ID = "var_serv_00000000000002";
 const ENDPOINT = "https://provider.example.com/run";
-// 10 cents, which charges 10.5 with the buyer fee.
+// 10 cents, which charges 10.25 with the buyer fee and earns the provider 9
+// after the provider fee.
 const PRICE = 1_000;
-const CHARGE = 1_050;
+const CHARGE = 1_025;
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -726,7 +733,7 @@ describe("POST /api/v1/invocations", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("settles the charge with the fee on it and pays the provider the whole price", async () => {
+  it("settles the charge with the buyer fee on it and pays the provider the price less the provider fee", async () => {
     providerReturns(200, { temp_c: 31 });
     await invoke();
 
@@ -735,7 +742,7 @@ describe("POST /api/v1/invocations", () => {
       owner_id: CONSUMER,
       credits: -CHARGE,
       gross_credits: CHARGE,
-      fee_credits: 50,
+      fee_credits: 25,
       status: "settled",
       invocation_id: db.invocations[0].id,
     });
@@ -744,8 +751,8 @@ describe("POST /api/v1/invocations", () => {
     expect(earning).toMatchObject({
       owner_id: "var_ownr_provider",
       gross_credits: PRICE,
-      fee_credits: 0,
-      credits: PRICE,
+      fee_credits: 100,
+      credits: 900,
       status: "settled",
     });
 

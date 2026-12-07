@@ -4,7 +4,7 @@
 
 import { safeNextPath } from "@/lib/auth/next-path";
 
-export const GITHUB_CALLBACK_PATH = "/auth/callback";
+export const GITHUB_CALLBACK_PATH = "/sign-in/callback";
 
 /**
  * Where Supabase sends the browser after GitHub, carrying ?next= so a
@@ -19,5 +19,17 @@ export function githubCallbackUrl(
   const url = new URL(GITHUB_CALLBACK_PATH, origin);
   const safeNext = safeNextPath(next);
   if (safeNext) url.searchParams.set("next", safeNext);
+  return url.toString();
+}
+
+/**
+ * The same callback, for linking GitHub to a signed-in account
+ * (supabase.auth.linkIdentity) from /a/skills. `link=github` tells the
+ * callback that a failure belongs back on `next`, with ?github_link=failed,
+ * not on the sign-in page: the user is already signed in.
+ */
+export function githubLinkCallbackUrl(origin: string, next: string): string {
+  const url = new URL(githubCallbackUrl(origin, next));
+  url.searchParams.set("link", "github");
   return url.toString();
 }

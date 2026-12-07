@@ -42,8 +42,11 @@ create table public.transactions (
   -- Informational. The detail view shows these; no balance query touches
   -- them. Net is always gross_credits - fee_credits, so it is never stored:
   --
-  --   invocation  gross = price + fee paid, fee = Varis's, net = the price
-  --   earning     gross = the price, fee = 0 (10% on rows from the old model)
+  --   invocation  gross = price + buyer fee, fee = the buyer fee, net = the
+  --               price
+  --   earning     gross = the price, fee = the provider fee, net = what the
+  --               provider keeps (private.provider_fee_credits; 0 on rows
+  --               from the months when providers paid no fee)
   --   payout      gross = earnings taken, fee = payout fee, net = transferred
   --
   -- Invocation and payout rows written before fees moved there carry null.
@@ -66,7 +69,21 @@ create table public.transactions (
   -- about one call filters on one column.
   invocation_id text references public.invocations(id) on delete restrict,
 
-  -- Reversals only: the row being reversed.
+  -- The agent whose spending this is, on a spending row: an invocation or a
+  -- skill charge. The spend limits sum it, whatever the agent bought, so a
+  -- new product needs no limit logic of its own. Null on every other row.
+  -- Invocation rows from before the column existed are backfilled.
+  acting_agent_id text references public.agents(id) on delete restrict,
+
+  -- The row this one comes from:
+  --   reversal       the row being reversed.
+  --   transfer_in    the transfer_out it converts.
+  --   skill_earning  the skill_charge that paid it: every skill earning
+  --                  references a spend.
+  --
+  -- What a skill charge paid for is never on this table: the row it bought
+  -- points here (skill_version_installs.transaction_id), so a new product
+  -- adds a column to its own table, not to this one.
   parent_transaction_id text references public.transactions(id) on delete restrict,
 
   -- Reversals only. An automatic reversal records the gateway and why; a
@@ -122,7 +139,9 @@ create table public.transactions (
       'payout',        -- earnings transferred to the provider's connected account
       'transfer_out',  -- earnings converted away, to credits
       'transfer_in',   -- the credits side of that same conversion
-      'reversal'       -- undoes exactly one row above
+      'reversal',      -- undoes exactly one row above
+      'skill_charge',  -- an agent's owner paying for a skill install or update
+      'skill_earning'  -- the skill's owner being paid for it, in the same call
     )
   ),
 
@@ -143,7 +162,9 @@ create table public.transactions (
       when 'topup' then credits > 0
       when 'grant' then credits > 0
       when 'earning' then credits > 0
+      when 'skill_earning' then credits > 0
       when 'invocation' then credits < 0
+      when 'skill_charge' then credits < 0
       when 'payout' then credits < 0
       when 'transfer_in' then credits > 0
       when 'transfer_out' then credits < 0
@@ -158,12 +179,19 @@ create table public.transactions (
   -- payout reversal carries none.
   constraint transactions_fees_shape check (
     case
-      when transaction_type = 'earning' then
+      when transaction_type in ('earning', 'skill_earning') then
         gross_credits is not null
         and fee_credits is not null
         and gross_credits > 0
         and fee_credits >= 0
         and credits = gross_credits - fee_credits
+      -- A skill charge always carries its fee: there are no rows from before
+      -- fees to allow for.
+      when transaction_type = 'skill_charge' then
+        gross_credits > 0
+        and fee_credits >= 0
+        and fee_credits < gross_credits
+        and credits = -gross_credits
       when transaction_type in ('invocation', 'payout') then
         (gross_credits is null and fee_credits is null)
         or (
@@ -200,6 +228,10 @@ create table public.transactions (
         and external_reference is null
       when 'transfer_out' then parent_transaction_id is null and invocation_id is null
         and external_reference is null
+      when 'skill_charge' then parent_transaction_id is null and invocation_id is null
+        and external_reference is null
+      when 'skill_earning' then parent_transaction_id is not null and invocation_id is null
+        and external_reference is null
       -- A top-up is money that arrived, so it always names the payment.
       when 'topup' then invocation_id is null and parent_transaction_id is null
         and external_reference is not null
@@ -209,6 +241,17 @@ create table public.transactions (
         and (external_reference is not null) = (status = 'settled')
       else invocation_id is null and parent_transaction_id is null
         and external_reference is null
+    end
+  ),
+
+  -- Only spending rows name an agent, and a skill charge always does. An
+  -- invocation may not yet: rows from before the column wait for the
+  -- backfill.
+  constraint transactions_acting_agent_shape check (
+    case transaction_type
+      when 'skill_charge' then acting_agent_id is not null
+      when 'invocation' then true
+      else acting_agent_id is null
     end
   ),
 
@@ -276,6 +319,17 @@ create table public.transactions (
 create unique index transactions_one_per_invocation_idx
   on public.transactions (invocation_id, transaction_type)
   where transaction_type in ('invocation', 'earning');
+
+-- One earning per skill charge. With skill_version_installs.transaction_id
+-- unique, one delivery has at most one charge and that charge one earning.
+create unique index transactions_one_earning_per_charge_idx
+  on public.transactions (parent_transaction_id)
+  where transaction_type = 'skill_earning';
+
+-- The spend limits: an agent's spending since a moment.
+create index transactions_acting_agent_idx
+  on public.transactions (acting_agent_id, created_at)
+  where acting_agent_id is not null;
 
 -- One first-action grant per owner, however many members it has or owners
 -- its members belong to. private.grant_first_action_credits relies on this,

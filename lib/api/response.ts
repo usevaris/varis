@@ -107,3 +107,19 @@ export function apiInsufficientFunds(
     { status: 402, headers: { "X-Varis-Request-Id": requestId } },
   );
 }
+
+/**
+ * A credential check's failure in the Varis envelope. The resolver's codes
+ * are narrower than the wire enum, so they collapse to its three.
+ */
+export function apiAuthError(
+  failure: { status: number; message: string },
+  requestId: string,
+): Response {
+  const code: ErrorCode = failure.status === 403
+    ? "forbidden"
+    : failure.status === 500
+    ? "internal_error"
+    : "unauthorized";
+  return apiError(failure.status, code, failure.message, requestId);
+}

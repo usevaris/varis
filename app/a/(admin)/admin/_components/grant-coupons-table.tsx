@@ -1,12 +1,12 @@
 "use client";
 
 import {
-  type DataTableColumn,
   DataTable,
+  type DataTableColumn,
 } from "@/app/_shared/components/data-table";
 import { CopyableText } from "@/app/_shared/components/metadata-item";
 import type { GrantCoupon } from "@/lib/admin/grant-coupons";
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import { formatCredits } from "@/lib/money";
 
 // A client component because DataTable's render props are functions, which
@@ -41,7 +41,7 @@ const COLUMNS: DataTableColumn<GrantCoupon>[] = [
     // The viewer's time zone, which the server can't know.
     render: (row) => (
       <span suppressHydrationWarning className="text-fg/70">
-        {formatDateTime(row.created_at)}
+        <DateTime value={row.created_at} />
       </span>
     ),
   },
@@ -52,11 +52,11 @@ const COLUMNS: DataTableColumn<GrantCoupon>[] = [
     render: (row) => (
       <span
         suppressHydrationWarning
-        className={grantCouponStatus(row) === "expired" ? "text-danger" : "text-fg/70"}
+        className={grantCouponStatus(row) === "expired"
+          ? "text-danger"
+          : "text-fg/70"}
       >
-        {row.expires_at
-          ? formatDateTime(row.expires_at, { time: false, year: true })
-          : "Never"}
+        {row.expires_at ? <DateTime value={row.expires_at} /> : "Never"}
       </span>
     ),
   },
@@ -68,7 +68,7 @@ const COLUMNS: DataTableColumn<GrantCoupon>[] = [
       row.consumed_at
         ? (
           <span suppressHydrationWarning className="text-fg/70">
-            {formatDateTime(row.consumed_at)}
+            <DateTime value={row.consumed_at} />
           </span>
         )
         : (
@@ -95,7 +95,9 @@ const COLUMNS: DataTableColumn<GrantCoupon>[] = [
  */
 function grantCouponStatus(row: GrantCoupon): "open" | "redeemed" | "expired" {
   if (row.consumed_at) return "redeemed";
-  if (row.expires_at && new Date(row.expires_at) <= new Date()) return "expired";
+  if (row.expires_at && new Date(row.expires_at) <= new Date()) {
+    return "expired";
+  }
   return "open";
 }
 

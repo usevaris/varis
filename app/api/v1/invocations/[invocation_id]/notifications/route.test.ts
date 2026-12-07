@@ -9,7 +9,7 @@ vi.hoisted(() => {
     privateKey.export({ type: "pkcs8", format: "pem" }),
   ).toString("base64");
   process.env.VARIS_SIGNING_KEY_ID = "test-key";
-  process.env.FUNDING_LINK_SECRET = "test-funding-secret";
+  process.env.LINK_SIGNING_SECRET = "test-funding-secret";
   process.env.INVOCATION_DATA_KEY_V1 = Buffer.alloc(32, 1).toString("base64");
 });
 

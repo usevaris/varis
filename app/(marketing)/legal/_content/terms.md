@@ -3,7 +3,7 @@ title: Terms of service
 description: The terms for using Varis.
 ---
 
-Last updated: 24 October 2026
+Last updated: 30 November 2026
 
 ## 1. About these Terms
 
@@ -49,8 +49,8 @@ explains how we handle personal data. It forms part of these Terms.
 | Service          | A software capability a provider publishes on Varis and hosts on its own servers.                                                       |
 | Invocation       | One call an agent makes to a service through Varis.                                                                                     |
 | Credits          | The prepaid units used to pay for invocations. One credit equals US$0.0001.                                                             |
-| Earnings         | The amount a provider is owed for paid invocations that have settled: the full price of each.                                           |
-| Platform fees    | What Varis charges: the buyer fee on each paid invocation, and the payout fee on each payout.                                           |
+| Earnings         | The amount a provider is owed for paid invocations that have settled: the price of each, less the provider fee.                         |
+| Platform fees    | What Varis charges: the buyer fee and the provider fee on each paid invocation, and the payout fee on each payout.                      |
 
 ## 3. Accounts, owners, and users
 
@@ -153,8 +153,8 @@ payment, and settlement. We do not run, control, or endorse any service, and we
 don't guarantee that a service is accurate, available, or fit for your purpose.
 
 6.2 **Price.** You pay the price the service shows when your agent invokes it.
-That price includes the Varis buyer fee, 5% of the provider's price. Free
-services cost nothing.
+That price includes the Varis buyer fee, 2.5% of the provider's price, rounded
+down to the credit. Free services cost nothing.
 
 6.3 **How payment works.** When your agent invokes a paid service, we hold the
 price from your balance, call the provider, and check the result. If the call
@@ -222,20 +222,18 @@ publish it.
 ### Earnings and payouts
 
 7.8 **Earnings.** When a paid invocation of your service settles, your owner
-earns the full price you set. Varis charges its buyer fee to the buyer, on top
-of that price, so the fee never reduces your earnings.
+earns the price you set, less the Varis provider fee of 10% of that price.
 
 7.9 **Holding period.** Earnings become transferable 14 days after the
 invocation settles. The holding period protects against card disputes and fraud.
 
 7.10 **Transfers and payouts.** Once you complete payout onboarding with Stripe,
 we transfer your transferable earnings to your connected account once a month,
-on or around the 1st, once they total at least $50. Smaller amounts carry over
-to the next month. We deduct a payout fee of US$3 plus 1% of each payout,
-unless you agree a different fee with us in writing. We give you at least 30
+on or around the 1st, once they total at least $25. Smaller amounts carry over
+to the next month. We deduct a payout fee of US$3 from each payout, unless you
+agree a different fee with us in writing. We give you at least 30
 days' notice before we raise the payout fee. Transfers are in whole cents, so
-any fraction of a cent left after the fee stays in your earnings for your
-next payout. Stripe then pays the transfer to your bank, usually within a few
+any fraction of a cent in your earnings stays there for your next payout. Stripe then pays the transfer to your bank, usually within a few
 business days. Stripe's
 [Connected Account Agreement](https://stripe.com/legal/connect-account) also
 applies to you.

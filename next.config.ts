@@ -3,6 +3,13 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 import { VARIS_API_HOST, VARIS_DOCS_ORIGIN } from "./lib/constants";
 
 const nextConfig: NextConfig = {
+  // Files a route reads from disk, which Next can't see from imports alone:
+  // skill bundles fill VARIS.md and LICENSE.txt from templates
+  // (lib/fill-template.ts).
+  outputFileTracingIncludes: {
+    "/api/v1/skills/**": ["./lib/licenses/templates/**", "./lib/skills/delivery/templates/**"],
+    "/api/v1/mcp": ["./lib/licenses/templates/**", "./lib/skills/delivery/templates/**"],
+  },
   async headers() {
     return [
       // The pages that grant access: CLI sign-in and agent consent. A framed

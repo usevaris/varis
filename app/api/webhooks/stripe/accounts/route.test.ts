@@ -9,10 +9,10 @@ vi.hoisted(() => {
 
 const mail = vi.hoisted(() => ({ sent: [] as Record<string, unknown>[] }));
 
-vi.mock("@/lib/email/resend", () => ({
-  sendEmail: async (email: Record<string, unknown>) => {
+vi.mock("@/lib/email/queue", () => ({
+  queueEmail: async (email: Record<string, unknown>) => {
     mail.sent.push(email);
-    return { ok: true, id: "email_1" };
+    return { ok: true, messageId: 1 };
   },
 }));
 

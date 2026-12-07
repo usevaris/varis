@@ -1,5 +1,6 @@
 "use client";
 
+import { StickyHeaderHeight } from "@/app/_shared/components/sticky-header-height";
 import { Badge, type BadgeTone } from "@/app/_shared/components/badge";
 import { serviceCategoriesQuery } from "@/lib/queries/agent";
 import { serviceDetailQuery } from "@/lib/queries/services";
@@ -27,8 +28,9 @@ export function ServiceDetailView({ serviceId }: { serviceId: string }) {
   }
 
   return (
-    <div className="px-6 h-full flex flex-col overflow-y-auto">
+    <div className="px-6 pb-16 h-full flex flex-col overflow-y-auto">
       <div className="sticky top-0 bg-bg z-50 py-3 flex items-center justify-between gap-4">
+        <StickyHeaderHeight />
         <div className="flex items-center gap-3 min-w-0">
           <h1 className="text-lg font-medium truncate">{service.name}</h1>
           {service.status !== "published" && (

@@ -5,7 +5,7 @@
 -- by app/api/v1/oauth/token/route.test.ts.
 
 begin;
-select plan(41);
+select plan(45);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'alice@example.test'),
@@ -308,8 +308,21 @@ select * from public.approve_oauth_grant(
   (select redirect_uri from t_ctx), (select challenge from t_ctx),
   (select resource from t_ctx), 10000, 500);
 
-select isnt((select agent_id from t_fifth), (select agent_id from t_fourth),
-  'reconnecting after the agent was revoked creates a new agent');
+select is((select agent_id from t_fifth), (select agent_id from t_fourth),
+  'reconnecting after the agent was revoked revives the same agent');
+
+select is(
+  (select row(revoked_at is null, daily_credit_limit, per_call_credit_limit)::text
+   from public.agents where id = (select agent_id from t_fifth)),
+  row(true, 10000, 500)::text,
+  'the revived agent is active again, with the limits approved this time');
+
+select is(
+  (select outcome from public.rotate_oauth_refresh_token(
+    private.hash_secret((select refresh_token from t_pair3)),
+    (select client_id from t_ctx), null)),
+  'invalid_grant',
+  'a refresh token from before the revoke stays dead after the revival');
 
 select is(
   (select outcome from public.exchange_oauth_code(
@@ -317,7 +330,31 @@ select is(
     (select client_id from t_ctx), (select redirect_uri from t_ctx),
     (select challenge from t_ctx), null)),
   'issued',
-  'the new agent connects');
+  'the revived agent connects');
+
+-- Revival matches the user who approved, too. An owner has one member in
+-- the MVP, so another member's agent is simulated by clearing
+-- created_by_user_id on the revoked agent.
+update public.agents set revoked_at = now()
+where id = (select agent_id from t_fifth);
+
+update public.agents set created_by_user_id = null
+where id = (select agent_id from t_fifth);
+
+create temporary table t_sixth on commit drop as
+select * from public.approve_oauth_grant(
+  '11111111-1111-1111-1111-111111111111',
+  (select alice_owner from t_ctx), (select client_id from t_ctx), 'Claude Code',
+  (select redirect_uri from t_ctx), (select challenge from t_ctx),
+  (select resource from t_ctx), 10000, 500);
+
+select isnt((select agent_id from t_sixth), (select agent_id from t_fifth),
+  'a revoked agent another user approved is not revived; a new one is created');
+
+select is(
+  (select revoked_at is not null from public.agents where id = (select agent_id from t_fifth)),
+  true,
+  'the unmatched revoked agent stays revoked');
 
 -- Privileges ----------------------------------------------------------------
 

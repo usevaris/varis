@@ -1,5 +1,7 @@
+import { StickyHeaderHeight } from "@/app/_shared/components/sticky-header-height";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FrameTicks } from "@/app/_shared/components/frame-ticks";
 import { requirePlatformAdmin } from "@/lib/admin/gate";
 import { AdminTabs } from "./admin/_components/admin-tabs";
 
@@ -16,9 +18,13 @@ export default async function AdminLayout({ children }: LayoutProps<"/">) {
   await requirePlatformAdmin();
 
   return (
-    <div className="min-h-screen bg-page p-2">
-      <div className="flex min-h-[calc(100vh-1rem)] flex-col border border-line bg-bg">
-        <header className="sticky top-0 z-10 flex items-center gap-6 border-b border-line bg-bg px-6 py-2">
+    // The website's frame, as the dashboard has: no box, the portal in one
+    // column between two full-height lines, each ticked at its ends.
+    <div className="min-h-screen bg-bg px-20">
+      <div className="relative flex min-h-screen flex-col border-x border-line">
+        <FrameTicks />
+        <header className="sticky top-0 z-30 flex items-center gap-10 bg-bg px-10 py-2">
+          <StickyHeaderHeight />
           <p className="shrink-0 text-base font-semibold">Varis admin</p>
           <AdminTabs />
           <Link

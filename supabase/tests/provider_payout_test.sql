@@ -129,6 +129,16 @@ begin
   from let_fixtures
   returning id into let_invocation_id;
 
+  -- The buyer's charge and the provider's earning, as settlement writes
+  -- them: every earning has a charge behind it.
+  insert into public.transactions (
+    owner_id, transaction_type, credits, gross_credits, fee_credits,
+    status, invocation_id, acting_agent_id, completed_at
+  )
+  select owner_d, 'invocation', -arg_credits, arg_credits, 0,
+    'settled', let_invocation_id, 'var_agnt_payouttest0001', arg_settled_at
+  from let_fixtures;
+
   insert into public.transactions (
     owner_id, transaction_type, credits, gross_credits, fee_credits,
     status, invocation_id, completed_at

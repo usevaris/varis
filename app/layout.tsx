@@ -1,23 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Geologica, JetBrains_Mono } from "next/font/google";
+import { Geologica } from "next/font/google";
 import { Toaster } from "@/app/_shared/components/toast";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 // The brand's two faces. Geologica for all text, numbers included, set
 // sharp through its SHRP axis (globals.css), so that axis ships with it.
-// JetBrains Mono for code only. globals.css maps them to font-sans and
-// font-mono.
+// Code is set in Menlo, a system font, so nothing downloads for it
+// (globals.css, --font-mono). globals.css maps Geologica to font-sans.
 const geologica = Geologica({
   variable: "--font-geologica",
   subsets: ["latin"],
   axes: ["SHRP"],
-});
-
-const jetBrainsMono = JetBrains_Mono({
-  variable: "--font-jetbrains-mono",
-  weight: ["400", "500"],
-  subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
@@ -34,9 +28,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geologica.variable} ${jetBrainsMono.variable} h-full antialiased`}
+      className={`${geologica.variable} h-full antialiased`}
     >
-      <body className="h-screen flex flex-col">
+      <body className="min-h-screen flex flex-col">
         {children}
         <Toaster />
         <Analytics />

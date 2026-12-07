@@ -9,15 +9,15 @@ import { SidePanel } from "@/app/_shared/components/side-panel";
 import { Skeleton } from "@/app/_shared/components/skeleton";
 import { TransactionStatusBadge } from "@/app/_shared/components/transaction-status";
 import { InvocationStatusCell } from "@/app/_shared/components/invocation-status";
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import { formatCredits, formatSignedCredits } from "@/lib/money";
 import {
-  TRANSACTION_TYPE_LABELS,
-  type TransactionRow,
-  type TransactionType,
   grantReasonLabel,
+  TRANSACTION_TYPE_LABELS,
   transactionDescription,
   transactionDetailQuery,
+  type TransactionRow,
+  type TransactionType,
 } from "@/lib/queries/transactions";
 
 // One ledger row in a SidePanel, same two-column grid as the invocation panel
@@ -117,11 +117,13 @@ function TransactionDetails({
           <TransactionStatusBadge status={row.status} />
         </MetadataItem>
         <MetadataItem label="Created">
-          {formatDateTime(row.created_at)}
+          <DateTime value={row.created_at} />
         </MetadataItem>
-        <MetadataItem label="Held">{formatDateTime(row.held_at)}</MetadataItem>
+        <MetadataItem label="Held">
+          <DateTime value={row.held_at} />
+        </MetadataItem>
         <MetadataItem label="Completed">
-          {formatDateTime(row.completed_at)}
+          <DateTime value={row.completed_at} />
         </MetadataItem>
       </Section>
 
@@ -174,8 +176,10 @@ function TransactionDetails({
               : "—"}
           </MetadataItem>
           <MetadataItem label="Service">
-            {/* Null when the service is no longer published and the viewer
-                does not own it — RLS hides the row, not just the name. */}
+            {
+              /* Null when the service is no longer published and the viewer
+                does not own it — RLS hides the row, not just the name. */
+            }
             {row.invocation?.service?.name ?? "No longer available"}
           </MetadataItem>
         </Section>
@@ -191,12 +195,15 @@ function DetailsSkeleton() {
         <div key={i} className="flex flex-col gap-5">
           <Skeleton className="h-5 w-24" />
           <div className="grid grid-cols-2 gap-x-6 gap-y-6">
-            {Array.from({ length: rows }, (_, j) => (
-              <div key={j} className="flex flex-col gap-1.5">
-                <Skeleton className="h-2.5 w-16" />
-                <Skeleton className="h-4 w-28" />
-              </div>
-            ))}
+            {Array.from(
+              { length: rows },
+              (_, j) => (
+                <div key={j} className="flex flex-col gap-1.5">
+                  <Skeleton className="h-2.5 w-16" />
+                  <Skeleton className="h-4 w-28" />
+                </div>
+              ),
+            )}
           </div>
         </div>
       ))}

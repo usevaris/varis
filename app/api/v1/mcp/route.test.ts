@@ -9,7 +9,7 @@ vi.hoisted(() => {
     privateKey.export({ type: "pkcs8", format: "pem" }),
   ).toString("base64");
   process.env.VARIS_SIGNING_KEY_ID = "test-key";
-  process.env.FUNDING_LINK_SECRET = "test-funding-secret";
+  process.env.LINK_SIGNING_SECRET = "test-funding-secret";
   process.env.INVOCATION_DATA_KEY_V1 = Buffer.alloc(32, 1).toString("base64");
 });
 
@@ -142,18 +142,38 @@ describe("POST /api/v1/mcp", () => {
 
     it("accepts an OAuth access token", async () => {
       const result = await resultOf(await rpc("tools/list", {}, OAUTH_TOKEN));
-      expect(result.tools).toHaveLength(3);
+      expect(result.tools).toHaveLength(7);
     });
   });
 
-  it("lists exactly search_services, invoke_service, and get_invocation", async () => {
+  it("lists exactly the service and skill tools", async () => {
     const result = await resultOf(await rpc("tools/list"));
 
     expect(result.tools.map((t: { name: string }) => t.name).sort()).toEqual([
+      "find_skill",
       "get_invocation",
+      "get_skill",
       "invoke_service",
+      "report_skill",
+      "review_skill",
       "search_services",
     ]);
+  });
+
+  // Anthropic's connector directory rejects a tool without a title and a
+  // safety hint; every tool sets all four hints so no client has to guess.
+  it("gives every tool a title and all four annotation hints", async () => {
+    const result = await resultOf(await rpc("tools/list"));
+
+    for (const tool of result.tools) {
+      expect(tool.title, tool.name).toEqual(expect.any(String));
+      expect(tool.annotations, tool.name).toEqual({
+        readOnlyHint: expect.any(Boolean),
+        destructiveHint: expect.any(Boolean),
+        idempotentHint: expect.any(Boolean),
+        openWorldHint: expect.any(Boolean),
+      });
+    }
   });
 
   it("search_services returns what a model needs to build a call", async () => {
@@ -168,8 +188,8 @@ describe("POST /api/v1/mcp", () => {
       name: "Weather",
       description: "Current weather for a city.",
       instructions: "Pass the city's full name, not a code.",
-      // 5 cents plus the 5% fee: what the hold takes.
-      price_usd: "0.0525",
+      // 5 cents plus the 2.5% buyer fee, rounded down: what the hold takes.
+      price_usd: "0.0512",
       categories: ["weather"],
       input_schema: db.services[0].input_schema,
       output_schema: db.services[0].output_schema,

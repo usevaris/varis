@@ -1,5 +1,6 @@
 "use client";
 
+import { StickyHeaderHeight } from "@/app/_shared/components/sticky-header-height";
 import { NoteCard } from "@/app/_shared/components/note-card";
 import { TransactionStatusIndicator } from "@/app/_shared/components/transaction-status";
 import { type ReactNode, useCallback, useState } from "react";
@@ -10,7 +11,7 @@ import {
   type DataTableColumn,
 } from "@/app/_shared/components/data-table";
 import { Skeleton } from "@/app/_shared/components/skeleton";
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import { formatSignedCredits } from "@/lib/money";
 import {
   TRANSACTION_TYPE_LABELS,
@@ -41,7 +42,7 @@ const columns: DataTableColumn<TransactionRow>[] = [
         <span className="mr-2 flex">
           <TransactionStatusIndicator row={row} />
         </span>{" "}
-        {formatDateTime(row.created_at)}
+        <DateTime value={row.created_at} />
       </p>
     ),
   },
@@ -204,8 +205,9 @@ export function TransactionsView() {
   }
 
   return (
-    <div className="px-6 h-full overflow-y-auto flex flex-col">
-      <div className="pt-3 pb-1 sticky top-0 bg-bg flex items-center justify-between">
+    <div className="px-6 pb-16 h-full overflow-y-auto flex flex-col">
+      <div className="pt-3 pb-1 sticky top-0 z-30 bg-bg flex items-center justify-between">
+        <StickyHeaderHeight />
         <h1 className="text-xl font-medium">Transactions</h1>
         <TransactionFiltersBar
           filters={filters}

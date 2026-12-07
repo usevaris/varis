@@ -1,5 +1,6 @@
 "use client";
 
+import { StickyHeaderHeight } from "@/app/_shared/components/sticky-header-height";
 import { NoteCard } from "@/app/_shared/components/note-card";
 import { agentsListQuery } from "@/lib/queries/agent";
 import { AgentsTable } from "./_components/agents-table";
@@ -10,8 +11,9 @@ export default function AgentsPage() {
   const { data: agents, isPending, isError } = agentsListQuery();
 
   return (
-    <div className="px-6 h-full flex flex-col">
-      <div className="py-3 flex items-center justify-between">
+    <div className="px-6 pb-16 h-full overflow-y-auto flex flex-col">
+      <div className="sticky top-0 z-30 bg-bg py-3 flex items-center justify-between">
+        <StickyHeaderHeight />
         <h1 className="text-xl font-medium">Agents</h1>
         <CreateAgentDialog isEmpty={!isPending && (agents?.length ?? 0) === 0} />
       </div>

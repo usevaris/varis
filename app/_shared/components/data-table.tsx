@@ -65,14 +65,20 @@ export function DataTable<T>({
   const templateColumns = gridTemplateColumns(columns);
 
   return (
+    // shrink-0: inside a page's scrolling flex column, a clipping item may
+    // otherwise shrink to the page's height and clip its own rows, and the
+    // page would never scroll. overflow-clip, not overflow-hidden: it clips
+    // the same, but doesn't stop the header row below from sticking.
     <div
       role="table"
-      className={`overflow-hidden ${className ?? ""}`}
+      className={`shrink-0 overflow-clip ${className ?? ""}`}
     >
       <div
         role="row"
         style={{ gridTemplateColumns: templateColumns }}
-        className="grid bg-fg/5 border-b border-fg/5 gap-4 px-4 py-2.5 text-xs font-medium text-fg/60"
+        // Sticks just under the page's own sticky header (sticky-header-height
+        // .tsx sets the offset), on an opaque shade so rows scroll behind it.
+        className="sticky top-[var(--page-header-height,0px)] z-20 grid bg-[color-mix(in_srgb,var(--fg)_5%,var(--bg))] border-b border-fg/5 gap-4 px-4 py-2.5 text-xs font-medium text-fg/60"
       >
         {columns.map((column) => (
           <span

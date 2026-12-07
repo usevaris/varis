@@ -23,8 +23,8 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-vi.mock("@/lib/email/resend", () => ({
-  sendEmail: async (email: Record<string, unknown>) => {
+vi.mock("@/lib/email/queue", () => ({
+  queueEmail: async (email: Record<string, unknown>) => {
     fake.sent.push(email);
     return fake.sendResult;
   },

@@ -2,10 +2,12 @@
 --
 -- Reserves credits for an accepted invocation: the price plus the buyer fee.
 --
--- The fee is sized here, from the price the invocation snapshotted, and
--- written onto the hold with it. Settlement reads both back off this row, so
--- the charge, the fee, and the provider's earning are fixed the moment the
--- credits are committed, whatever happens to the rate afterwards.
+-- The buyer fee (private.buyer_fee_credits) is sized here, from the price
+-- the invocation snapshotted, and written onto the hold with it. Settlement
+-- reads both back off this row, so the charge and the price the provider is
+-- paid from are fixed the moment the credits are committed, whatever happens
+-- to the rate afterwards. The provider fee is sized when the earning is
+-- written, in settle_invocation.
 --
 -- Called only by begin_invocation, in the same transaction as the insert, so
 -- a raise here rolls the new invocation back with it. A free service writes
@@ -54,7 +56,7 @@ begin
   -- What the buyer pays. Limits and the balance are checked against this,
   -- never the bare price: a limit set to exactly the price cannot cover the
   -- fee.
-  let_fee := private.fee_credits(let_invocation.price_credits);
+  let_fee := private.buyer_fee_credits(let_invocation.price_credits);
   let_credits := let_invocation.price_credits + let_fee;
 
   -- THE LOCK. Serializes every credit-spending call for this owner.
@@ -96,11 +98,11 @@ begin
 
   insert into public.transactions (
     owner_id, transaction_type, credits, gross_credits, fee_credits,
-    status, invocation_id, held_at
+    status, invocation_id, acting_agent_id, held_at
   )
   values (
     let_invocation.agent_owner_id, 'invocation', -let_credits, let_credits, let_fee,
-    'hold', arg_invocation_id, now()
+    'hold', arg_invocation_id, let_invocation.agent_id, now()
   )
   returning id into let_transaction_id;
 

@@ -29,12 +29,12 @@ select
 select isnt((select alice from t_owner), null, 'handle_new_user created an owner for alice');
 
 -- Read the slugs the seed already has rather than inserting new ones. The
--- tests then hold no assumption about the shape of service_categories.
+-- tests then hold no assumption about the shape of categories.
 create temporary table t_cat on commit drop as
 select
-  (select slug from public.service_categories order by slug limit 1) as c1,
-  (select slug from public.service_categories order by slug offset 1 limit 1) as c2,
-  (select slug from public.service_categories order by slug offset 2 limit 1) as c3;
+  (select slug from public.categories where 'service' = any (domains) order by slug limit 1) as c1,
+  (select slug from public.categories where 'service' = any (domains) order by slug offset 1 limit 1) as c2,
+  (select slug from public.categories where 'service' = any (domains) order by slug offset 2 limit 1) as c3;
 
 -- Publishing creates ---------------------------------------------------------
 

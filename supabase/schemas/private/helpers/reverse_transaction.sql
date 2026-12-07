@@ -80,4 +80,4 @@ end;
 $$;
 
 comment on function private.insert_reversal is
-  'One reversal row against one settled row. Private: use public.reverse_invocation, which reverses both sides.';
+  'One reversal row against one settled row. Private: use public.reverse_charge, which reverses a charge and its earning together.';

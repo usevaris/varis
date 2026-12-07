@@ -7,7 +7,8 @@
 // mails only when it couldn't be, with why.
 
 import { centsToCredits, formatCredits } from "@/lib/money";
-import { sendEmail, type Email } from "@/lib/email/resend";
+import type { Email } from "@/lib/email/resend";
+import { queuePlatformAlert } from "@/lib/email/platform-alert";
 import type { PaymentEvent, PayoutAccountEvent } from "@/lib/payments/adapter";
 import { ALERT_FROM } from "@/app/api/jobs/reconcile-topups/_lib/alert-email";
 
@@ -63,15 +64,11 @@ export async function alertProviderPayoutEvent(
     { ...event, detail },
   );
 
-  const to = process.env.PLATFORM_ALERT_EMAIL;
-  if (!to) {
-    console.error("[stripe] PLATFORM_ALERT_EMAIL is not set; no alert sent");
-    return { outcome: "alert_not_sent" };
-  }
-  const sent = await sendEmail(providerPayoutAlertEmail(event, to, detail));
-  if (!sent.ok) {
-    console.error("[stripe] provider payout alert failed", sent.error);
-    return { outcome: "alert_not_sent" };
-  }
-  return { outcome: "alerted" };
+  // Queued like every email, so a Resend outage delays the alert rather than
+  // losing it (lib/email/queue.ts).
+  const queued = await queuePlatformAlert(
+    (to) => providerPayoutAlertEmail(event, to, detail),
+    "stripe",
+  );
+  return { outcome: queued ? "alerted" : "alert_not_sent" };
 }

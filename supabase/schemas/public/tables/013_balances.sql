@@ -50,14 +50,13 @@ select
       and t.pool = 'earnings'
   ), 0)::bigint as settled_earnings,
 
-  -- The fee taken from this owner's earnings, from the old model's 10%.
-  -- Earnings now carry a fee of 0, because the buyer pays Varis's fee on the
-  -- invocation row, so this only counts earnings written before that. It sums
-  -- earning rows only, so a reversed earning's fee still counts here.
-  -- Nothing reads it; platform_position is where fees are counted.
+  -- The provider fee taken from this owner's earnings, services' and skills',
+  -- over their lifetime. It sums earning rows only, so a reversed earning's
+  -- fee still counts here. Nothing reads it; platform_position is where fees
+  -- are counted.
   coalesce(sum(t.fee_credits) filter (
     where t.status = 'settled'
-      and t.transaction_type = 'earning'
+      and t.transaction_type in ('earning', 'skill_earning')
   ), 0)::bigint as lifetime_fee_credits
 
 from public.owners as o
@@ -67,11 +66,11 @@ left join (
     case
       -- A reversal belongs to whichever pool its parent did. parent_type is
       -- resolved below so this stays a plain case.
-      when tx.transaction_type in ('topup', 'grant', 'invocation', 'transfer_in') then 'credits'
-      when tx.transaction_type in ('earning', 'payout', 'transfer_out') then 'earnings'
+      when tx.transaction_type in ('topup', 'grant', 'invocation', 'skill_charge', 'transfer_in') then 'credits'
+      when tx.transaction_type in ('earning', 'skill_earning', 'payout', 'transfer_out') then 'earnings'
       when tx.transaction_type = 'reversal' then
         case
-          when parent.transaction_type in ('topup', 'grant', 'invocation', 'transfer_in') then 'credits'
+          when parent.transaction_type in ('topup', 'grant', 'invocation', 'skill_charge', 'transfer_in') then 'credits'
           else 'earnings'
         end
     end as pool

@@ -22,7 +22,7 @@ select ok (
 -- Fixtures -------------------------------------------------------------------
 --
 -- A consumer, funded by a $5 top-up, and a provider with a 10-cent service,
--- 1,050 credits with the fee. Six paid calls:
+-- 1,025 credits with the buyer fee. Six paid calls:
 --
 --   stale     never accepted, an hour old
 --   fresh     never accepted, just begun
@@ -148,7 +148,7 @@ select is (pg_temp.hold_status ('settled'), 'settled', 'a settled charge is left
 select is (
   (select available_credits from public.balances
     where owner_id = (select consumer_owner_id from let_fixtures)),
-  (select available_credits + 3 * 1050 from let_before),
+  (select available_credits + 3 * 1025 from let_before),
   'each release returns the whole charge, fee included, to the available balance'
 );
 

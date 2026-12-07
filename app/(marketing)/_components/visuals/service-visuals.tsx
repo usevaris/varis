@@ -4,9 +4,9 @@ import { Panel, PanelRow } from "./panel";
 import type { CSSProperties } from "react";
 
 // The agent services page's mock-ups, with one example service throughout:
-// lockfile-audit, at 2 cents per request. Amounts follow the real fee: the
-// agent pays the price plus 5% (supabase/tests/buyer_fee_test.sql), and the
-// provider earns the whole price. Header names and the code sample match
+// lockfile-audit, at 2 cents per request. Amounts follow the real fees: the
+// agent pays the price plus 2.5%, and the provider keeps the price less 10%
+// (supabase/schemas/private/helpers/fee.sql, supabase/tests/fee_test.sql). Header names and the code sample match
 // lib/crypto/signing.ts and the SDK's docs/agents.md.
 
 const TRANSCRIPT: { text: string; kind: "prompt" | "step" | "result" | "paid" }[] = [
@@ -17,7 +17,7 @@ const TRANSCRIPT: { text: string; kind: "prompt" | "step" | "result" | "paid" }[
   { text: "  2 vulnerable packages", kind: "result" },
   { text: "  semver 7.5.1, fixed in 7.5.2", kind: "result" },
   { text: "  ws 8.11.0, fixed in 8.17.1", kind: "result" },
-  { text: "Paid 2.1 cents (2 cents to the provider, 0.1 cents fee)", kind: "paid" },
+  { text: "Paid 2.05 cents (1.8 cents to the provider, 0.25 cents in fees)", kind: "paid" },
 ];
 
 const TRANSCRIPT_CLASSES = {
@@ -221,13 +221,13 @@ export function RequestBreakdown() {
   return (
     <Reveal>
       <Panel title="One request at 10 cents">
-        <PanelRow label="Agent pays" value="10.5 cents" />
-        <PanelRow label="You earn" value="10 cents" emphasis />
-        <PanelRow label="Varis fee" value="0.5 cents" />
+        <PanelRow label="Agent pays" value="10.25 cents" />
+        <PanelRow label="You earn" value="9 cents" emphasis />
+        <PanelRow label="Varis fees" value="1.25 cents" />
         <div className="px-4 py-5">
           <p className="text-[13px] text-muted">1,000 requests a day for 30 days</p>
           <p className="mt-1 text-[1.5rem] leading-none font-[350] tracking-[-0.02em] tabular-nums">
-            $3,000.00 earned
+            $2,700.00 earned
           </p>
         </div>
       </Panel>

@@ -1,0 +1,13 @@
+Copyright (c) {{year}} {{owner}}
+
+This copy of the skill is licensed through Varis to one agent: the agent it
+was installed for. The install's Varis fingerprint is {{fingerprint}}.
+
+That agent, and the people it works for, may use, run, and adapt this copy
+for their own work, and keep it for as long as the skill is on Varis.
+
+You may not share, resell, or republish the skill or a copy of it. Another
+agent can install its own on Varis.
+
+The skill is provided "as is", without warranty of any kind. {{owner}} and
+Varis are not liable for any claim, damage, or loss arising from its use.

@@ -12,16 +12,15 @@ import { Skeleton } from "@/app/_shared/components/skeleton";
 import { showToast } from "@/app/_shared/components/toast";
 import { balanceQuery } from "@/lib/queries/dashboard";
 import { formatCredits } from "@/lib/money";
-import { formatDateTime } from "@/lib/format";
+import { DateTime } from "@/app/_shared/components/date-time";
 import {
   isPayoutCountry,
   PAYOUT_COUNTRY_OPTIONS,
 } from "@/lib/payments/payout-countries";
 import type { PayoutsStatus, PayoutsSummary } from "@/lib/payments/payouts";
 import {
-  PAYOUT_FEE_FLAT_CREDITS,
-  PAYOUT_FEE_PERCENT,
   PAYOUT_MINIMUM_CREDITS,
+  payoutFeeText,
 } from "@/lib/payments/payout-rules";
 import {
   continuePayoutOnboardingAction,
@@ -125,14 +124,18 @@ function EarningsContent({ enabled }: { enabled: boolean }) {
             }
             emphasis
             hint={payouts.isSuccess
-              ? `${formatCredits(payouts.data.transferableCredits)} cleared for payout.`
+              ? `${
+                formatCredits(payouts.data.transferableCredits)
+              } cleared for payout.`
               : "Paid out monthly."}
           />
         )}
 
       {payouts.isError
         ? <SectionError>Could not load payouts.</SectionError>
-        : payouts.data?.lastPayout && <LastPayout payout={payouts.data.lastPayout} />}
+        : payouts.data?.lastPayout && (
+          <LastPayout payout={payouts.data.lastPayout} />
+        )}
 
       <div className="h-3" />
       {payouts.isPending
@@ -163,7 +166,7 @@ function LastPayout({
         <p className="tabular-nums font-medium">
           {formatCredits(payout.credits)}{" "}
           <span className="text-sm font-normal text-fg/60">
-            {formatDateTime(payout.at, { time: false })}
+            <DateTime value={payout.at} />
           </span>
         </p>
         {payout.status === "failed" && (
@@ -250,9 +253,7 @@ function PayoutsSetup({ status }: { status: PayoutsStatus }) {
           title="Payouts are set up"
           body={`Earnings are paid monthly into the bank account you gave Stripe, once they reach ${
             formatCredits(PAYOUT_MINIMUM_CREDITS)
-          }. Smaller amounts carry over to the next month. Each payout carries a ${
-            formatCredits(PAYOUT_FEE_FLAT_CREDITS)
-          } + ${PAYOUT_FEE_PERCENT}% fee, taken from the transfer.`}
+          }. Smaller amounts carry over to the next month. Each payout carries a ${payoutFeeText()} fee, taken from the transfer.`}
         />
       );
   }

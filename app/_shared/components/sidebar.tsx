@@ -16,9 +16,8 @@ import {
   BookOpen,
   BotIcon,
   Box,
-  CreditCardIcon,
+  Briefcase,
   CreditCardReaderIcon,
-  KeyRound,
   LayoutDashboardIcon,
   LifeBuoy,
   MessageSquareText,
@@ -29,6 +28,7 @@ import { usePathname } from "next/navigation";
 import { formatFullName } from "@/lib/format";
 import { COMMUNITY_URL, DOCS_PATH, FEEDBACK_URL, X_URL } from "@/lib/constants";
 import { Tooltip } from "@/app/_shared/components/tooltip";
+import { FrameTicks } from "@/app/_shared/components/frame-ticks";
 
 const RENAME_DEBOUNCE_MS = 500;
 
@@ -38,8 +38,11 @@ export function Sidebar() {
   const [profileOpen, setProfileOpen] = useState(false);
 
   return (
-    <div className="h-full p-1">
-      <aside className="sticky top-0 flex h-full w-60 shrink-0 p-0.5 border border-fg/8 flex-col gap-3">
+    // The website's frame: a margin, then the sidebar between two lines that
+    // run the full height, each with a tick at its top and bottom.
+    <div className="h-full shrink-0 pl-4">
+      <aside className="sticky top-0 flex h-full w-60 py-1.5 p-0.5 border-x border-line flex-col gap-3">
+        <FrameTicks />
         <WorkspaceHeader workspace={workspace} />
         <SidebarItems />
         <SidebarFooter
@@ -62,20 +65,25 @@ const items = [
     icon: <LayoutDashboardIcon size={16} />,
   },
   {
+    title: "Transactions",
+    href: "/a/transactions",
+    icon: <CreditCardReaderIcon size={16} />,
+  },
+  {
     title: "Services",
     href: "/a/services",
     icon: <Box size={16} />,
+  },
+  {
+    title: "Skills",
+    href: "/a/skills",
+    icon: <Briefcase size={16} />,
   },
   // {
   //   title: "Balances",
   //   href: "/balances",
   //   icon: <CreditCardIcon size={16} />,
   // },
-  {
-    title: "Transactions",
-    href: "/a/transactions",
-    icon: <CreditCardReaderIcon size={16} />,
-  },
   {
     title: "Agents",
     href: "/a/agents",
@@ -103,7 +111,9 @@ function SidebarItems() {
             // the brand's orange: orange marks the active state, nothing else.
             className={[
               "text-sm flex gap-2.5 items-center px-3 py-2 transition-colors duration-[80ms]",
-              isSelected ? "bg-fg/5 font-medium" : "text-fg/70 hover:bg-fg/5 hover:text-fg",
+              isSelected
+                ? "bg-fg/5 font-medium"
+                : "text-fg/70 hover:bg-fg/5 hover:text-fg",
             ].join(" ")}
           >
             <div className={isSelected ? "text-brand" : "text-fg/60"}>
@@ -223,7 +233,11 @@ function WorkspaceHeader({ workspace }: { workspace: Workspace | undefined }) {
 const HELP_LINKS: { label: string; href: string; icon: React.ReactNode }[] = [
   { label: "Docs", href: DOCS_PATH, icon: <BookOpen size={16} /> },
   { label: "Help", href: COMMUNITY_URL, icon: <LifeBuoy size={16} /> },
-  { label: "Feedback", href: FEEDBACK_URL, icon: <MessageSquareText size={16} /> },
+  {
+    label: "Feedback",
+    href: FEEDBACK_URL,
+    icon: <MessageSquareText size={16} />,
+  },
   { label: "Varis on X", href: X_URL, icon: <XMark /> },
 ];
 
@@ -278,7 +292,12 @@ function SidebarFooter({
 /** X's mark. lucide-react no longer ships brand icons. */
 function XMark() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden className="size-[14px]" fill="currentColor">
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden
+      className="size-[14px]"
+      fill="currentColor"
+    >
       <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
     </svg>
   );

@@ -4,9 +4,16 @@
 -- the client's CIMD client_name. A later approval from the same client reuses
 -- the active agent: it saves the limits the user just approved, keeps the
 -- agent's name and categories, and revokes the agent's older grants, so the
--- client holds exactly one live connection. Revoking the agent in the
--- dashboard takes it out of agents_owner_client_idx, so the next approval
--- creates a new one.
+-- client holds exactly one live connection.
+--
+-- Reconnecting after a revoke revives the agent rather than creating a new
+-- one, because the agent row carries what the owner paid for: skill installs
+-- belong to agents, and a new row would leave them behind. The agent revived
+-- is the most recently revoked one with the same owner, client, and user who
+-- approved; its older grants and tokens were revoked with it and stay
+-- revoked, so the reconnect gets fresh credentials. Only OAuth agents come
+-- back this way: an API-key agent has no client_id, so it never matches.
+-- If no revoked agent matches, the approval creates a new one.
 --
 -- Returns the plaintext authorisation code. This is the only time it exists;
 -- the consent screen puts it in the redirect and nowhere else.
@@ -59,6 +66,34 @@ begin
     and a.client_id = arg_client_id
     and a.revoked_at is null
   for update;
+
+  if let_agent_id is null then
+    -- Revive the last agent this user connected from this client. Two
+    -- approvals racing to revive the same row: the second waits on the lock,
+    -- then finds the row no longer revoked, so it falls through to the
+    -- insert, which yields to the active agent below. If a concurrent
+    -- approval created an active agent for this client in the meantime,
+    -- reviving would break agents_owner_client_idx; that agent wins instead.
+    begin
+      update public.agents as a
+      set revoked_at = null
+      where a.id = (
+        select r.id
+        from public.agents as r
+        where r.owner_id = arg_owner_id
+          and r.client_id = arg_client_id
+          and r.created_by_user_id = arg_user_id
+          and r.revoked_at is not null
+        order by r.revoked_at desc
+        limit 1
+        for update
+      )
+        and a.revoked_at is not null
+      returning a.id into let_agent_id;
+    exception when unique_violation then
+      let_agent_id := null;
+    end;
+  end if;
 
   if let_agent_id is null then
     -- Two approvals racing for a new client: the loser's insert does nothing,

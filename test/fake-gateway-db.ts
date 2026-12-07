@@ -51,14 +51,19 @@ export const SERVICE_ID = "var_serv_00000000000001";
 export const ENDPOINT = "https://provider.example.com/weather";
 export const PRICE = 500;
 
-/** private.fee_credits: 5% of the price, rounded down to the whole credit. */
-export function feeCredits(priceCredits: number): number {
-  return Math.floor(priceCredits * 5 / 100);
+/** private.buyer_fee_credits: 2.5% of the price, rounded down to the whole credit. */
+export function buyerFeeCredits(priceCredits: number): number {
+  return Math.floor(priceCredits * 25 / 1000);
+}
+
+/** private.provider_fee_credits: 10% of the price, rounded down to the whole credit. */
+export function providerFeeCredits(priceCredits: number): number {
+  return Math.floor(priceCredits * 10 / 100);
 }
 
 /** What one call to a service charges, the buyer fee included. */
 export const chargeCredits = (priceCredits: number) =>
-  priceCredits + feeCredits(priceCredits);
+  priceCredits + buyerFeeCredits(priceCredits);
 
 /** private.first_action_grant_credits: $2. */
 export const FIRST_ACTION_GRANT_CREDITS = 20_000;

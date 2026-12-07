@@ -18,8 +18,8 @@ vi.mock("@/lib/supabase/admin", () => ({
           description: "Current weather for a city.",
           instructions: null,
           service_type: "data",
-          // search_services returns the charge: 10 cents plus the 5% fee.
-          price_credits: 1_050,
+          // search_services returns the charge: 10 cents plus the 2.5% buyer fee.
+          price_credits: 1_025,
           version: "1.0.0",
           status: "published",
           provider_name: "Provider",
@@ -58,7 +58,7 @@ describe("searchServices", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const [service] = result.services;
-    expect(service.price_usd).toBe("0.1050");
+    expect(service.price_usd).toBe("0.1025");
     expect(service).not.toHaveProperty("price_cents");
     expect(service).not.toHaveProperty("endpoint_url");
     expect(service).not.toHaveProperty("rank");

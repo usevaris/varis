@@ -2,8 +2,8 @@
 
 import { Badge } from "@/app/_shared/components/badge";
 import {
-  type DataTableColumn,
   DataTable,
+  type DataTableColumn,
 } from "@/app/_shared/components/data-table";
 import type { TopService } from "@/lib/admin/queries";
 import { formatCredits } from "@/lib/money";
@@ -20,7 +20,9 @@ const COLUMNS: DataTableColumn<TopService>[] = [
       <span className="flex min-w-0 items-center gap-2">
         <span className="min-w-0 truncate">{row.name}</span>
         {row.is_admin_owned && <Badge>Yours</Badge>}
-        {row.status !== "published" && <Badge tone="warning">{row.status}</Badge>}
+        {row.status !== "published" && (
+          <Badge tone="warning">{row.status}</Badge>
+        )}
       </span>
     ),
   },
@@ -68,7 +70,7 @@ const COLUMNS: DataTableColumn<TopService>[] = [
 
 export function TopServicesTable({ rows }: { rows: TopService[] }) {
   return (
-    <div className="overflow-x-auto border border-fg/8">
+    <div className="overflow-x-auto">
       <DataTable
         className="min-w-[720px]"
         columns={COLUMNS}
@@ -76,7 +78,7 @@ export function TopServicesTable({ rows }: { rows: TopService[] }) {
         rowKey={(row) => row.service_id}
         divider
         emptyState={
-          <p className="text-sm text-fg/60">No calls in this window.</p>
+          <p className="text-sm mt-10 text-fg/60">No calls in this window.</p>
         }
       />
     </div>

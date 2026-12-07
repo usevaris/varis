@@ -10,6 +10,8 @@
      --muted        color-text-muted
      --line         color-border
      --line-strong  color-border-strong, for inputs
+     --tick         the short marks at the ends of a frame line, two steps
+                    stronger than --line, as on the website
      --accent       color-brand     kept for the website's one use
 
    One loud colour: orange fills the primary button and marks the active
@@ -47,6 +49,7 @@
   --muted: var(--graphite-500);
   --line: var(--graphite-100);
   --line-strong: var(--graphite-200);
+  --tick: var(--graphite-300);
   --brand: var(--orange-500);
   --brand-hover: var(--orange-600);
   --on-brand: var(--graphite-900);
@@ -59,6 +62,18 @@
   --info: #2563eb;
 
   --chamfer: 8px;
+
+  /* Code, as the code editor colours it (code-editor.tsx): one hue per kind
+     of token, readable on --bg and on the editor surface. */
+  --code-keyword: #7c3aed;
+  --code-string: #a16207;
+  --code-number: var(--orange-700);
+  --code-variable: #2563eb;
+  --code-function: #0f766e;
+  --code-type: #0e7490;
+  --code-property: #1d4ed8;
+  --code-comment: var(--graphite-400);
+  --code-punctuation: var(--graphite-500);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -70,6 +85,18 @@
     --muted: var(--graphite-300);
     --line: var(--graphite-700);
     --line-strong: var(--graphite-600);
+    --tick: var(--graphite-500);
+    --code-keyword: #c4b5fd;
+    /* A soft auburn, warmer and calmer than yellow. Numbers move to pink in
+       dark, so they don't blur into the strings' orange. */
+    --code-string: #e2a07a;
+    --code-number: #f9a8d4;
+    --code-variable: #93c5fd;
+    --code-function: #5eead4;
+    --code-type: #67e8f9;
+    --code-property: #7dd3fc;
+    --code-comment: var(--graphite-500);
+    --code-punctuation: var(--graphite-400);
     --brand-hover: var(--orange-400);
     --link: var(--orange-400);
     --focus: var(--orange-400);
@@ -89,6 +116,7 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
+  --color-tick: var(--tick);
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
   --color-on-brand: var(--on-brand);
@@ -123,9 +151,10 @@
   --color-graphite-950: var(--graphite-950);
 
   /* Geologica for everything people read, numbers and amounts included.
-     JetBrains Mono for code only. */
+     Menlo for code only. It's a macOS system font that can't be served
+     from the web, so other systems get the nearest monospace they have. */
   --font-sans: var(--font-geologica);
-  --font-mono: var(--font-jetbrains-mono);
+  --font-mono: Menlo, Monaco, "SF Mono", Consolas, "Liberation Mono", monospace;
 
   /* Geologica runs a step heavier than its numbers: its 400 reads like most
      faces' 500. Each weight is set one step lighter, so body text sits at
@@ -216,4 +245,13 @@ body {
   html {
     scroll-behavior: smooth;
   }
+}
+
+/* A surface a step darker than --bg, opaque, for where code is read, such as
+   the file view of a skill upload. Code editors inside it give their line
+   numbers the same colour, so code scrolling sideways passes behind them
+   (app/_shared/components/code-editor.tsx reads --editor-surface). */
+@utility editor-surface {
+  --editor-surface: color-mix(in srgb, var(--fg) 3%, var(--bg));
+  background-color: var(--editor-surface);
 }

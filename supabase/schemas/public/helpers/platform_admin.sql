@@ -82,9 +82,11 @@ begin
 end;
 $$;
 
--- Settled, unreversed spend: one row per invocation charge that settled and
--- has no reversal pointing at it. An invocation row's credits are negative,
--- so spend_credits is their negation, and positive.
+-- Settled, unreversed spend: one row per invocation charge or skill charge
+-- that settled and has no reversal pointing at it. invocation_id is null on
+-- a skill charge, so per-service figures, which join invocations, leave
+-- skills out. A charge's credits are negative, so spend_credits is their
+-- negation, and positive.
 create or replace function private.settled_unreversed_spend ()
 returns table (owner_id text, invocation_id text, spend_credits bigint)
 language plpgsql
@@ -96,7 +98,7 @@ begin
   return query
   select t.owner_id, t.invocation_id, (-t.credits)::bigint
   from public.transactions as t
-  where t.transaction_type = 'invocation'
+  where t.transaction_type in ('invocation', 'skill_charge')
     and t.status = 'settled'
     and not exists (
       select 1
@@ -110,8 +112,9 @@ $$;
 -- The headline figures and the three proof points from "What the next stretch
 -- has to prove" in .docs/project.md. One row.
 --
---   outside_spend_credits  Proof point 1. Spend by owners that aren't admin
---                          owners and have never published.
+--   outside_spend_credits  Proof point 1. Spend, on calls and skills, by
+--                          owners that aren't admin owners and have never
+--                          published a service or a skill.
 --   outside_spenders       The distinct owners behind it.
 --   outside_paid_spend_credits
 --                          The same spend less the grants those owners were
@@ -171,6 +174,11 @@ begin
         from public.services as s
         where s.owner_id = sp.owner_id
           and s.published_at is not null
+      )
+      and not exists (
+        select 1
+        from public.skills as sk
+        where sk.owner_id = sp.owner_id
       )
     group by sp.owner_id
   )

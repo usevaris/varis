@@ -139,7 +139,7 @@ describe("runProviderTransfers", () => {
   it("pays every eligible owner and states why each other owner is skipped", async () => {
     db.candidates = [
       candidate("paid", 600_000),
-      candidate("small", 499_900),
+      candidate("small", 249_900),
       candidate("pending", 500_000, { payouts_status: "pending" }),
       candidate("restricted", 500_000, { payouts_status: "restricted" }),
       candidate("nowhere", 500_000, { stripe_account_id: null, payouts_status: "not_started" }),
@@ -151,9 +151,9 @@ describe("runProviderTransfers", () => {
     const report = await runProviderTransfers(stripe, RUN);
 
     expect(report.paid).toEqual([
-      expect.objectContaining({ ownerId: "paid", amountCents: 5_640 }),
+      expect.objectContaining({ ownerId: "paid", amountCents: 5_700 }),
     ]);
-    expect(report.paidTotalCents).toBe(5_640);
+    expect(report.paidTotalCents).toBe(5_700);
     expect(report.skipped.map((s) => [s.ownerId, s.reason])).toEqual([
       ["small", "below_minimum"],
       ["pending", "not_verified"],
@@ -164,24 +164,24 @@ describe("runProviderTransfers", () => {
     ]);
     expect(stripe.createTransfer).toHaveBeenCalledWith({
       accountId: "acct_paid",
-      amountCents: 5_640,
+      amountCents: 5_700,
       idempotencyKey: "payout:paid:2026-11",
       ownerId: "paid",
     });
   });
 
-  it("transfers a $50 payout as $46.50, with the fee from payout-rules.ts", async () => {
-    db.candidates = [candidate("paid", 500_000)];
+  it("transfers a $25 payout as $22, with the fee from payout-rules.ts", async () => {
+    db.candidates = [candidate("paid", 250_000)];
     const stripe = adapter();
 
     await runProviderTransfers(stripe, RUN);
 
     expect(db.calls.find((c) => c.name === "record_payout")?.args).toMatchObject({
       arg_fee_flat_credits: 30_000,
-      arg_fee_percent: 1,
+      arg_fee_percent: 0,
     });
     expect(stripe.createTransfer).toHaveBeenCalledWith(
-      expect.objectContaining({ amountCents: 4_650 }),
+      expect.objectContaining({ amountCents: 2_200 }),
     );
   });
 
@@ -241,7 +241,7 @@ describe("runProviderTransfers", () => {
 
     expect(healthy.createTransfer).toHaveBeenCalledTimes(1);
     expect(healthy.createTransfer).toHaveBeenCalledWith(
-      expect.objectContaining({ idempotencyKey: "payout:paid:2026-11", amountCents: 5_640 }),
+      expect.objectContaining({ idempotencyKey: "payout:paid:2026-11", amountCents: 5_700 }),
     );
     expect(second.paid).toHaveLength(1);
     expect(db.payouts[0].payout_status).toBe("settled");

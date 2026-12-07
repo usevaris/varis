@@ -161,6 +161,8 @@ const OWNER_HEADER = "x-varis-owner-identifier";
 export const PERMISSIONS = {
   servicesWrite: "services:write",
   transactionsRead: "transactions:read",
+  /** Installing and updating skills on agents: spends the owner's credits. */
+  skillsInstall: "skills:install",
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -178,8 +180,8 @@ export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
  * rather than falling through to a permissive default.
  */
 const ROLE_PERMISSIONS: Record<MemberRole, readonly Permission[]> = {
-  admin: [PERMISSIONS.servicesWrite, PERMISSIONS.transactionsRead],
-  member: [PERMISSIONS.servicesWrite, PERMISSIONS.transactionsRead],
+  admin: [PERMISSIONS.servicesWrite, PERMISSIONS.transactionsRead, PERMISSIONS.skillsInstall],
+  member: [PERMISSIONS.servicesWrite, PERMISSIONS.transactionsRead, PERMISSIONS.skillsInstall],
 };
 
 type DeviceTokenRow = {
