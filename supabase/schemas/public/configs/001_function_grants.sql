@@ -216,6 +216,8 @@ revoke all on function public.record_skill_check_in(text) from public;
 grant execute on function public.record_skill_check_in(text) to service_role;
 revoke all on function public.skill_version_usage(text, uuid) from public;
 grant execute on function public.skill_version_usage(text, uuid) to service_role;
+revoke all on function public.transaction_skills(text[], uuid) from public;
+grant execute on function public.transaction_skills(text[], uuid) to service_role;
 revoke all on function public.skill_reviews_for_creator(text, uuid) from public;
 grant execute on function public.skill_reviews_for_creator(text, uuid) to service_role;
 revoke all on function public.deprecate_skill(text, uuid) from public;

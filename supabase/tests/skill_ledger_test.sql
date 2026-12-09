@@ -10,7 +10,7 @@ begin;
 
 -- Recount when you add or remove a test:
 --   grep -cE '^select (has_|col_|is\(|isnt\(|ok\(|matches\(|throws_ok\(|lives_ok\(|results_eq\()' skill_ledger_test.sql
-select plan(59);
+select plan(63);
 
 -- Fixtures ------------------------------------------------------------------
 
@@ -469,6 +469,56 @@ select throws_ok(
   'a skill charge is reversed once'
 );
 
+-- The skill behind a ledger row -----------------------------------------------------
+
+update public.owners set slug = 'ada-ledger'
+where id = pg_temp.owner_of('d0000000-0000-0000-0000-000000000001');
+
+insert into t_ids
+select 'earning', id from public.transactions
+where parent_transaction_id = (select value from t_ids where key = 'charge')
+  and transaction_type = 'skill_earning';
+
+-- Every row of the reversed sale: the charge, its earning, and both reversals.
+create function pg_temp.sale_ids() returns text[] language sql as $$
+  select array_agg(t.id) from public.transactions as t
+  where t.id in (select value from t_ids where key in ('charge', 'earning'))
+     or (t.transaction_type = 'reversal'
+         and t.parent_transaction_id in (select value from t_ids where key in ('charge', 'earning')));
+$$;
+
+select results_eq(
+  $$select t.transaction_type, ts.skill_name, ts.skill_handle, ts.version_number
+    from public.transaction_skills(pg_temp.sale_ids(), 'd0000000-0000-0000-0000-000000000002') as ts
+    join public.transactions as t on t.id = ts.transaction_id
+    order by t.transaction_type$$,
+  $$values ('reversal', 'notes', 'ada-ledger/notes', 1), ('skill_charge', 'notes', 'ada-ledger/notes', 1)$$,
+  'the buyer sees the skill behind their charge and its refund'
+);
+
+select results_eq(
+  $$select t.transaction_type, ts.skill_name, ts.skill_handle, ts.version_number
+    from public.transaction_skills(pg_temp.sale_ids(), 'd0000000-0000-0000-0000-000000000001') as ts
+    join public.transactions as t on t.id = ts.transaction_id
+    order by t.transaction_type$$,
+  $$values ('reversal', 'notes', 'ada-ledger/notes', 1), ('skill_earning', 'notes', 'ada-ledger/notes', 1)$$,
+  'the seller sees the skill behind their earning and its reversal'
+);
+
+select is(
+  (select count(*) from public.transaction_skills(pg_temp.sale_ids(), 'd0000000-0000-0000-0000-000000000003')),
+  0::bigint,
+  'someone in neither owner sees none of it'
+);
+
+select is(
+  (select count(*) from public.transaction_skills(
+    array(select id from public.transactions where transaction_type = 'topup'),
+    'd0000000-0000-0000-0000-000000000002')),
+  0::bigint,
+  'rows that aren''t about a skill are left out'
+);
+
 -- The ledger's rules ---------------------------------------------------------------
 
 select throws_ok(
@@ -595,6 +645,7 @@ select ok(
   and not has_function_privilege('authenticated', 'public.reverse_charge(text, text, text)', 'execute')
   and not has_function_privilege('authenticated', 'public.record_skill_check_in(text)', 'execute')
   and not has_function_privilege('authenticated', 'public.skill_version_usage(text, uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'public.transaction_skills(text[], uuid)', 'execute')
   and not has_function_privilege('authenticated', 'public.deprecate_skill(text, uuid)', 'execute')
   and not has_function_privilege('authenticated', 'public.skill_price_change_recipients(text, integer, integer)', 'execute'),
   'the install and charge functions are service_role only'

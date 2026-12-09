@@ -13,6 +13,8 @@
 --                            owner's consent setting allows.
 --   record_skill_check_in    counts a check for an update on the version a
 --                            copy has: a usage estimate.
+--   transaction_skills       the skill behind each skill row in a member's
+--                            ledger, for the transactions page.
 --
 -- MONEY. A paid install or update writes two rows in one transaction, both
 -- settled at once (Q9): the buyer's skill_charge, the price plus the buyer
@@ -698,4 +700,63 @@ begin
   where v.skill_id = arg_skill_id and svi.usage_count > 0
   group by svi.skill_version_id;
 end;
+$$;
+
+-- transaction_skills: which skill and version each of these ledger rows was
+-- for, for the transactions page and the dashboard's recent activity.
+--
+-- RLS can't answer this from the browser on either side of a sale: the
+-- buyer can't read another owner's skills, and the seller can't read the
+-- buyer's deliveries (skill_version_installs). Both reach the skill the same
+-- way: through the charge, which the delivery points to.
+--
+--   skill_charge   the row is the charge.
+--   skill_earning  its parent is the charge.
+--   reversal       its parent is one of the two above.
+--
+-- Rows of any other type, and rows of owners the user doesn't belong to,
+-- are left out rather than refused, so a page of mixed rows asks once.
+-- skill_handle is null while the seller has no slug.
+create or replace function public.transaction_skills(
+  arg_transaction_ids text[],
+  arg_user_id uuid
+)
+returns table (
+  transaction_id text,
+  skill_id text,
+  skill_name text,
+  skill_handle text,
+  version_number integer
+)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  with visible as (
+    select t.id, t.transaction_type, t.parent_transaction_id
+    from public.transactions as t
+    where t.id = any (arg_transaction_ids)
+      and public.is_member(t.owner_id, arg_user_id)
+  ),
+  charges as (
+    select v.id,
+      case
+        when v.transaction_type = 'skill_charge' then v.id
+        when v.transaction_type = 'skill_earning' then v.parent_transaction_id
+        when p.transaction_type = 'skill_charge' then p.id
+        when p.transaction_type = 'skill_earning' then p.parent_transaction_id
+      end as charge_id
+    from visible as v
+    left join public.transactions as p
+      on v.transaction_type = 'reversal' and p.id = v.parent_transaction_id
+  )
+  select c.id, s.id, s.name,
+    case when o.slug is null then null else o.slug || '/' || s.name end,
+    sv.number
+  from charges as c
+  join public.skill_version_installs as svi on svi.transaction_id = c.charge_id
+  join public.skill_versions as sv on sv.id = svi.skill_version_id
+  join public.skills as s on s.id = sv.skill_id
+  join public.owners as o on o.id = s.owner_id;
 $$;
