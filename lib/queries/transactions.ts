@@ -4,13 +4,18 @@ import type {
   FailureReason,
   InvocationStatus,
 } from "@/lib/queries/invocations";
+import { transactionSkillsAction } from "@/app/a/(users)/transactions/actions";
+import type { TransactionSkill } from "@/lib/skills/dashboard/transaction-skills";
 
 // The ledger, read by the transactions page and by the recent-activity panel
 // on the dashboard home.
 //
-// Everything here goes through the user-scoped browser client. RLS
+// The rows go through the user-scoped browser client. RLS
 // (transactions_select_own) is the only thing keeping one owner's money out of
-// another's dashboard, so nothing on this path may use the admin client.
+// another's dashboard, so no row on this path may come from the admin client.
+// The one exception is the skill a row was for, which RLS hides from both
+// sides of a sale: it comes from a membership-checked server action
+// (transactionSkillsAction) after the rows load.
 
 export const TRANSACTIONS_PAGE_SIZE = 25;
 
@@ -22,7 +27,9 @@ export type TransactionType =
   | "payout"
   | "transfer_in"
   | "transfer_out"
-  | "reversal";
+  | "reversal"
+  | "skill_charge"
+  | "skill_earning";
 
 export type TransactionStatus = "hold" | "settled" | "failed";
 
@@ -35,6 +42,8 @@ export const TRANSACTION_TYPES: TransactionType[] = [
   "transfer_in",
   "transfer_out",
   "reversal",
+  "skill_charge",
+  "skill_earning",
 ];
 
 export const TRANSACTION_STATUSES: TransactionStatus[] = [
@@ -74,7 +83,15 @@ export interface TransactionRow {
     service: { id: string; name: string } | null;
   } | null;
   parent: { id: string; transaction_type: TransactionType } | null;
+  /**
+   * The skill a skill charge or skill earning was for, or the one a reversal
+   * of either undoes. Null on every other row, and when the lookup failed.
+   */
+  skill: TransactionSkill | null;
 }
+
+/** The row as PostgREST returns it, before the skill is attached. */
+type LedgerRow = Omit<TransactionRow, "skill">;
 
 const TRANSACTION_SELECT = `
   id, transaction_type, credits, gross_credits, fee_credits, status,
@@ -165,8 +182,8 @@ async function fetchTransactionsPage(
 
   if (error) throw error;
 
-  const all = (data ?? []) as unknown as TransactionRow[];
-  const rows = all.slice(0, TRANSACTIONS_PAGE_SIZE);
+  const all = (data ?? []) as unknown as LedgerRow[];
+  const rows = await attachSkills(all.slice(0, TRANSACTIONS_PAGE_SIZE));
   const last = rows[rows.length - 1];
 
   return {
@@ -190,7 +207,40 @@ async function fetchRecentTransactions(
     .limit(limit);
 
   if (error) throw error;
-  return (data ?? []) as unknown as TransactionRow[];
+  return attachSkills((data ?? []) as unknown as LedgerRow[]);
+}
+
+// --- Skills ------------------------------------------------------------------
+
+const SKILL_TYPES: TransactionType[] = ["skill_charge", "skill_earning"];
+
+/** A row about a skill sale: either side of one, or a reversal of either. */
+export function isSkillRow(row: Pick<LedgerRow, "transaction_type" | "parent">) {
+  return SKILL_TYPES.includes(row.transaction_type) ||
+    (row.transaction_type === "reversal" &&
+      row.parent !== null &&
+      SKILL_TYPES.includes(row.parent.transaction_type));
+}
+
+/**
+ * Looks up the skill behind every skill row in one call, and attaches it.
+ *
+ * A failed lookup leaves skill null rather than failing the ledger: the rows
+ * and amounts are what matter, and every description falls back to generic
+ * text. The server action's own error reporting sees the failure.
+ */
+async function attachSkills(rows: LedgerRow[]): Promise<TransactionRow[]> {
+  const ids = rows.filter(isSkillRow).map((row) => row.id);
+  let skills: TransactionSkill[] = [];
+  if (ids.length > 0) {
+    try {
+      skills = await transactionSkillsAction(ids);
+    } catch {
+      skills = [];
+    }
+  }
+  const byTransaction = new Map(skills.map((s) => [s.transactionId, s]));
+  return rows.map((row) => ({ ...row, skill: byTransaction.get(row.id) ?? null }));
 }
 
 // --- Queries -----------------------------------------------------------------
@@ -257,7 +307,8 @@ async function fetchTransaction(
 
   if (error) throw error;
   if (!data) throw new Error("Transaction not found");
-  return data as unknown as TransactionRow;
+  const [row] = await attachSkills([data as unknown as LedgerRow]);
+  return row;
 }
 
 /** A settled row never changes again, so this only polls while it is a hold. */
@@ -284,6 +335,8 @@ export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   transfer_in: "Transfer in",
   transfer_out: "Transfer out",
   reversal: "Reversal",
+  skill_charge: "Skill purchase",
+  skill_earning: "Skill earning",
 };
 
 export type GrantReason =
@@ -322,6 +375,9 @@ export function grantReasonLabel(reason: GrantReason | null): string {
  */
 export function transactionDescription(row: TransactionRow): string {
   const serviceName = row.invocation?.service?.name ?? null;
+  const skillName = row.skill?.handle ?? row.skill?.name ?? null;
+  // What a reversal undoes: a call or a skill sale.
+  const subject = serviceName ?? skillName;
 
   switch (row.transaction_type) {
     case "topup":
@@ -338,12 +394,17 @@ export function transactionDescription(row: TransactionRow): string {
       return "Transferred in from earnings";
     case "transfer_out":
       return "Transferred out to credits";
+    case "skill_charge":
+      return skillName ?? "Skill purchase";
+    case "skill_earning":
+      return skillName ? `Earned from ${skillName}` : "Skill earning";
     case "reversal":
-      if (row.parent?.transaction_type === "earning") {
-        return serviceName
-          ? `Earning reversed — ${serviceName}`
-          : "Earning reversed";
+      if (
+        row.parent?.transaction_type === "earning" ||
+        row.parent?.transaction_type === "skill_earning"
+      ) {
+        return subject ? `Earning reversed — ${subject}` : "Earning reversed";
       }
-      return serviceName ? `Refund — ${serviceName}` : "Refund";
+      return subject ? `Refund — ${subject}` : "Refund";
   }
 }

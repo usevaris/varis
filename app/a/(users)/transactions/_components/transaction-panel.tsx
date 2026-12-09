@@ -23,10 +23,10 @@ import {
 // One ledger row in a SidePanel, same two-column grid as the invocation panel
 // so the two read as one family.
 //
-// A service call, an earning, and a payout each show gross, fee, and net, so
-// any row reconciles on its own: what the buyer paid, Varis's fee, and what
-// the provider received, or what a payout took, its fee, and what Stripe
-// sent. A reversal shows why it happened and links to the row it undoes: a
+// A service call, a skill purchase, an earning, and a payout each show gross,
+// fee, and net, so any row reconciles on its own: what the buyer paid, Varis's
+// fee, and what the provider received, or what a payout took, its fee, and
+// what Stripe sent. A reversal shows why it happened and links to the row it undoes: a
 // refund that does not point at the charge is just another unexplained line.
 
 function SectionHeading({ children }: { children: ReactNode }) {
@@ -57,6 +57,8 @@ const BREAKDOWN_LABELS: Partial<
 > = {
   invocation: { gross: "You paid", fee: "Varis fee", net: "Provider received" },
   earning: { gross: "Service price", fee: "Platform fee", net: "You received" },
+  skill_charge: { gross: "You paid", fee: "Varis fee", net: "Skill price" },
+  skill_earning: { gross: "Skill price", fee: "Platform fee", net: "You received" },
   payout: { gross: "Earnings paid out", fee: "Payout fee", net: "Transferred" },
 };
 
@@ -156,6 +158,17 @@ function TransactionDetails({
                 </button>
               )
               : "—"}
+          </MetadataItem>
+        </Section>
+      )}
+
+      {row.skill && (
+        <Section title="Skill">
+          <MetadataItem label="Skill">
+            {row.skill.handle ?? row.skill.name}
+          </MetadataItem>
+          <MetadataItem label="Version">
+            {row.skill.versionNumber}
           </MetadataItem>
         </Section>
       )}
