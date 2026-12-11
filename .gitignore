@@ -40,3 +40,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# internal, kept local since the repository went public
+/.docs
+/architecture.md
+/.video
+CLAUDE.local.md
