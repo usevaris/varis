@@ -43,7 +43,7 @@ export const metadata: Metadata = {
  *
  * Skills on Varis aren't built yet. The mock-ups show how it will work, each
  * labelled "Example", and the intake section says Varis is opening to its
- * first creators. Copy follows .docs/copy-review-skills-website.md.
+ * first creators.
  */
 export default function Home() {
   return (

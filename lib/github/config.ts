@@ -5,8 +5,10 @@ import "server-only";
 // This is Varis's GitHub App, which reads the repositories a creator connects
 // and reports on their commits. It's separate from the app behind GitHub
 // sign-in (GITHUB_SIGNIN_APP_CLIENT_ID, read by Supabase Auth): sign-in checks
-// who someone is; this one reads code. The values to register it with are in
-// .docs/skill-execution-plan-01.md, Phase 5.
+// who someone is; this one reads code. Register it with read-only Contents and
+// Metadata, read and write Checks, the events app/api/webhooks/github/route.ts
+// handles, and GITHUB_APP_CALLBACK_PATH (lib/github/connect-paths.ts) as its
+// callback URL.
 //
 // Two secrets. The client secret is issued by GitHub and also signs the
 // connect state (connect.ts); the webhook secret is chosen by us, entered on

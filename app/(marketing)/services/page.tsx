@@ -41,8 +41,7 @@ export const metadata: Metadata = {
  * one else: every example is a service a coding agent calls while it works
  * on a codebase. Amounts follow the live fees: the agent pays the price plus
  * 2.5%, the provider keeps 90% of the price, and a payout costs $3
- * (supabase/schemas/private/helpers/fee.sql, lib/payments/payout-rules.ts). Copy follows
- * .docs/copy-review-skills-website.md.
+ * (supabase/schemas/private/helpers/fee.sql, lib/payments/payout-rules.ts).
  */
 export default function AgentServices() {
   return (

@@ -8,7 +8,7 @@
 //
 // A provider anywhere else still publishes and earns. Their earnings accrue,
 // and the earnings page says payouts in their country come later. Paying
-// them is post-MVP (.docs/post-mvp.md).
+// them comes later.
 
 /** ISO 3166-1 alpha-2 code to English name, sorted by name. */
 export const PAYOUT_COUNTRIES = {

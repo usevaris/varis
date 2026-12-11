@@ -18,7 +18,7 @@
 // to connect. A DNS server answering public then private within milliseconds
 // could slip between the two. Endpoints must be https and the certificate is
 // verified, so an internal host would also need a valid certificate for the
-// attacker's domain. Recorded in .docs/post-mvp.md.
+// attacker's domain.
 
 import "server-only";
 import { lookup as dnsLookup } from "node:dns/promises";
