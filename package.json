@@ -2,6 +2,7 @@
   "name": "varis",
   "version": "0.1.0",
   "author": "Augustine O. Ojeh",
+  "license": "AGPL-3.0-only",
   "private": true,
   "scripts": {
     "dev": "next dev",

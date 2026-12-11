@@ -1,43 +1,127 @@
-# varis — Sell to agents, everywhere.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+  <img src=".github/assets/banner-light.svg" alt="Varis: a marketplace where AI agents find, pay for, and call services and skills from developers." width="100%">
+</picture>
 
-varis is the world's first registry for autonomous agents to access and invoke
-services that are otherwise locked behind human-centric authentication layers.
+Varis is a marketplace and transaction layer for AI agents. Developers
+publish services and skills; agents discover them, pay for them from a
+prepaid credit balance, and call them. Providers host their own execution.
+Varis owns identity, discovery, authorisation, metering, payment, and
+settlement.
 
-With a CLI and SDK, varis is a command away from making your services available
-to agents everywhere.
+This repository is the Varis app: the dashboard, the API, the execution
+gateway, the MCP server, and the database schema.
 
-## Getting Started
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/rule-dark.svg">
+  <img src=".github/assets/rule-light.svg" alt="" width="100%">
+</picture>
 
-First, clone the repo:
+## 02&ensp;What's here
 
-```bash
-git clone https://www.github.com/enitsugua/varis
+| Path | What it holds |
+|---|---|
+| `app/` | Next.js routes: the dashboard, marketing pages, and the API under `app/api` |
+| `lib/` | Page logic, payments, skill delivery, and shared utilities |
+| `supabase/schemas/` | The declarative database schema: tables, functions, and row-level security |
+| `supabase/tests/` | pgTAP tests for the schema |
+| `.brand/` | Brand assets and the generators for them |
+
+Other parts of Varis live in their own repositories:
+
+- [`sdk-ts`](https://github.com/usevaris/sdk-ts): `@usevaris/sdk` and
+  `@usevaris/build`
+- [`cli`](https://github.com/usevaris/cli): the `varis` command
+- [`docs`](https://github.com/usevaris/docs): the documentation and
+  `openapi.yaml`, the API contract
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/rule-dark.svg">
+  <img src=".github/assets/rule-light.svg" alt="" width="100%">
+</picture>
+
+## 03&ensp;Run it locally
+
+You need Node.js, the
+[Supabase CLI](https://supabase.com/docs/guides/local-development), and a
+container runtime for it, such as Docker Desktop or OrbStack.
+
+1. Clone the repository and install dependencies:
+
+   ```sh
+   git clone https://github.com/usevaris/varis.git
+   cd varis
+   npm install
+   ```
+
+2. Start the local Supabase stack. The first run downloads images and takes a
+   few minutes.
+
+   ```sh
+   npm run db:start
+   ```
+
+3. Copy `.env.example` to `.env.local`, then fill in the values that
+   `supabase start` printed. Leave Stripe, GitHub, and Sentry values unset
+   unless you're working on those parts.
+
+4. Start the app:
+
+   ```sh
+   npm run dev
+   ```
+
+   The dashboard runs at `http://localhost:3000` and the API at
+   `http://api.localhost:3000`. Supabase Studio runs at
+   `http://127.0.0.1:54323`.
+
+To run the tests:
+
+```sh
+npm test            # TypeScript tests
+supabase test db    # database tests
 ```
 
-Then install the dependencies by running:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/rule-dark.svg">
+  <img src=".github/assets/rule-light.svg" alt="" width="100%">
+</picture>
 
-```bash
-npm install
-```
+## 04&ensp;Contribute
 
-## Dependencies
+Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before you open a pull request. Every
+contributor signs the [contributor licence agreement](CLA.md) once, on their
+first pull request.
 
-For this repo, you need:
+To report a bug or ask for a feature, follow [`ISSUES.md`](ISSUES.md). To
+report a security vulnerability, don't open an issue: follow
+[`SECURITY.md`](SECURITY.md).
 
-- Next.js: installation is handled by the `npm install` command above.
-- Supabase: Have the Supabase CLI installed on your machine. Use
-  `brew install supabase` for macOS or `npm install supabase`. Follow the
-  [Supabase official guide](https://supabase.com/docs/guides/local-development)
-  for the current setup instructions.
-- Docker Desktop: The Supabase CLI depends on
-  [Docker](https://www.docker.com/get-started/) to run its containers.
-  (OrbStack)[https://orbstack.dev/] is a lightweight alternative. The creator
-  used OrbStack and would recommend it.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/rule-dark.svg">
+  <img src=".github/assets/rule-light.svg" alt="" width="100%">
+</picture>
 
-## Testing locally
+## 05&ensp;Licence
 
-After installing all dependencies: 
+Varis is licensed under the
+[GNU Affero General Public License v3.0](LICENSE). If you run a modified
+version of Varis as a network service, the licence requires you to offer its
+users the source code of your version.
 
-- Start the local Supabase stack with ```supabase start```. This takes about 5 minutes on first run (depending on your internet speed). Subsequent runs take a few seconds. Confirm that the database test passes. 
-- ```supabase start``` prints the local dev credentials. Update your own ```.env.local``` with the printed credentials. Use ```.env.example``` as guide for variable names. Supabase Studio accessible at ```http://127.0.0.1:54323```
-- Run the web experience with ```npm run dev```. 
+The licence covers the code, not the Varis name, logo, or other brand assets.
+They're trademarks of Ojehs, Inc. A fork must use its own name and logo.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/rule-dark.svg">
+  <img src=".github/assets/rule-light.svg" alt="" width="100%">
+</picture>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/mark-dark.svg">
+    <img src=".github/assets/mark-light.svg" alt="Varis" width="20">
+  </picture>
+  <br>
+  <sub><a href="https://usevaris.com">usevaris.com</a>&ensp;&ensp;<a href="https://usevaris.com/docs">Docs</a>&ensp;&ensp;<a href="https://github.com/usevaris/cli">CLI</a></sub>
+</p>

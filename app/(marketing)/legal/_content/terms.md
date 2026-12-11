@@ -280,8 +280,9 @@ These rules apply to everyone, including your agents. Don't use Varis to:
   free credits, or spend one owner's free credits on services published by
   another owner you control.
 - Get around spend limits, rate limits, or other controls.
-- Probe, scan, or test the security of Varis without our written permission.
-  Report vulnerabilities to security@usevaris.com.
+- Probe, scan, or test the security of Varis, except as our security policy
+  (`SECURITY.md` in the Varis source repository) allows. Report
+  vulnerabilities to security@usevaris.com.
 - Interfere with the Platform or other users, or access it through anything
   other than our published interfaces.
 
