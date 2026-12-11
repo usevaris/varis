@@ -7,8 +7,7 @@
 //      another agent is the mismatch case: "this skill isn't licensed to
 //      this agent", with an offer to buy a copy of its own.
 //   2. An agent with no install of the skill installs it (install_skill),
-//      paying the install price. A first paid action the balance can't
-//      cover earns the first-action grant, as a first paid call does.
+//      paying the install price.
 //   3. An agent with an install gets the latest approved version
 //      (deliver_skill_update), charged by tier as its owner allows, or keeps
 //      the version it has, with a notice saying why.
@@ -203,18 +202,7 @@ async function install(
     agentIds: [actor.agentId],
     userId: null,
   };
-  let attempt = await callInstall(db, call);
-
-  // A first paid action the balance can't cover earns the first-action
-  // grant when the grant covers it; then install again.
-  if ("problem" in attempt && attempt.problem === "insufficient_funds") {
-    const granted = await grantFirstActionCredits(
-      db,
-      actor.ownerId,
-      await installChargeCredits(db, skillId),
-    );
-    if (granted > 0) attempt = await callInstall(db, call);
-  }
+  const attempt = await callInstall(db, call);
 
   if ("problem" in attempt) return installRefusal(attempt, actor.ownerId);
   const row = attempt.rows[0];
@@ -321,33 +309,6 @@ function installRefusal(
     default:
       return notFound("No skill matches that.");
   }
-}
-
-/** What installing the skill charges, the buyer fee included. */
-async function installChargeCredits(
-  db: SupabaseClient,
-  skillId: string,
-): Promise<number> {
-  const { data, error } = await db.rpc("search_skills", {
-    arg_skill_id: skillId,
-  });
-  if (error) throw new Error(`search_skills failed: ${error.code}`);
-  return (data as { price_credits: number }[])[0]?.price_credits ?? 0;
-}
-
-/** The owner's first-action grant for this charge, or 0. */
-async function grantFirstActionCredits(
-  db: SupabaseClient,
-  ownerId: string,
-  chargeCredits: number,
-): Promise<number> {
-  if (chargeCredits <= 0) return 0;
-  const { data, error } = await db.rpc("grant_first_invocation_credits", {
-    arg_owner_id: ownerId,
-    arg_charge_credits: chargeCredits,
-  });
-  if (error) return 0;
-  return typeof data === "number" ? data : 0;
 }
 
 // UPDATING -----------------------------------------------------------------------

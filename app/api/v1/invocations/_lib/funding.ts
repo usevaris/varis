@@ -59,19 +59,11 @@ async function refusal(
   const { requestId, actor } = context;
 
   if (allowed?.reason === "insufficient_funds") {
-    // An owner's first paid call earns its first-action grant, when the
-    // grant covers the call. The agent retries with the same key: nothing
-    // was written for this attempt, so the retry starts clean.
-    const granted = await grantFirstInvocationCredits(
-      context,
-      allowed.price_credits,
-    );
-    const shortfallCredits = granted > 0 ? 0 : allowed.shortfall_credits;
+    const shortfallCredits = allowed.shortfall_credits;
     return insufficientFunds(
       requestId,
       shortfallCredits,
       createFundingLink({ ownerId: actor.ownerId, shortfallCredits }),
-      granted,
     );
   }
 
@@ -87,29 +79,4 @@ async function refusal(
     { details: { allowed } },
   );
   return internalError(requestId);
-}
-
-/**
- * The owner's first-action grant for a first paid call, or 0. A failure here
- * costs the owner the grant on this attempt, not the call: the agent still
- * gets the plain insufficient-funds answer and its funding link.
- */
-async function grantFirstInvocationCredits(
-  context: InvokeContext,
-  chargeCredits: number,
-): Promise<number> {
-  const { data, error } = await context.admin.rpc(
-    "grant_first_invocation_credits",
-    { arg_owner_id: context.actor.ownerId, arg_charge_credits: chargeCredits },
-  );
-  if (error) {
-    reportGatewayError(
-      context,
-      "grant_first_invocation_credits",
-      "grant_first_invocation_credits failed",
-      error,
-    );
-    return 0;
-  }
-  return typeof data === "number" ? data : 0;
 }

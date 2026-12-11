@@ -10,7 +10,7 @@
 
 begin;
 
-select plan (31);
+select plan (30);
 
 -- Reachability ---------------------------------------------------------------
 
@@ -275,21 +275,17 @@ select is (
   'an owner may redeem a second coupon'
 );
 
--- Coupons and the $2 grant ---------------------------------------------------
-
-select is (
-  private.grant_first_action_credits ((select buyer from let_fixtures), 'first_top_up'),
-  null,
-  'an owner that redeemed a coupon earns no $2 first-action grant'
-);
+-- Coupons and the old $2 grant -----------------------------------------------
 
 select is (
   pg_temp.grants ((select buyer from let_fixtures)),
   '200000:coupon,1000000:coupon',
-  'so its grants are the two coupons'
+  'an owner''s grants are its coupons'
 );
 
-select private.grant_first_action_credits ((select granted from let_fixtures), 'first_invocation');
+-- A first-action grant from before Varis stopped giving free credits.
+insert into public.transactions (owner_id, transaction_type, credits, status, completed_at, grant_reason)
+values ((select granted from let_fixtures), 'grant', 20000, 'settled', now(), 'first_invocation');
 
 select is (
   (select r.credits from public.redeem_grant_coupon (

@@ -91,8 +91,6 @@ export type InsufficientFundsBody = {
   message: string;
   shortfall_credits: number;
   funding_url: string;
-  /** Set when this call earned the owner's first-action grant. */
-  granted_credits?: number;
 };
 
 export function apiInsufficientFunds(

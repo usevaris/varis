@@ -144,9 +144,7 @@ revoke all on function private.insert_skill_sale(text, text, text, integer) from
 --   skill_deprecated   no new installs (Q23); DETAIL names the successor
 --   skill_unavailable  no approved version yet
 --   per_call_limit_exceeded, daily_limit_exceeded
---   insufficient_funds DETAIL is the shortfall in credits. The route may
---                      offer the first-action grant
---                      (grant_first_invocation_credits) and try again.
+--   insufficient_funds DETAIL is the shortfall in credits.
 create or replace function private.add_agent_install(
   arg_agent_id text,
   arg_skill_id text,
@@ -257,9 +255,8 @@ revoke all on function private.add_agent_install(text, text, uuid) from public;
 -- every install back.
 --
 -- Raises not_a_member, agents_required, agent_not_eligible (DETAIL names the
--- agent), insufficient_funds (DETAIL is the shortfall in credits; the route
--- may offer the first-action grant, grant_first_invocation_credits, and try
--- again), and whatever private.add_agent_install raises.
+-- agent), insufficient_funds (DETAIL is the shortfall in credits), and whatever
+-- private.add_agent_install raises.
 create or replace function public.install_skill(
   arg_owner_id text,
   arg_skill_id text,

@@ -172,10 +172,6 @@ begin
   select let_service_id, unnest(let_categories)
   on conflict do nothing;
 
-  if arg_status = 'published' then
-    perform private.grant_first_action_credits(arg_owner_id, 'first_publish');
-  end if;
-
   return query select let_service_id, let_created, false;
 end;
 $$;

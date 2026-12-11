@@ -61,8 +61,8 @@ select is (
 select is (
   (select available_credits from public.balances
     where owner_id = (select owner_one from let_fixtures)),
-  (select available_credits + 520000 from let_before),
-  'the balance rises by the credits, and the first top-up adds the $2 grant'
+  (select available_credits + 500000 from let_before),
+  'the balance rises by the credits, and only by them'
 );
 
 create temporary table let_again as
@@ -85,8 +85,8 @@ select is (
 select is (
   (select available_credits from public.balances
     where owner_id = (select owner_one from let_fixtures)),
-  (select available_credits + 520000 from let_before),
-  'the balance rose once, and the grant landed once'
+  (select available_credits + 500000 from let_before),
+  'the balance rose once'
 );
 
 -- Refusals -------------------------------------------------------------------

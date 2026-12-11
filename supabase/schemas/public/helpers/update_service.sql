@@ -154,10 +154,6 @@ begin
     on conflict do nothing;
   end if;
 
-  if coalesce(arg_status, let_existing.status) = 'published' then
-    perform private.grant_first_action_credits(arg_owner_id, 'first_publish');
-  end if;
-
   return query select arg_service_id, false;
 end;
 $$;

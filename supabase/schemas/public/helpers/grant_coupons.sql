@@ -116,10 +116,8 @@ $$;
 -- learn which codes exist. An expired code says so, because only someone
 -- holding a real code can see it, and they deserve to know why it failed.
 --
--- Locks the owner first, the same lock private.grant_first_action_credits
--- takes, so a coupon and a first action racing run one after the other: a
--- coupon first means no $2, the $2 first means both. Then locks the coupon,
--- so two owners racing for one code redeem it once.
+-- Locks the owner first, then the coupon, so two owners racing for one code
+-- redeem it once.
 create or replace function public.redeem_grant_coupon (
   arg_owner_id text,
   arg_user_id uuid,

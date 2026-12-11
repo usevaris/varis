@@ -129,12 +129,11 @@ close your account under Section 10.3 without cause.
 publish, or a user signing in. We email the owner's users at least 30 days
 before credits expire.
 
-5.7 **Free credits.** Credits we give you for free, such as the $2 credit an
-owner receives for its first published service, first top-up, or first paid
-invocation, have no cash value. Each owner receives it once. You can't transfer
-or refund them. If we find credit farming or other abuse (Section 8), we may
-remove the free credits, reverse the invocations they paid for, and withhold
-the earnings those invocations produced.
+5.7 **Free credits.** Credits we give you for free, such as credits from a
+grant coupon, have no cash value. You can't transfer or refund them. If we
+find credit farming or other abuse (Section 8), we may remove the free
+credits, reverse the invocations they paid for, and withhold the earnings
+those invocations produced.
 
 5.8 **Taxes.** Prices do not include taxes. You pay any sales, use, value-added,
 or similar taxes that apply to your purchases.

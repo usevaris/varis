@@ -89,9 +89,6 @@ const INVOKE_DESCRIPTION = [
   "If the balance is too low, the error has a funding_url.",
   "Show the funding_url to the user.",
   "After they top up, retry with the same idempotency_key.",
-  "If the error also has granted_credits, Varis added credit for your first paid call.",
-  "Then retry straight away with the same idempotency_key.",
-  "Share the funding_url with the user when the task is done.",
 ].join(" ");
 
 export function registerVarisTools(server: McpServer) {

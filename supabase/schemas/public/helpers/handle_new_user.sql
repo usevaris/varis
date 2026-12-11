@@ -8,8 +8,8 @@
 -- behavior you want. A user with no owner is a broken account with no repair
 -- path, and it would be invisible until they tried to publish something.
 --
--- No credits at signup. An owner earns its one grant by its first key action:
--- publishing, topping up, or a first paid call (grant_first_action_credits).
+-- No credits at signup, and no free credits for any later action. An owner
+-- gets credits by topping up, or from a grant coupon an admin mints.
 --
 -- The owner name is fixed rather than derived. Deriving from an email local
 -- part produces 'G Okafor99s workspace' often enough to be embarrassing, and

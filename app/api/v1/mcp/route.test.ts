@@ -335,26 +335,6 @@ describe("POST /api/v1/mcp", () => {
     expect(body.idempotency_key).toBe("idem-1");
   });
 
-  it("invoke_service tells the agent to retry when its first paid call earned a grant", async () => {
-    db.balances[CONSUMER] = 0;
-    db.grantedOwners.clear();
-
-    const { result, body } = await callTool("invoke_service", {
-      service_id: SERVICE_ID,
-      input: { city: "Lagos" },
-      idempotency_key: "idem-1",
-    });
-
-    expect(result.isError).toBe(true);
-    expect(body.error).toMatchObject({
-      code: "insufficient_funds",
-      granted_credits: 20_000,
-      shortfall_credits: 0,
-    });
-    expect(body.error.message).toContain("Retry this invocation");
-    expect(body.idempotency_key).toBe("idem-1");
-  });
-
   it("invoke_service reports an input schema violation as a tool error", async () => {
     const { result, body } = await callTool("invoke_service", {
       service_id: SERVICE_ID,

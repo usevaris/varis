@@ -90,8 +90,7 @@ function RolesSkeleton() {
 /**
  * A brand-new owner has nothing yet: no credits, no services. There are
  * exactly two things they can do next, so the page says both rather than
- * showing empty consumer and provider panels. Either one earns the owner its
- * $2 first-action grant.
+ * showing empty consumer and provider panels.
  */
 function GettingStarted() {
   return (

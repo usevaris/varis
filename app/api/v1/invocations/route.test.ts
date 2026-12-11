@@ -51,8 +51,6 @@ const db = vi.hoisted(() => ({
   failFinish: false,
   /** Set to a reason code to make the hold inside begin_invocation raise. */
   holdRaises: null as string | null,
-  /** What grant_first_invocation_credits returns: 0 once an owner has had one. */
-  grantCredits: 0,
   afterCallbacks: [] as (() => unknown)[],
   seq: 0,
 }));
@@ -382,9 +380,6 @@ function fakeAdmin() {
         const output = db.outputs[args.arg_invocation_id as string];
         return rpcResult(output ? [output] : [], null);
       }
-      if (name === "grant_first_invocation_credits") {
-        return rpcResult(db.grantCredits, null);
-      }
       throw new Error(`unexpected rpc ${name}`);
     },
   };
@@ -589,7 +584,6 @@ beforeEach(() => {
   db.outputs = {};
   db.failFinish = false;
   db.holdRaises = null;
-  db.grantCredits = 0;
   seed();
   clearValidatorCache();
   fetchMock.mockReset();
@@ -792,28 +786,8 @@ describe("POST /api/v1/invocations", () => {
     expect(rpcNames()).toEqual([
       "find_invocation_by_key",
       "check_invocation_allowed",
-      "grant_first_invocation_credits",
     ]);
     expect(json.error).not.toHaveProperty("granted_credits");
-  });
-
-  it("returns the grant variant of 402 on an owner's first paid call", async () => {
-    db.balances[CONSUMER] = 0;
-    db.grantCredits = 20_000;
-
-    const res = await invoke();
-    const json = await res.json();
-
-    expect(res.status).toBe(402);
-    expect(json.error).toMatchObject({
-      code: "insufficient_funds",
-      granted_credits: 20_000,
-      shortfall_credits: 0,
-      funding_url: expect.stringContaining("http"),
-    });
-    expect(json.error.message).toContain("we've added a $2.00 credit");
-    expect(json.error.message).toContain("It expires in 30 minutes.");
-    expect(db.invocations).toHaveLength(0);
   });
 
   it("returns 403 and writes nothing when a spend limit blocks the call", async () => {

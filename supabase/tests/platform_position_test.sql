@@ -44,17 +44,21 @@ select is (
   'signups owe customers nothing'
 );
 
--- A $10 top-up arrives, the consumer's first, so it earns the $2 grant.
+-- A $10 top-up arrives, and the consumer redeems a $2 grant coupon, written
+-- directly as public.redeem_grant_coupon writes it.
 select * from public.credit_topup ((select consumer from let_fixtures), 100000, 'pi_test_position');
+
+insert into public.transactions (owner_id, transaction_type, credits, status, completed_at, grant_reason)
+select consumer, 'grant', 20000, 'settled', now(), 'coupon' from let_fixtures;
 
 select is (
   (select customer_credits from public.platform_position (0))
     - (select customer_credits from let_start),
   120000::bigint,
-  'a $10 top-up owes customers $10, and its grant $2 more'
+  'a $10 top-up owes customers $10, and a $2 coupon $2 more'
 );
 
--- Stripe now holds the $10 too, so only the grant is unbacked.
+-- Stripe now holds the $10 too, so only the coupon is unbacked.
 select is (
   (select equity_credits
     from public.platform_position ((select credits + 100000 from let_plenty)))

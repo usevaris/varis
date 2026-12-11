@@ -211,37 +211,10 @@ describe("getSkill", () => {
     ]);
   });
 
-  it("earns the first-action grant when the balance can't cover a first install, then installs", async () => {
-    let attempts = 0;
-    rpcs.install_skill = () =>
-      ++attempts === 1
-        ? { error: { message: "insufficient_funds", details: "10250" } }
-        : {
-          data: [{
-            agent_id: ACTOR.agentId,
-            fingerprint: FINGERPRINT,
-            skill_version_id: VERSION,
-            charged_credits: 10250,
-            installed: true,
-          }],
-        };
-    rpcs.grant_first_invocation_credits = () => ({ data: 20000 });
-
-    const result = await getSkill(input());
-    expect(result.ok && result.body.status).toBe("installed");
-    expect(rpcCalls).toEqual([
-      "install_skill",
-      "search_skills",
-      "grant_first_invocation_credits",
-      "install_skill",
-    ]);
-  });
-
-  it("asks for a top-up, with a funding link, when there's no grant to give", async () => {
+  it("asks for a top-up, with a funding link, when the balance can't cover an install", async () => {
     rpcs.install_skill = () => ({
       error: { message: "insufficient_funds", details: "10250" },
     });
-    rpcs.grant_first_invocation_credits = () => ({ data: 0 });
 
     const result = await getSkill(input());
     expect(result).toMatchObject({
@@ -250,6 +223,7 @@ describe("getSkill", () => {
       error: { code: "insufficient_funds", shortfall_usd: "1.0250" },
     });
     expect(!result.ok && result.error.funding_url).toMatch(/\/fund\//);
+    expect(rpcCalls).toEqual(["install_skill"]);
   });
 
   it("updates an install the agent has, by fingerprint", async () => {

@@ -114,10 +114,10 @@ create table public.transactions (
   -- drops out of every balance, so its earnings are transferable again.
   failure_reason text,
 
-  -- Grants only: the key action that earned it, from
-  -- private.grant_first_action_credits, or 'coupon' for a grant coupon
-  -- redeemed through public.redeem_grant_coupon. Null on the signup grants
-  -- written before first-action grants replaced them.
+  -- Grants only: 'coupon' for a grant coupon redeemed through
+  -- public.redeem_grant_coupon. The other reasons name the first-action
+  -- grants Varis gave before it stopped giving free credits; nothing writes
+  -- them now. Null on the signup grants that came before those.
   grant_reason text,
 
   -- Write-once, one per transition. These are what let you reconstruct the
@@ -331,9 +331,9 @@ create index transactions_acting_agent_idx
   on public.transactions (acting_agent_id, created_at)
   where acting_agent_id is not null;
 
--- One first-action grant per owner, however many members it has or owners
--- its members belong to. private.grant_first_action_credits relies on this,
--- and it is what keeps the rule true once owners have several members.
+-- At most one non-coupon grant per owner: the signup or first-action grant
+-- from before Varis stopped giving free credits. Nothing writes those now;
+-- the index keeps the historical rows honest.
 --
 -- Coupon grants are left out: an owner may redeem any number of coupons, at
 -- any time. Each coupon pays once, which private.grant_coupons guarantees

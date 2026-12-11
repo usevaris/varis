@@ -14,8 +14,6 @@ import {
   type ErrorDetail,
   INSUFFICIENT_FUNDS_MESSAGE,
 } from "@/lib/api/response";
-import { formatCredits } from "@/lib/money";
-import { FUNDING_LINK_TTL_SECONDS } from "@/lib/payments/funding-link";
 import type { InvocationProgress } from "./progress";
 
 /** Every code except insufficient_funds, which has its own shape. */
@@ -160,7 +158,6 @@ export type InvokeError =
     message: string;
     shortfall_credits: number;
     funding_url: string;
-    granted_credits?: number;
   }
   | {
     code: PlainErrorCode;
@@ -269,16 +266,11 @@ export function fail(
   };
 }
 
-/**
- * The 402. With grantedCredits, the variant for an owner's first paid call:
- * the grant now covers it, so the message says to retry, and the funding
- * link is for afterwards.
- */
+/** The 402: how short the balance is, and where to top up. */
 export function insufficientFunds(
   requestId: string,
   shortfallCredits: number,
   fundingUrl: string,
-  grantedCredits = 0,
 ): InvokeFailure {
   return {
     ok: false,
@@ -286,23 +278,11 @@ export function insufficientFunds(
     requestId,
     error: {
       code: "insufficient_funds",
-      message: grantedCredits > 0
-        ? firstPaidCallGrantMessage(grantedCredits)
-        : INSUFFICIENT_FUNDS_MESSAGE,
+      message: INSUFFICIENT_FUNDS_MESSAGE,
       shortfall_credits: shortfallCredits,
       funding_url: fundingUrl,
-      ...(grantedCredits > 0 ? { granted_credits: grantedCredits } : {}),
     },
   };
-}
-
-function firstPaidCallGrantMessage(grantedCredits: number): string {
-  return `The available balance is too low for this request. As this is your ` +
-    `first paid invocation, we've added a ${formatCredits(grantedCredits)} ` +
-    `credit to your balance. Retry this invocation with the same idempotency ` +
-    `key to complete the request. When the task is done, ask the account ` +
-    `owner to top up using the funding_url below. It expires in ` +
-    `${FUNDING_LINK_TTL_SECONDS / 60} minutes.`;
 }
 
 export function internalError(

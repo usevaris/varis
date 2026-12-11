@@ -28,8 +28,6 @@ export const db = {
   >,
   /** owner_id -> available credits. */
   balances: {} as Record<string, number>,
-  /** Owners that have had their first-action grant. */
-  grantedOwners: new Set<string>(),
   /** invocation_id -> the raw notification token issued for it. */
   notificationTokens: {} as Record<string, string>,
   rpcCalls: [] as string[],
@@ -64,9 +62,6 @@ export function providerFeeCredits(priceCredits: number): number {
 /** What one call to a service charges, the buyer fee included. */
 export const chargeCredits = (priceCredits: number) =>
   priceCredits + buyerFeeCredits(priceCredits);
-
-/** private.first_action_grant_credits: $2. */
-export const FIRST_ACTION_GRANT_CREDITS = 20_000;
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -145,9 +140,6 @@ export function resetDb() {
   db.outputs = {};
   db.notificationTokens = {};
   db.balances = { [CONSUMER]: 10_000 };
-  // A funded consumer has had its grant: tests of the first paid call clear
-  // this.
-  db.grantedOwners = new Set([CONSUMER]);
   db.rpcCalls = [];
   db.rpcErrors = {};
   db.seq = 0;
@@ -349,21 +341,6 @@ const RPC: Record<string, (args: Row) => ReturnType<typeof rpcResult>> = {
     return rpcResult([
       { ciphertext: output.ciphertext, key_version: output.key_version },
     ]);
-  },
-
-  // Once per owner, and only when the grant covers the charge.
-  grant_first_invocation_credits(args) {
-    const owner = args.arg_owner_id as string;
-    const available = db.balances[owner] ?? 0;
-    if (
-      db.grantedOwners.has(owner) ||
-      available + FIRST_ACTION_GRANT_CREDITS < (args.arg_charge_credits as number)
-    ) {
-      return rpcResult(0);
-    }
-    db.grantedOwners.add(owner);
-    db.balances[owner] = available + FIRST_ACTION_GRANT_CREDITS;
-    return rpcResult(FIRST_ACTION_GRANT_CREDITS);
   },
 
   search_services: () =>

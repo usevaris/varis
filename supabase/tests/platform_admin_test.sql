@@ -66,7 +66,9 @@ select
   (select owner_id from public.members
     where user_id = '00000000-0000-0000-0000-00000000ad04') as publisher_owner;
 
-select private.grant_first_action_credits (o, 'first_invocation')
+-- $2 of credit each, as the first-action grants from before wrote it.
+insert into public.transactions (owner_id, transaction_type, credits, status, completed_at, grant_reason)
+select o, 'grant', 20000, 'settled', now(), 'first_invocation'
 from let_fixtures,
   unnest (array[admin_owner, outsider_owner, indie_owner, publisher_owner]) as o;
 

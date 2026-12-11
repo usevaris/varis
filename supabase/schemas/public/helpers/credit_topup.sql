@@ -50,7 +50,6 @@ begin
   returning id into let_transaction_id;
 
   if let_transaction_id is not null then
-    perform private.grant_first_action_credits(arg_owner_id, 'first_top_up');
     return query select let_transaction_id, true;
     return;
   end if;
